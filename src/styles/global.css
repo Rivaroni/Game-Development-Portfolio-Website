@@ -1674,9 +1674,9 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
     grid-template-columns: 1fr;
     gap: 12px;
   }
-  /* Reorder: show cabinet first (the "screen"), then list */
-  .stage-cabinet { order: 1; padding: 12px; min-height: 320px; }
-  .stage-list    { order: 2; max-height: 280px; }
+  /* List on top — pick a stage, page scrolls down to the cabinet */
+  .stage-list    { order: 1; max-height: 320px; }
+  .stage-cabinet { order: 2; padding: 12px; min-height: 320px; scroll-margin-top: 12px; }
   .stage-display { grid-template-columns: 1fr; gap: 14px; }
   .stage-info    { gap: 10px; text-align: left; }
   .stage-info h3 { font-size: 13px; text-align: left; }
@@ -1730,6 +1730,262 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
 
   /* Mute toggle — smaller so it doesn't crowd HUD */
   .mute-toggle { top: 6px; right: 6px; font-size: 8px; padding: 4px 6px; }
+}
+
+/* =========================================================
+   v3 — PER-TAB ARCADE ANIMATIONS
+   ========================================================= */
+
+/* ----- SKILLS: avatar bob + LV badge + shimmer + rank flip ----- */
+.player-avatar-wrap {
+  position: relative;
+  display: inline-block;
+  flex-shrink: 0;
+}
+.idle-bob { animation: idle-bob 2.6s ease-in-out infinite; }
+@keyframes idle-bob {
+  0%, 100% { transform: translateY(0)    rotate(0deg); }
+  50%      { transform: translateY(-4px) rotate(-1.5deg); }
+}
+.lv-badge {
+  position: absolute;
+  bottom: -6px;
+  right: -6px;
+  font-family: var(--font-pixel);
+  font-size: 10px;
+  color: var(--bg-0);
+  background: var(--accent-yellow);
+  padding: 3px 6px;
+  letter-spacing: 1px;
+  border: 2px solid var(--bg-0);
+  box-shadow: 0 0 10px rgba(249,214,90,0.7);
+  animation: lv-pulse 1.6s ease-in-out infinite;
+}
+@keyframes lv-pulse {
+  0%, 100% { transform: scale(1);    box-shadow: 0 0 8px  rgba(249,214,90,0.5); }
+  50%      { transform: scale(1.07); box-shadow: 0 0 18px rgba(249,214,90,0.95); }
+}
+.player-card {
+  position: relative;
+  overflow: hidden;
+}
+.player-card::before {
+  content: '';
+  position: absolute;
+  top: 0; bottom: 0; left: -60%;
+  width: 30%;
+  background: linear-gradient(110deg, transparent, rgba(180,208,240,0.25), transparent);
+  animation: card-shimmer 4s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes card-shimmer {
+  0%, 100% { left: -60%; }
+  60%, 100% { left: 130%; }
+}
+
+/* Rank flip badges */
+.rank-flip {
+  position: relative;
+  perspective: 200px;
+  transition: transform 200ms;
+  cursor: default;
+  overflow: visible;
+}
+.rank-flip .rank-front,
+.rank-flip .rank-back {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  backface-visibility: hidden;
+  transition: transform 380ms cubic-bezier(0.34,1.56,0.64,1);
+}
+.rank-flip .rank-back { transform: rotateY(180deg); }
+.rank-flip:hover .rank-front { transform: rotateY(180deg); }
+.rank-flip:hover .rank-back  { transform: rotateY(360deg); }
+.rank-flip:hover {
+  transform: scale(1.15);
+  box-shadow: 0 0 12px rgba(249,214,90,0.7);
+}
+/* Keep the rank visible when not hovered — back is hidden */
+.rank-flip .rank-front { transform: rotateY(0); }
+
+/* ----- BACKGROUND: flowing path + reveal + sparkles + stamp ----- */
+.world-path.flowing {
+  background:
+    repeating-linear-gradient(
+      to bottom,
+      var(--accent-yellow) 0 8px,
+      transparent 8px 16px
+    );
+  animation: path-flow 1.6s linear infinite;
+}
+@keyframes path-flow {
+  0%   { background-position: 0 0; }
+  100% { background-position: 0 16px; }
+}
+
+/* Reveal-on-scroll for checkpoints */
+.checkpoint {
+  opacity: 0;
+  transform: translateY(20px);
+  transition: opacity 480ms ease-out, transform 480ms cubic-bezier(0.2,0.7,0.2,1);
+}
+.checkpoint.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* CLEARED stamp animation — slams in like a rubber stamp */
+.cp-status.cleared .stamp {
+  display: inline-block;
+  font-family: var(--font-pixel);
+  color: var(--accent-green);
+  border: 2px solid var(--accent-green);
+  padding: 2px 6px;
+  letter-spacing: 2px;
+  transform: rotate(-6deg) scale(1);
+  animation: stamp-slam 600ms cubic-bezier(0.36,0,0.66,-0.56) both;
+  animation-delay: 480ms;
+  text-shadow: 0 0 6px rgba(127,219,139,0.5);
+  box-shadow: 0 0 12px rgba(127,219,139,0.25);
+}
+@keyframes stamp-slam {
+  0%   { transform: rotate(-30deg) scale(3); opacity: 0; }
+  60%  { transform: rotate(-4deg)  scale(0.85); opacity: 1; }
+  80%  { transform: rotate(-7deg)  scale(1.05); }
+  100% { transform: rotate(-6deg)  scale(1); opacity: 1; }
+}
+
+/* Sparkles around current checkpoint marker */
+.cp-marker { position: relative; }
+.sparkle {
+  position: absolute;
+  width: 4px; height: 4px;
+  background: var(--accent-yellow);
+  box-shadow: 0 0 8px var(--accent-yellow);
+  pointer-events: none;
+  animation: sparkle 1.6s ease-in-out infinite;
+}
+.sparkle-1 { top: -10px; left: 50%;  animation-delay: 0s;    }
+.sparkle-2 { top: 50%;   right: -12px; animation-delay: 0.4s;}
+.sparkle-3 { bottom: -10px; left: 50%; animation-delay: 0.8s;}
+.sparkle-4 { top: 50%;   left: -12px;  animation-delay: 1.2s;}
+@keyframes sparkle {
+  0%, 100% { opacity: 0; transform: scale(0.4); }
+  50%      { opacity: 1; transform: scale(1.4); }
+}
+
+.quest-callout {
+  position: relative;
+  overflow: hidden;
+}
+.quest-callout::before {
+  content: '';
+  position: absolute;
+  top: 0; bottom: 0; left: -50%;
+  width: 40%;
+  background: linear-gradient(90deg, transparent, rgba(249,214,90,0.18), transparent);
+  animation: sweep 3.2s ease-in-out infinite;
+  pointer-events: none;
+  z-index: 0;
+}
+.quest-callout > * { position: relative; z-index: 1; }
+
+/* ----- CONTACT: typewriter + signal bars + float-bob + secret quest ----- */
+.typewriter {
+  white-space: pre-wrap;
+}
+.type-cursor {
+  display: inline-block;
+  margin-left: 2px;
+  color: var(--accent-yellow);
+  animation: type-blink 0.7s steps(2) infinite;
+}
+.type-cursor.done { animation-duration: 1.2s; opacity: 0.6; }
+@keyframes type-blink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+
+.signal-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  margin-left: 10px;
+  height: 14px;
+}
+.signal-bars span {
+  display: inline-block;
+  width: 3px;
+  background: var(--accent-green);
+  box-shadow: 0 0 6px var(--accent-green);
+  animation: bar-rise 1s ease-in-out infinite;
+}
+.signal-bars span:nth-child(1) { height: 4px;  animation-delay: 0s;    }
+.signal-bars span:nth-child(2) { height: 7px;  animation-delay: 0.12s; }
+.signal-bars span:nth-child(3) { height: 10px; animation-delay: 0.24s; }
+.signal-bars span:nth-child(4) { height: 12px; animation-delay: 0.36s; }
+.signal-bars span:nth-child(5) { height: 14px; animation-delay: 0.48s; }
+@keyframes bar-rise {
+  0%, 100% { transform: scaleY(0.4); opacity: 0.5; }
+  50%      { transform: scaleY(1);   opacity: 1; }
+}
+
+.float-bob { animation: float-bob 3.2s ease-in-out infinite; }
+@keyframes float-bob {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-3px); }
+}
+
+/* Stagger the bob across cards so they don't all bob together */
+.comms-card:nth-child(2) .float-bob { animation-delay: 0.3s; }
+.comms-card:nth-child(3) .float-bob { animation-delay: 0.6s; }
+.comms-card:nth-child(4) .float-bob { animation-delay: 0.9s; }
+.comms-card:nth-child(5) .float-bob { animation-delay: 1.2s; }
+.comms-card:nth-child(6) .float-bob { animation-delay: 1.5s; }
+
+.comms-card:hover .float-bob {
+  animation: icon-wobble 0.6s ease-in-out infinite;
+}
+@keyframes icon-wobble {
+  0%, 100% { transform: translateY(-2px) rotate(-4deg); }
+  50%      { transform: translateY(-4px) rotate(4deg); }
+}
+
+/* Secret quest callout — animated dashed border + glow + shimmer */
+.secret-quest {
+  position: relative;
+  border: 2px dashed var(--accent-yellow);
+  background: linear-gradient(180deg, rgba(249,214,90,0.10), transparent);
+  animation: secret-glow 2.4s ease-in-out infinite;
+  overflow: hidden;
+}
+.secret-quest .label {
+  color: var(--accent-yellow);
+  text-shadow: 0 0 8px rgba(249,214,90,0.6);
+}
+@keyframes secret-glow {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(249,214,90,0.0); }
+  50%      { box-shadow: 0 0 24px 2px rgba(249,214,90,0.35); }
+}
+.secret-quest::before {
+  content: '';
+  position: absolute;
+  top: 0; bottom: 0; left: -50%;
+  width: 40%;
+  background: linear-gradient(90deg, transparent, rgba(249,214,90,0.20), transparent);
+  animation: sweep 4s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .idle-bob, .lv-badge, .float-bob, .signal-bars span,
+  .world-path.flowing, .cp-status.cleared .stamp,
+  .sparkle, .player-card::before, .secret-quest, .secret-quest::before,
+  .quest-callout::before, .type-cursor { animation: none !important; }
+  .checkpoint { opacity: 1; transform: none; }
 }
 
 @media (max-width: 480px) {

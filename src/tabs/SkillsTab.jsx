@@ -1,7 +1,8 @@
 /**
- * SKILLS tab — character STAT SHEET.
- * Top: avatar + class + HP/MP bars that animate up on mount.
- * Below: four "ability trees" with pixel powerup chips.
+ * SKILLS tab — character STAT SHEET (v2).
+ * - Player card with LV badge + idle-bob avatar + holo shimmer
+ * - HP/MP-style stat bars: width animates AND number counts up
+ * - Ability trees: stagger pop-in on mount, hover-flip rank badges
  */
 import { useEffect, useState } from 'react';
 import PixelIcon from '../components/PixelIcon.jsx';
@@ -62,18 +63,39 @@ const TREES = [
   },
 ];
 
-function StatBar({ label, value, color, icon }) {
-  const [w, setW] = useState(0);
+/* Animated number counter — counts from 0 → target over ~900ms */
+function useCountUp(target, delay = 100, duration = 900) {
+  const [n, setN] = useState(0);
   useEffect(() => {
-    const t = setTimeout(() => setW(value), 100);
+    let raf;
+    const startDelay = setTimeout(() => {
+      const start = performance.now();
+      const tick = (now) => {
+        const t = Math.min(1, (now - start) / duration);
+        const eased = 1 - Math.pow(1 - t, 3); // ease-out cubic
+        setN(Math.round(target * eased));
+        if (t < 1) raf = requestAnimationFrame(tick);
+      };
+      raf = requestAnimationFrame(tick);
+    }, delay);
+    return () => { clearTimeout(startDelay); cancelAnimationFrame(raf); };
+  }, [target, delay, duration]);
+  return n;
+}
+
+function StatBar({ label, value, color, icon, delay }) {
+  const [w, setW] = useState(0);
+  const num = useCountUp(value, delay);
+  useEffect(() => {
+    const t = setTimeout(() => setW(value), delay);
     return () => clearTimeout(t);
-  }, [value]);
+  }, [value, delay]);
   return (
-    <div className="stat-bar">
+    <div className="stat-bar pop-in" style={{ animationDelay: `${delay}ms` }}>
       <div className="stat-bar-head">
         <PixelIcon name={icon} size={18} />
         <span className="stat-bar-label">{label}</span>
-        <span className="stat-bar-val">{value}/100</span>
+        <span className="stat-bar-val">{num}/100</span>
       </div>
       <div className="stat-bar-track">
         <div
@@ -89,41 +111,61 @@ export default function SkillsTab() {
   return (
     <div className="stat-sheet">
       <header className="stat-sheet-head">
-        <h2>CHARACTER SHEET</h2>
+        <h2><span className="glitch" data-text="CHARACTER SHEET">CHARACTER SHEET</span></h2>
         <div className="subhead">PLAYER 1 STATS</div>
       </header>
 
       <div className="stat-sheet-top">
-        <div className="player-card">
-          <img src="/rivaroni-pixelLogo.svg" alt="" className="player-avatar" aria-hidden="true" />
+        <div className="player-card scanline-crawl">
+          <div className="player-avatar-wrap">
+            <img src="/rivaroni-pixelLogo.svg" alt="" className="player-avatar idle-bob" aria-hidden="true" />
+            <span className="lv-badge" aria-hidden="true">LV.99</span>
+          </div>
           <div className="player-meta">
             <div className="player-name">MICHAEL RIVERA</div>
             <div className="player-class">CLASS — GAME DEVELOPER</div>
             <div className="player-tags">
-              <span><PixelIcon name="heart" size={12}/> CS Grad</span>
-              <span><PixelIcon name="star" size={12}/> 70K+ subs</span>
-              <span><PixelIcon name="coin" size={12}/> 4 ships</span>
+              <span className="pop-in" style={{ animationDelay: '120ms' }}>
+                <PixelIcon name="heart" size={12}/> CS Grad
+              </span>
+              <span className="pop-in" style={{ animationDelay: '220ms' }}>
+                <PixelIcon name="star" size={12}/> 70K+ subs
+              </span>
+              <span className="pop-in" style={{ animationDelay: '320ms' }}>
+                <PixelIcon name="coin" size={12}/> 4 ships
+              </span>
             </div>
           </div>
         </div>
 
         <div className="stat-bars">
-          {STATS.map((s) => <StatBar key={s.label} {...s} />)}
+          {STATS.map((s, i) => <StatBar key={s.label} {...s} delay={150 + i * 120} />)}
         </div>
       </div>
 
       <h3 className="ability-head">ABILITY TREES</h3>
       <div className="ability-grid">
-        {TREES.map((t) => (
-          <div className="ability-tree" key={t.title} style={{ '--tree-color': t.color }}>
+        {TREES.map((t, i) => (
+          <div
+            className="ability-tree pop-in"
+            key={t.title}
+            style={{ '--tree-color': t.color, animationDelay: `${300 + i * 120}ms` }}
+          >
             <div className="tree-head">
               <PixelIcon name={t.icon} size={22} />
               <span className="tree-title">{t.title}</span>
             </div>
             <ul className="powerup-list">
-              {t.items.map((it) => (
-                <li key={it.name} className="powerup">
-                  <span className={`rank rank-${it.rank}`}>{it.rank}</span>
+              {t.items.map((it, j) => (
+                <li
+                  key={it.name}
+                  className="powerup pop-in"
+                  style={{ animationDelay: `${500 + i * 120 + j * 60}ms` }}
+                >
+                  <span className={`rank rank-${it.rank} rank-flip`}>
+                    <span className="rank-front">{it.rank}</span>
+                    <span className="rank-back">{it.rank}</span>
+                  </span>
                   <span className="powerup-name">{it.name}</span>
                   {it.note && <span className="powerup-note">{it.note}</span>}
                 </li>

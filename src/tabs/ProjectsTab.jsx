@@ -145,13 +145,24 @@ export default function ProjectsTab() {
   const [loading, setLoading] = useState(false);
   const [wipeKey, setWipeKey] = useState(0);
   const stage = STAGES[idx];
-  const playRef = useRef(null);
+  const playRef    = useRef(null);
+  const cabinetRef = useRef(null);
+  const firstRenderRef = useRef(true);
 
   // Trigger a brief loading + wipe whenever stage changes.
   useEffect(() => {
     setLoading(true);
     setWipeKey((k) => k + 1);
     const t = setTimeout(() => setLoading(false), 420);
+
+    // Mobile: smooth-scroll the cabinet into view after the user picks a stage.
+    // Skip the very first render so we don't jolt the page on mount.
+    if (!firstRenderRef.current &&
+        typeof window !== 'undefined' &&
+        window.matchMedia('(max-width: 900px)').matches) {
+      cabinetRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    firstRenderRef.current = false;
     return () => clearTimeout(t);
   }, [idx]);
 
@@ -220,7 +231,7 @@ export default function ProjectsTab() {
         </ul>
 
         {/* RIGHT — cabinet display with marquee chase lights */}
-        <div className="stage-cabinet marquee-frame hum">
+        <div ref={cabinetRef} className="stage-cabinet marquee-frame hum">
           <div className="crt-glow" aria-hidden="true" />
 
           {/* Screen-wipe + loading flash on every stage change */}

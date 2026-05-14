@@ -1,8 +1,12 @@
 /**
- * BACKGROUND tab — WORLD MAP / Quest Log.
- * Vertical level path with flag checkpoints, current level glowing.
- * Bottom: scrollable "active quest" callout.
+ * BACKGROUND tab — WORLD MAP / Quest Log (v2).
+ * - Flowing dashed path that scrolls (animated)
+ * - Checkpoint cards reveal as they scroll into view (IntersectionObserver)
+ * - Cleared checkpoints get a stamped "CLEARED" mark animation
+ * - Current checkpoint sparkles + pulses
+ * - Quest callout has a shimmer sweep
  */
+import { useEffect, useRef, useState } from 'react';
 import PixelIcon from '../components/PixelIcon.jsx';
 
 const CHECKPOINTS = [
@@ -18,11 +22,63 @@ const CHECKPOINTS = [
   { year: 'NOW',   title: 'NEXT LEVEL — ???',       note: 'Looking for the right team. Hire me?',          cleared: false },
 ];
 
+function useReveal() {
+  const ref = useRef(null);
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    // If IO unavailable, just show.
+    if (typeof IntersectionObserver === 'undefined') { setVisible(true); return; }
+    const io = new IntersectionObserver(
+      (entries) => entries.forEach((e) => { if (e.isIntersecting) { setVisible(true); io.unobserve(el); } }),
+      { threshold: 0.18, rootMargin: '0px 0px -10% 0px' },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+  return [ref, visible];
+}
+
+function Checkpoint({ c, i }) {
+  const side = i % 2 === 0 ? 'left' : 'right';
+  const [ref, visible] = useReveal();
+  return (
+    <li
+      ref={ref}
+      className={`checkpoint ${side} ${c.cleared ? 'cleared' : 'current'} ${visible ? 'is-visible' : ''}`}
+      style={{ transitionDelay: `${i * 50}ms` }}
+    >
+      <div className="cp-marker" aria-hidden="true">
+        {c.cleared ? <PixelIcon name="flag" size={28} /> : <PixelIcon name="star" size={28} />}
+        {!c.cleared && (
+          <>
+            <span className="sparkle sparkle-1" />
+            <span className="sparkle sparkle-2" />
+            <span className="sparkle sparkle-3" />
+            <span className="sparkle sparkle-4" />
+          </>
+        )}
+      </div>
+      <div className="cp-card">
+        <div className="cp-year">{c.year}</div>
+        <div className="cp-title">{c.title}</div>
+        <div className="cp-note">{c.note}</div>
+        {c.cleared
+          ? <div className="cp-status cleared">
+              <span className="stamp">▸ CLEARED</span>
+            </div>
+          : <div className="cp-status current">▸ IN PROGRESS</div>}
+      </div>
+    </li>
+  );
+}
+
 export default function BackgroundTab() {
   return (
     <div className="quest-log">
       <header className="quest-log-head">
-        <h2>WORLD MAP</h2>
+        <h2><span className="glitch" data-text="WORLD MAP">WORLD MAP</span></h2>
         <div className="subhead">PLAYER 1 — JOURNEY</div>
       </header>
 
@@ -33,32 +89,15 @@ export default function BackgroundTab() {
       </p>
 
       <div className="world-map">
-        <div className="world-path" aria-hidden="true"></div>
+        <div className="world-path flowing" aria-hidden="true"></div>
         <ol className="checkpoints">
-          {CHECKPOINTS.map((c, i) => {
-            const side = i % 2 === 0 ? 'left' : 'right';
-            return (
-              <li key={i} className={`checkpoint ${side} ${c.cleared ? 'cleared' : 'current'}`}>
-                <div className="cp-marker" aria-hidden="true">
-                  {c.cleared ? <PixelIcon name="flag" size={28} /> : <PixelIcon name="star" size={28} />}
-                </div>
-                <div className="cp-card">
-                  <div className="cp-year">{c.year}</div>
-                  <div className="cp-title">{c.title}</div>
-                  <div className="cp-note">{c.note}</div>
-                  {c.cleared
-                    ? <div className="cp-status cleared">▸ CLEARED</div>
-                    : <div className="cp-status current">▸ IN PROGRESS</div>}
-                </div>
-              </li>
-            );
-          })}
+          {CHECKPOINTS.map((c, i) => <Checkpoint key={i} c={c} i={i} />)}
         </ol>
       </div>
 
-      <div className="quest-callout">
+      <div className="quest-callout scanline-crawl">
         <div className="quest-label">
-          <PixelIcon name="coin" size={16} /> ACTIVE QUEST
+          <PixelIcon name="coin" size={16} className="coin-spin" /> ACTIVE QUEST
         </div>
         <p>
           Gameplay programming, engine, or tools roles at studios shipping real games.
