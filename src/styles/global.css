@@ -301,12 +301,24 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
   letter-spacing: 1.5px;
   transition: transform 80ms, color 120ms, border-color 120ms, background 120ms;
 }
-.tab-bar button:hover { color: var(--brand-bright); border-color: var(--brand); background: var(--bg-2); }
+.tab-bar button:hover {
+  color: var(--brand-bright);
+  border-color: var(--brand);
+  background: var(--bg-2);
+  transform: translateY(-2px);
+  box-shadow: 0 4px 0 var(--brand-deep), 0 0 12px rgba(130,166,214,0.3);
+}
+.tab-bar button:active { transform: translateY(0); box-shadow: none; }
 .tab-bar button.active {
   color: var(--bg-0);
   background: var(--accent-yellow);
   border-color: var(--accent-yellow);
   text-shadow: none;
+  animation: tab-active-pulse 1.8s ease-in-out infinite;
+}
+@keyframes tab-active-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(249,214,90,0.0); }
+  50%      { box-shadow: 0 0 16px 2px rgba(249,214,90,0.55); }
 }
 .tab-bar button .marker { color: var(--accent-pink); margin-right: 8px; }
 .tab-bar button.active .marker { color: var(--bg-0); }
@@ -654,10 +666,21 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
 }
 .stage-row:hover { background: var(--bg-3); color: var(--brand-bright); }
 .stage-row.active {
-  background: linear-gradient(90deg, rgba(249,214,90,0.18), transparent);
+  background: linear-gradient(90deg, rgba(249,214,90,0.22), transparent);
   color: var(--accent-yellow);
   border-left: 4px solid var(--accent-yellow);
   padding-left: 10px;
+  position: relative;
+  overflow: hidden;
+}
+.stage-row.active::after {
+  content: '';
+  position: absolute;
+  top: 0; bottom: 0; left: -60%;
+  width: 40%;
+  background: linear-gradient(90deg, transparent, rgba(249,214,90,0.18), transparent);
+  animation: sweep 2.8s ease-in-out infinite;
+  pointer-events: none;
 }
 .stage-row .stage-num {
   font-size: 10px;
@@ -690,10 +713,15 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
   border: 3px solid var(--brand);
   background: var(--bg-2);
   box-shadow: 0 0 24px rgba(130,166,214,0.18);
-  padding: 16px;
+  padding: 20px;
   overflow: hidden;
   display: flex;
 }
+.stage-cabinet > .stage-display { position: relative; z-index: 2; }
+.stage-cabinet > .stage-loading { z-index: 6; }
+.stage-cabinet > .screen-wipe   { z-index: 7; }
+.stage-cabinet > .crt-glow      { z-index: 3; }
+/* chase lights (marquee-frame::before) sit at z-index 4 */
 .stage-loading {
   position: absolute; inset: 0;
   background: var(--bg-0);
@@ -1155,7 +1183,18 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
   border-bottom-color: var(--brand);
   background: var(--bg-3);
   color: var(--text);
+  box-shadow: 0 6px 0 var(--brand-deep), 0 0 20px rgba(130,166,214,0.3);
 }
+.comms-card::before {
+  content: '';
+  position: absolute;
+  top: 0; bottom: 0; left: -60%;
+  width: 30%;
+  background: linear-gradient(90deg, transparent, rgba(180,208,240,0.18), transparent);
+  transition: left 600ms ease-out;
+  pointer-events: none;
+}
+.comms-card:hover::before { left: 130%; }
 .comms-card:hover .pixel-icon { animation: icon-pulse 0.6s ease-in-out infinite alternate; }
 @keyframes icon-pulse {
   from { transform: translateY(0); }
@@ -1228,8 +1267,328 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
 .mute-toggle:hover { color: var(--accent-yellow); border-color: var(--accent-yellow); }
 
 /* =========================================================
-   Reduced motion + mobile
+   NEW ARCADE ANIMATIONS  ✦  v3
    ========================================================= */
+
+/* --- 1. RGB glitch split (apply to text for hover or constant pulse) --- */
+.glitch {
+  position: relative;
+  display: inline-block;
+}
+.glitch::before,
+.glitch::after {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  mix-blend-mode: screen;
+}
+.glitch::before {
+  color: #ff3a6a;
+  transform: translate(-1px, 0);
+  animation: glitch-shift-a 2.6s infinite steps(1);
+  clip-path: polygon(0 0, 100% 0, 100% 45%, 0 45%);
+}
+.glitch::after {
+  color: #5fb3ff;
+  transform: translate(1px, 0);
+  animation: glitch-shift-b 3.1s infinite steps(1);
+  clip-path: polygon(0 55%, 100% 55%, 100% 100%, 0 100%);
+}
+@keyframes glitch-shift-a {
+  0%, 80%, 100% { transform: translate(0, 0); opacity: 0; }
+  82%           { transform: translate(-2px, 1px); opacity: 0.9; }
+  85%           { transform: translate(2px, -1px); opacity: 0.9; }
+  88%           { transform: translate(-1px, 0); opacity: 0; }
+}
+@keyframes glitch-shift-b {
+  0%, 76%, 100% { transform: translate(0, 0); opacity: 0; }
+  78%           { transform: translate(2px, 1px); opacity: 0.9; }
+  81%           { transform: translate(-2px, -1px); opacity: 0.9; }
+  84%           { transform: translate(1px, 0); opacity: 0; }
+}
+
+/* --- 2. Marquee chase lights — pixelated bulbs running around a frame --- */
+.marquee-frame {
+  position: relative;
+}
+.marquee-frame::before {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  pointer-events: none;
+  background:
+    /* top */
+    repeating-linear-gradient(90deg, var(--accent-yellow) 0 8px, transparent 8px 20px) top/100% 4px no-repeat,
+    /* bottom */
+    repeating-linear-gradient(90deg, var(--accent-yellow) 0 8px, transparent 8px 20px) bottom/100% 4px no-repeat,
+    /* left */
+    repeating-linear-gradient(0deg, var(--accent-yellow) 0 8px, transparent 8px 20px) left/4px 100% no-repeat,
+    /* right */
+    repeating-linear-gradient(0deg, var(--accent-yellow) 0 8px, transparent 8px 20px) right/4px 100% no-repeat;
+  filter: drop-shadow(0 0 6px rgba(249,214,90,0.85));
+  animation: chase-lights 1.4s steps(2) infinite;
+  z-index: 4;
+}
+@keyframes chase-lights {
+  0%, 100% { opacity: 0.95; }
+  50%      { opacity: 0.35; }
+}
+@keyframes marquee-color {
+  0%   { filter: drop-shadow(0 0 6px rgba(249,214,90,0.85)) hue-rotate(0deg); }
+  100% { filter: drop-shadow(0 0 6px rgba(249,214,90,0.85)) hue-rotate(360deg); }
+}
+
+/* --- 3. Coin spin (for the play button icon) --- */
+.coin-spin { animation: coin-spin 1.4s linear infinite; transform-style: preserve-3d; }
+@keyframes coin-spin {
+  0%   { transform: rotateY(0)    scale(1); }
+  50%  { transform: rotateY(180deg) scale(0.85); }
+  100% { transform: rotateY(360deg) scale(1); }
+}
+
+/* --- 4. Screen-wipe transition for stage select (CRT power-on) --- */
+.screen-wipe {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  pointer-events: none;
+  background: linear-gradient(180deg,
+    transparent 0%, transparent 48%,
+    rgba(255,255,255,0.95) 50%,
+    transparent 52%, transparent 100%);
+  animation: screen-wipe-anim 520ms cubic-bezier(0.3,0.7,0.2,1) forwards;
+  mix-blend-mode: screen;
+}
+@keyframes screen-wipe-anim {
+  0%   { transform: scaleY(0.02); opacity: 0; }
+  20%  { transform: scaleY(0.02); opacity: 1; }
+  60%  { transform: scaleY(1);    opacity: 1; }
+  100% { transform: scaleY(1);    opacity: 0; }
+}
+
+/* --- 5. Pixel-burst / star explosion on click --- */
+.pixel-burst {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(2px 2px at 20% 30%, var(--accent-yellow) 50%, transparent 51%),
+    radial-gradient(2px 2px at 80% 20%, var(--brand-bright) 50%, transparent 51%),
+    radial-gradient(2px 2px at 30% 80%, var(--accent-pink)  50%, transparent 51%),
+    radial-gradient(2px 2px at 70% 70%, var(--accent-yellow) 50%, transparent 51%),
+    radial-gradient(2px 2px at 50% 50%, var(--brand-bright) 50%, transparent 51%);
+  animation: pixel-burst 600ms ease-out forwards;
+}
+@keyframes pixel-burst {
+  0%   { transform: scale(0.3); opacity: 1; }
+  100% { transform: scale(2.4); opacity: 0; }
+}
+
+/* --- 6. Number ticker (used for STAGE 04 / 06 counter) --- */
+.ticker {
+  display: inline-block;
+  animation: ticker-flip 320ms cubic-bezier(0.3,0.7,0.2,1) both;
+  color: var(--accent-yellow);
+  text-shadow: 0 0 10px rgba(249,214,90,0.7);
+}
+@keyframes ticker-flip {
+  0%   { transform: translateY(-100%) skewY(8deg); opacity: 0; }
+  60%  { transform: translateY(6%)    skewY(-2deg); opacity: 1; }
+  100% { transform: translateY(0)     skewY(0); opacity: 1; }
+}
+
+/* --- 7. Cabinet hum — gentle pulse for active stage frame --- */
+.hum {
+  animation: hum 2.4s ease-in-out infinite;
+}
+@keyframes hum {
+  0%, 100% { box-shadow: 0 0 24px rgba(130,166,214,0.18), inset 0 0 0 0 rgba(130,166,214,0); }
+  50%      { box-shadow: 0 0 32px rgba(130,166,214,0.42), inset 0 0 24px rgba(130,166,214,0.18); }
+}
+
+/* --- 8. Animated grid floor (cyberpunk arcade background, decorative) --- */
+.grid-floor {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 40%;
+  pointer-events: none;
+  z-index: 0;
+  background-image:
+    linear-gradient(rgba(130,166,214,0.15) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(130,166,214,0.15) 1px, transparent 1px);
+  background-size: 40px 40px;
+  transform: perspective(420px) rotateX(60deg);
+  transform-origin: top;
+  mask-image: linear-gradient(180deg, transparent, #000 30%, #000 80%, transparent);
+  -webkit-mask-image: linear-gradient(180deg, transparent, #000 30%, #000 80%, transparent);
+  animation: grid-scroll 6s linear infinite;
+}
+@keyframes grid-scroll {
+  0%   { background-position: 0 0, 0 0; }
+  100% { background-position: 0 40px, 40px 0; }
+}
+
+/* --- 9. Scanline crawl (slow diagonal sweep over panel) --- */
+.scanline-crawl {
+  position: relative;
+  overflow: hidden;
+}
+.scanline-crawl::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg,
+    transparent 0%,
+    rgba(180,208,240,0.06) 49%,
+    rgba(180,208,240,0.18) 50%,
+    rgba(180,208,240,0.06) 51%,
+    transparent 100%);
+  pointer-events: none;
+  animation: scanline-crawl 3.6s linear infinite;
+}
+@keyframes scanline-crawl {
+  0%   { transform: translateY(-100%); }
+  100% { transform: translateY(100%); }
+}
+
+/* --- 10. Pop-in for cards (staggered when grids appear) --- */
+.pop-in {
+  animation: pop-in 380ms cubic-bezier(0.34,1.56,0.64,1) both;
+}
+@keyframes pop-in {
+  0%   { opacity: 0; transform: translateY(10px) scale(0.92); }
+  100% { opacity: 1; transform: translateY(0)    scale(1); }
+}
+
+/* =========================================================
+   STAGE SELECT — V2 (cabinet)
+   Bigger marquee, animated screen, BIG PLAY CTA, level meter.
+   ========================================================= */
+.stage-cabinet {
+  /* visible marquee chase-lights via existing rule below */
+  /* additional inner CRT glow */
+}
+.stage-cabinet .crt-glow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,0.55) 100%);
+  z-index: 3;
+}
+.stage-screen .scanlines {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    to bottom, rgba(0,0,0,0.18) 0 1px, transparent 1px 3px);
+  pointer-events: none;
+  z-index: 1;
+}
+/* Stage number "01/06" big display, like a coin-op marquee */
+.stage-marquee {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 14px;
+  border: 2px solid var(--accent-yellow);
+  background: linear-gradient(180deg, rgba(249,214,90,0.18), transparent);
+  font-family: var(--font-pixel);
+  font-size: clamp(10px, 1.3vw, 12px);
+  color: var(--accent-yellow);
+  letter-spacing: 3px;
+  text-shadow: 0 0 8px rgba(249,214,90,0.7);
+  position: relative;
+  overflow: hidden;
+}
+.stage-marquee::after {
+  content: '';
+  position: absolute;
+  top: 0; bottom: 0; left: -40%;
+  width: 30%;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent);
+  animation: sweep 2.8s ease-in-out infinite;
+}
+@keyframes sweep {
+  0%   { left: -40%; }
+  100% { left: 140%; }
+}
+.stage-marquee .big-num {
+  font-size: clamp(20px, 2.4vw, 28px);
+  letter-spacing: 2px;
+  color: var(--text);
+  text-shadow: 0 0 12px var(--accent-yellow);
+}
+
+/* Difficulty bar — pixel chunks */
+.stage-diff {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.stage-diff .diff-label {
+  font-family: var(--font-pixel);
+  font-size: 9px;
+  color: var(--brand);
+  letter-spacing: 2px;
+  min-width: 70px;
+}
+.stage-diff .diff-meter {
+  display: inline-flex;
+  gap: 3px;
+}
+.stage-diff .diff-cell {
+  width: 14px; height: 14px;
+  background: var(--bg-0);
+  border: 1px solid var(--panel-border);
+  position: relative;
+}
+.stage-diff .diff-cell.on {
+  background: var(--accent-yellow);
+  border-color: var(--accent-yellow);
+  box-shadow: 0 0 6px rgba(249,214,90,0.7);
+  animation: diff-fill 320ms ease-out both;
+}
+@keyframes diff-fill {
+  0%   { transform: scale(0.4); opacity: 0; }
+  100% { transform: scale(1);   opacity: 1; }
+}
+
+/* PRESS PLAY button (giant, glowing) */
+.press-play {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-family: var(--font-pixel);
+  font-size: clamp(13px, 1.6vw, 18px);
+  letter-spacing: 3px;
+  padding: 14px 22px;
+  color: var(--bg-0);
+  background: var(--accent-yellow);
+  border: 3px solid var(--accent-yellow);
+  border-bottom: 6px solid #b89a26;
+  box-shadow: 0 0 20px rgba(249,214,90,0.55);
+  cursor: pointer;
+  overflow: hidden;
+  transition: transform 80ms;
+}
+.press-play:hover {
+  background: #ffe27c;
+  box-shadow: 0 0 28px rgba(249,214,90,0.85);
+}
+.press-play:active,
+.press-play.clicked { transform: translateY(3px); border-bottom-width: 3px; }
+.press-play::after {
+  content: '';
+  position: absolute;
+  top: 0; bottom: 0; left: -50%;
+  width: 40%;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.65), transparent);
+  animation: sweep 2.4s ease-in-out infinite;
+}
+
+/* Reduced motion + mobile  --------------------------------- */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.001ms !important;
@@ -1237,9 +1596,15 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
     transition-duration: 0.001ms !important;
   }
   .crt-overlay::before { opacity: 0.5; }
-  .blink, .color-cycle, .crt-flicker { animation: none !important; }
+  .blink, .color-cycle, .crt-flicker,
+  .marquee-frame::before, .hum, .grid-floor,
+  .scanline-crawl::after, .glitch::before, .glitch::after,
+  .press-play::after, .stage-marquee::after { animation: none !important; }
 }
 
+/* =========================================================
+   MOBILE — symmetrical, centered, perfectly aligned
+   ========================================================= */
 @media (max-width: 900px) {
   .stage-select-grid { grid-template-columns: 1fr; }
   .stage-display     { grid-template-columns: 1fr; }
@@ -1254,8 +1619,126 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
 }
 
 @media (max-width: 720px) {
-  html, body { font-size: 18px; }
-  .tab-bar { gap: 4px; }
-  .tab-bar button { padding: 10px 12px; font-size: 10px; }
+  html, body { font-size: 17px; }
+
+  /* HUD — keep on one line by trimming + centering */
+  .hud {
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    text-align: center;
+    font-size: 9px;
+    letter-spacing: 0.5px;
+  }
+  .hud > div { width: 100%; display: flex; justify-content: center; }
+
+  /* Tab bar — clean 2x2 grid so mobile is symmetrical */
+  .tab-bar {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    width: 100%;
+  }
+  .tab-bar button {
+    padding: 12px 6px;
+    font-size: 10px;
+    letter-spacing: 1px;
+    text-align: center;
+    justify-content: center;
+  }
+  .tab-bar button .marker { margin-right: 4px; }
+
+  /* Tab panel — tighter padding, centered headers */
+  .tab-panel {
+    padding: 18px 14px;
+  }
+  .tab-panel h2 {
+    text-align: center;
+    font-size: 14px;
+    letter-spacing: 1.5px;
+  }
+  .tab-panel .subhead {
+    text-align: center;
+    margin: 6px auto 18px;
+  }
+
+  /* Stage select — stack with cabinet on top, list below, all centered */
+  .stage-select { gap: 12px; }
+  .stage-select-head {
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    text-align: center;
+  }
+  .stage-select-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  /* Reorder: show cabinet first (the "screen"), then list */
+  .stage-cabinet { order: 1; padding: 12px; min-height: 320px; }
+  .stage-list    { order: 2; max-height: 280px; }
+  .stage-display { grid-template-columns: 1fr; gap: 14px; }
+  .stage-info    { gap: 10px; text-align: left; }
+  .stage-info h3 { font-size: 13px; text-align: left; }
+  .stage-actions { justify-content: center; }
+  .press-play   { width: 100%; }
+
+  /* Stats — center labels & content stack */
+  .stage-stats .stat { justify-content: flex-start; }
+  .stage-stats .stat-label { min-width: 60px; font-size: 8px; }
+
+  /* Project hero — single column */
   .project-hero { grid-template-columns: 1fr; }
+
+  /* Skills — center player card */
+  .player-card {
+    flex-direction: column;
+    text-align: center;
+    align-items: center;
+  }
+  .player-tags { justify-content: center; }
+  .player-meta { align-items: center; }
+  .ability-grid { grid-template-columns: 1fr; }
+
+  /* Background — perfectly centered timeline */
+  .world-map { padding: 12px 0; }
+  .checkpoint {
+    grid-template-columns: 48px 1fr;
+    gap: 10px;
+  }
+  .checkpoint .cp-marker { width: 40px; height: 40px; }
+  .world-path { left: 22px; }
+
+  /* Contact — single-column, centered icons */
+  .comms-grid { grid-template-columns: 1fr; gap: 10px; }
+  .comms-card { padding: 14px; }
+  .comms-icon { padding: 6px; }
+  .comms-head {
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    text-align: center;
+  }
+  .contact-lede { text-align: center; }
+
+  /* Title scene — proper vertical rhythm on mobile */
+  .title-scene { gap: 16px; }
+  .title-scene .nameplate { font-size: 36px; letter-spacing: 1px; }
+  .title-scene .skill-strip { gap: 6px; }
+  .title-scene .skill-strip span { padding: 4px 8px; font-size: 8px; }
+  .press-start { padding: 10px 16px; font-size: 14px; }
+
+  /* Mute toggle — smaller so it doesn't crowd HUD */
+  .mute-toggle { top: 6px; right: 6px; font-size: 8px; padding: 4px 6px; }
+}
+
+@media (max-width: 480px) {
+  html, body { font-size: 16px; }
+  .tab-panel { padding: 14px 10px; }
+  .tab-bar button { font-size: 9px; padding: 10px 4px; }
+  .stage-marquee { font-size: 10px; padding: 6px 10px; letter-spacing: 2px; }
+  .stage-marquee .big-num { font-size: 18px; }
+  .stage-row { padding: 10px 12px; font-size: 10px; }
+  .stage-row .stage-title { font-size: 15px; }
+  .title-scene .nameplate { font-size: 28px; }
 }

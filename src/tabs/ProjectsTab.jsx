@@ -1,11 +1,12 @@
 /**
- * PROJECTS tab — STAGE SELECT screen.
+ * PROJECTS tab — STAGE SELECT screen (v2 — full arcade cabinet).
  * Left rail: numbered stage list, click to load.
- * Right: big "stage cabinet" with screenshot, stats, and PLAY button.
- * A short LOADING flash plays on every stage swap to make it feel like
- * the cabinet is booting a new game.
+ * Right: cabinet display with marquee chase-lights, CRT screen,
+ *   big stage-number marquee, difficulty meter, and a giant
+ *   glowing PRESS PLAY button. Selection plays a screen-wipe
+ *   transition like a CRT powering on.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import PixelIcon from '../components/PixelIcon.jsx';
 
 const STAGES = [
@@ -16,6 +17,7 @@ const STAGES = [
     platforms: ['PC', 'MAC'],
     tech: ['Unity', 'C#', 'Blender'],
     rating: 5.0,
+    difficulty: 5,
     year: 2025,
     blurb:
       "The Mayor has had enough. Open-world FPS with 8 unique weapons and a final boss fight against Isabelle's fluffy militia.",
@@ -32,6 +34,7 @@ const STAGES = [
     platforms: ['PC', 'MAC'],
     tech: ['Unity', 'C#', 'Custom AI'],
     rating: 4.4,
+    difficulty: 4,
     year: 2025,
     blurb:
       'Survive the Hash Slinging Slasher. Smart enemy AI tracks sound and searches thoroughly — fool it with well-timed distractions and physics puzzles.',
@@ -48,6 +51,7 @@ const STAGES = [
     platforms: ['PC', 'MAC'],
     tech: ['Unity', 'C#', '3D recreation'],
     rating: 5.0,
+    difficulty: 5,
     year: 2022,
     blurb:
       'A faithful 3D FPS remake of Cuphead. Fight Cagney Carnation across Floral Fury and Botanic Panic with post-launch patches and devlogs.',
@@ -64,6 +68,7 @@ const STAGES = [
     platforms: ['PC', 'MAC'],
     tech: ['Unity', 'C#', 'AI'],
     rating: 4.0,
+    difficulty: 3,
     year: 2022,
     blurb:
       "My first 3D game and first attempt at enemy AI. Fast-paced FPS reimagining of Supercell's Brawl Stars. The build that taught me 3D fundamentals.",
@@ -80,6 +85,7 @@ const STAGES = [
     platforms: ['iOS'],
     tech: ['Swift', 'Xcode', 'UIKit'],
     rating: 4.0,
+    difficulty: 3,
     year: 2024,
     blurb:
       'iOS app built with classmates. Published as part of my Swift/Xcode work — demonstrates Swift, UIKit/SwiftUI, and team collaboration via Git.',
@@ -95,6 +101,7 @@ const STAGES = [
     platforms: ['PC'],
     tech: ['Unity', 'C#'],
     rating: 4.0,
+    difficulty: 2,
     year: 2023,
     blurb:
       "Collaborative Unity adventure project. A playable build is on itch.io and the source is on GitHub.",
@@ -119,24 +126,74 @@ function Stars({ value }) {
   );
 }
 
+function DiffMeter({ value }) {
+  return (
+    <div className="stage-diff">
+      <span className="diff-label">DIFFICULTY</span>
+      <span className="diff-meter" aria-label={`Difficulty ${value} of 5`}>
+        {[1,2,3,4,5].map((i) => (
+          <span key={i} className={`diff-cell ${i <= value ? 'on' : ''}`}
+            style={{ animationDelay: `${i * 60}ms` }} />
+        ))}
+      </span>
+    </div>
+  );
+}
+
 export default function ProjectsTab() {
   const [idx, setIdx] = useState(0);
   const [loading, setLoading] = useState(false);
+  const [wipeKey, setWipeKey] = useState(0);
   const stage = STAGES[idx];
+  const playRef = useRef(null);
 
-  // Trigger a 380ms "loading" flash whenever the stage changes.
+  // Trigger a brief loading + wipe whenever stage changes.
   useEffect(() => {
     setLoading(true);
-    const t = setTimeout(() => setLoading(false), 380);
+    setWipeKey((k) => k + 1);
+    const t = setTimeout(() => setLoading(false), 420);
     return () => clearTimeout(t);
   }, [idx]);
+
+  // Arrow keys + Enter to "play" — feels like a real cab.
+  useEffect(() => {
+    const onKey = (e) => {
+      // Ignore if user is in a text field
+      if (e.target && /input|textarea|select/i.test(e.target.tagName)) return;
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        setIdx((i) => (i + 1) % STAGES.length);
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        setIdx((i) => (i - 1 + STAGES.length) % STAGES.length);
+      } else if (e.key === 'Enter') {
+        const primary = stage.links.find((l) => l.primary);
+        if (primary) {
+          // brief click animation feedback
+          playRef.current?.classList.add('clicked');
+          setTimeout(() => playRef.current?.classList.remove('clicked'), 200);
+          window.open(primary.href, '_blank', 'noreferrer');
+        }
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [stage]);
+
+  const primary   = stage.links.find((l) => l.primary);
+  const secondary = stage.links.filter((l) => !l.primary);
 
   return (
     <div className="stage-select">
       <header className="stage-select-head">
-        <h2>STAGE SELECT</h2>
+        <h2>
+          <span className="glitch" data-text="STAGE SELECT">STAGE SELECT</span>
+        </h2>
         <div className="subhead">
-          STAGE {String(idx + 1).padStart(2, '0')} / {String(STAGES.length).padStart(2, '0')}
+          STAGE <span className="ticker" key={`t-${idx}`}>
+            {String(idx + 1).padStart(2, '0')}
+          </span> / {String(STAGES.length).padStart(2, '0')}
+          <span style={{ marginLeft: 12, opacity: 0.7 }}>↑ ↓  ENTER</span>
         </div>
       </header>
 
@@ -162,8 +219,12 @@ export default function ProjectsTab() {
           ))}
         </ul>
 
-        {/* RIGHT — cabinet display */}
-        <div className="stage-cabinet">
+        {/* RIGHT — cabinet display with marquee chase lights */}
+        <div className="stage-cabinet marquee-frame hum">
+          <div className="crt-glow" aria-hidden="true" />
+
+          {/* Screen-wipe + loading flash on every stage change */}
+          <div className="screen-wipe" key={`wipe-${wipeKey}`} aria-hidden="true" />
           {loading && (
             <div className="stage-loading">
               <div className="loading-text">▶ LOADING STAGE {String(idx + 1).padStart(2, '0')}</div>
@@ -172,14 +233,21 @@ export default function ProjectsTab() {
           )}
 
           <div className={`stage-display ${loading ? 'is-loading' : ''}`} key={stage.code}>
-            <div className="stage-screen">
+            <div className="stage-screen scanline-crawl">
               <img src={stage.shot} alt={`${stage.title} screenshot`} loading="lazy" />
+              <div className="scanlines" aria-hidden="true" />
               <div className="stage-overlay">
                 <span className="stage-tag">{stage.code} · {stage.year}</span>
               </div>
             </div>
 
             <div className="stage-info">
+              {/* Big stage-number marquee */}
+              <div className="stage-marquee" aria-hidden="true">
+                <span className="big-num">{String(idx + 1).padStart(2, '0')}</span>
+                <span>NOW PLAYING</span>
+              </div>
+
               <h3>{stage.title}</h3>
               <p className="stage-tagline">{stage.tagline}</p>
 
@@ -188,6 +256,7 @@ export default function ProjectsTab() {
                   <span className="stat-label">RATING</span>
                   <Stars value={stage.rating} />
                 </div>
+                <DiffMeter value={stage.difficulty} />
                 <div className="stat">
                   <span className="stat-label">PLATFORM</span>
                   <span className="stat-value">
@@ -207,15 +276,26 @@ export default function ProjectsTab() {
               <p className="stage-blurb">{stage.blurb}</p>
 
               <div className="stage-actions">
-                {stage.links.map((l) => (
+                {primary && (
+                  <a
+                    ref={playRef}
+                    href={primary.href}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="press-play"
+                  >
+                    <PixelIcon name="coin" size={18} className="coin-spin" />
+                    ▶ PRESS PLAY
+                  </a>
+                )}
+                {secondary.map((l) => (
                   <a
                     key={l.label}
                     href={l.href}
                     target="_blank"
                     rel="noreferrer"
-                    className={`stage-btn ${l.primary ? 'primary' : ''}`}
+                    className="stage-btn"
                   >
-                    {l.primary && <PixelIcon name="coin" size={16} />}
                     ▸ {l.label}
                   </a>
                 ))}
