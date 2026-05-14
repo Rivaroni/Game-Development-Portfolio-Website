@@ -45,19 +45,21 @@ export default function TitleScene({ onStart }) {
         ))}
       </div>
 
+      <img src="/rivaroni-logo.svg" alt="" className="logo" aria-hidden="true" />
+
       <div className="tagline">— PLAYER 1 READY —</div>
 
       <h1 className="title-text nameplate color-cycle">
-        YOUR NAME<br />HERE
+        MICHAEL<br />RIVERA
       </h1>
 
       <div className="tagline">GAME DEVELOPER</div>
 
       <div className="skill-strip" aria-hidden="true">
         <span>UNITY</span>
-        <span>UNREAL</span>
+        <span>XCODE</span>
         <span>C#</span>
-        <span>C++</span>
+        <span>SWIFT</span>
         <span>MOBILE</span>
         <span>PC</span>
         <span>WEB</span>

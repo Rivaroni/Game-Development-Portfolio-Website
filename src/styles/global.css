@@ -5,22 +5,28 @@
    ========================================================= */
 
 :root {
-  --bg-0: #0a0a14;
-  --bg-1: #11112a;
-  --bg-2: #1a1a3a;
-  --panel-border: #2a2a5a;
-  --neon-green: #39ff14;
-  --neon-pink: #ff2a6d;
-  --neon-cyan: #05d9e8;
-  --neon-yellow: #f9f871;
-  --neon-purple: #b14aed;
-  --text: #e6e6ff;
-  --text-dim: #8a8ab8;
+  /* Brand palette — pulled from the Rivaroni cornflower-blue logo.
+     Dark deep-blue CRT background, brand blue is the primary accent,
+     warmer secondary tones are used sparingly for contrast. */
+  --bg-0:        #07091a;  /* deep CRT background */
+  --bg-1:        #0f1530;  /* panel */
+  --bg-2:        #18203f;  /* nested panel */
+  --panel-border:#2a3a6a;  /* pixel-frame border */
+
+  --brand:       #82A6D6;  /* Rivaroni cornflower blue (matches logo) */
+  --brand-bright:#B4D0F0;  /* lighter highlight blue */
+  --brand-deep:  #5B7FB0;  /* deeper variant */
+
+  --neon-pink:   #ff6a9a;  /* warm coral pink — used sparingly */
+  --neon-yellow: #f9d65a;  /* iconic arcade yellow for PRESS START */
+  --neon-green:  #7fdb8b;  /* terminal boot text */
+  --text:        #e6ecff;
+  --text-dim:    #8a98c8;
 
   --font-pixel: 'Press Start 2P', monospace;
   --font-terminal: 'VT323', monospace;
 
-  --scanline-opacity: 0.18;
+  --scanline-opacity: 0.20;
 }
 
 * {
@@ -62,9 +68,9 @@ button:focus-visible {
 }
 
 a {
-  color: var(--neon-cyan);
+  color: var(--brand);
   text-decoration: none;
-  border-bottom: 1px dotted var(--neon-cyan);
+  border-bottom: 1px dotted var(--brand);
 }
 a:hover { color: var(--neon-yellow); border-bottom-color: var(--neon-yellow); }
 
@@ -137,9 +143,9 @@ a:hover { color: var(--neon-yellow); border-bottom-color: var(--neon-yellow); }
 
 .title-text {
   font-family: var(--font-pixel);
-  color: var(--neon-pink);
+  color: var(--brand);
   text-shadow:
-    0 0 8px rgba(255, 42, 109, 0.55),
+    0 0 12px rgba(130, 166, 214, 0.65),
     3px 3px 0 var(--bg-0);
   letter-spacing: 2px;
   line-height: 1.2;
@@ -158,10 +164,10 @@ a:hover { color: var(--neon-yellow); border-bottom-color: var(--neon-yellow); }
 }
 
 @keyframes color-cycle {
-  0%   { color: var(--neon-pink); text-shadow: 0 0 12px rgba(255, 42, 109, 0.55), 3px 3px 0 var(--bg-0); }
-  33%  { color: var(--neon-cyan); text-shadow: 0 0 12px rgba(5, 217, 232, 0.55),  3px 3px 0 var(--bg-0); }
-  66%  { color: var(--neon-yellow); text-shadow: 0 0 12px rgba(249, 248, 113, 0.55), 3px 3px 0 var(--bg-0); }
-  100% { color: var(--neon-pink); text-shadow: 0 0 12px rgba(255, 42, 109, 0.55), 3px 3px 0 var(--bg-0); }
+  0%   { color: var(--brand);        text-shadow: 0 0 14px rgba(130, 166, 214, 0.65), 3px 3px 0 var(--bg-0); }
+  33%  { color: var(--brand-bright); text-shadow: 0 0 14px rgba(180, 208, 240, 0.65), 3px 3px 0 var(--bg-0); }
+  66%  { color: var(--neon-yellow);  text-shadow: 0 0 14px rgba(249, 214, 90,  0.55), 3px 3px 0 var(--bg-0); }
+  100% { color: var(--brand);        text-shadow: 0 0 14px rgba(130, 166, 214, 0.65), 3px 3px 0 var(--bg-0); }
 }
 
 /* Scene transition (enter/exit)
@@ -249,10 +255,22 @@ a:hover { color: var(--neon-yellow); border-bottom-color: var(--neon-yellow); }
   font-size: clamp(28px, 7vw, 80px);
   line-height: 1.1;
 }
+.title-scene .logo {
+  width: clamp(80px, 12vw, 140px);
+  height: clamp(80px, 12vw, 140px);
+  filter: drop-shadow(0 0 18px rgba(130, 166, 214, 0.55));
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  animation: logo-bob 3s ease-in-out infinite;
+}
+@keyframes logo-bob {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-6px); }
+}
 .title-scene .tagline {
   font-family: var(--font-pixel);
   font-size: clamp(10px, 1.6vw, 16px);
-  color: var(--neon-cyan);
+  color: var(--brand);
   letter-spacing: 4px;
 }
 .title-scene .skill-strip {
@@ -283,12 +301,13 @@ a:hover { color: var(--neon-yellow); border-bottom-color: var(--neon-yellow); }
 .sprite-field span {
   position: absolute;
   width: 8px; height: 8px;
-  background: var(--neon-pink);
-  box-shadow: 0 0 6px var(--neon-pink);
+  background: var(--brand);
+  box-shadow: 0 0 6px var(--brand);
   animation: drift 12s linear infinite;
 }
-.sprite-field span:nth-child(odd)  { background: var(--neon-cyan); box-shadow: 0 0 6px var(--neon-cyan); }
+.sprite-field span:nth-child(odd)  { background: var(--brand-bright); box-shadow: 0 0 6px var(--brand-bright); }
 .sprite-field span:nth-child(3n)   { background: var(--neon-yellow); box-shadow: 0 0 6px var(--neon-yellow); animation-duration: 18s; }
+.sprite-field span:nth-child(5n)   { background: var(--brand-deep); box-shadow: 0 0 6px var(--brand-deep); }
 .sprite-field span:nth-child(4n+1) { animation-duration: 22s; }
 
 @keyframes drift {
@@ -316,7 +335,7 @@ a:hover { color: var(--neon-yellow); border-bottom-color: var(--neon-yellow); }
   color: var(--neon-yellow);
   padding: 0 4px;
 }
-.hud .hud-right { color: var(--neon-cyan); }
+.hud .hud-right { color: var(--brand); }
 
 .tab-bar {
   display: flex;
@@ -333,7 +352,7 @@ a:hover { color: var(--neon-yellow); border-bottom-color: var(--neon-yellow); }
   letter-spacing: 1px;
   transition: transform 80ms, color 120ms, border-color 120ms;
 }
-.tab-bar button:hover { color: var(--neon-cyan); border-color: var(--neon-cyan); }
+.tab-bar button:hover { color: var(--brand); border-color: var(--brand); }
 .tab-bar button.active {
   color: var(--bg-0);
   background: var(--neon-yellow);
@@ -355,15 +374,15 @@ a:hover { color: var(--neon-yellow); border-bottom-color: var(--neon-yellow); }
 .tab-panel h2 {
   font-family: var(--font-pixel);
   font-size: clamp(16px, 2.4vw, 24px);
-  color: var(--neon-pink);
+  color: var(--brand-bright);
   margin-bottom: 18px;
-  text-shadow: 2px 2px 0 var(--bg-0);
+  text-shadow: 2px 2px 0 var(--bg-0), 0 0 12px rgba(180, 208, 240, 0.4);
   letter-spacing: 1px;
 }
 .tab-panel h3 {
   font-family: var(--font-pixel);
   font-size: clamp(12px, 1.5vw, 15px);
-  color: var(--neon-cyan);
+  color: var(--brand);
   margin: 18px 0 8px;
 }
 .tab-panel p,
@@ -387,7 +406,7 @@ a:hover { color: var(--neon-yellow); border-bottom-color: var(--neon-yellow); }
   padding: 14px;
   transition: transform 120ms, border-color 120ms;
 }
-.project-card:hover { transform: translate(-2px, -2px); border-color: var(--neon-cyan); }
+.project-card:hover { transform: translate(-2px, -2px); border-color: var(--brand); }
 .project-card .platform {
   display: inline-block;
   font-family: var(--font-pixel);
@@ -403,6 +422,25 @@ a:hover { color: var(--neon-yellow); border-bottom-color: var(--neon-yellow); }
   font-size: 14px;
   color: var(--text);
   margin-bottom: 8px;
+}
+.project-card .shot {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  background: var(--bg-0);
+  border: 2px solid var(--bg-0);
+  margin-bottom: 10px;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  filter: contrast(1.05) saturate(1.05);
+}
+.project-card .rating {
+  display: inline-block;
+  font-family: var(--font-pixel);
+  font-size: 9px;
+  color: var(--neon-yellow);
+  margin-left: 6px;
 }
 
 /* Skill grid */
@@ -420,7 +458,7 @@ a:hover { color: var(--neon-yellow); border-bottom-color: var(--neon-yellow); }
   display: block;
   font-family: var(--font-pixel);
   font-size: 11px;
-  color: var(--neon-cyan);
+  color: var(--brand);
   margin-bottom: 6px;
 }
 
