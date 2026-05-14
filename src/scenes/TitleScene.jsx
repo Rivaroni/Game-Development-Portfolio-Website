@@ -45,7 +45,8 @@ export default function TitleScene({ onStart }) {
         ))}
       </div>
 
-      <img src="/rivaroni-logo.svg" alt="" className="logo" aria-hidden="true" />
+      <img src="/rivaroni-pixelLogo.svg" alt="" className="logo" aria-hidden="true" />
+      <div className="studio-mark">RIVARONI STUDIOS</div>
 
       <div className="tagline">— PLAYER 1 READY —</div>
 
