@@ -2133,8 +2133,10 @@ html, body, #root {
   display: inline-block;
   min-width: 32px;
 }
-.controls-hint .key.red  { color: #ff5460; text-shadow: 0 0 6px rgba(255,80,90,0.7); }
-.controls-hint .key.blue { color: #5fb6ff; text-shadow: 0 0 6px rgba(90,170,255,0.7); }
+.controls-hint .key.red   { color: #ff5460; text-shadow: 0 0 6px rgba(255,80,90,0.7); }
+.controls-hint .key.blue  { color: #5fb6ff; text-shadow: 0 0 6px rgba(90,170,255,0.7); }
+.controls-hint .key.white { color: #eaf0ff; text-shadow: 0 0 6px rgba(180,208,240,0.7); }
+.controls-hint .key.navy  { color: #82A6D6; text-shadow: 0 0 6px rgba(91,127,176,0.85); }
 
 /* Drei <Html> wrapper element — neutralize default DOM styling.
    Without this the wrapper can introduce stacking/scroll issues. */

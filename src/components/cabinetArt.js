@@ -725,21 +725,21 @@ function buildMarquee() {
 
   /* RIVARONI title — big with neon halo */
   const title = 'RIVARONI';
-  const titleScale = 9;
+  const titleScale = 8;
   const titleW = textWidth(title, titleScale);
   const titleX = (W - titleW) / 2;
   // Halo
   for (let i = 0; i < 6; i++) {
-    drawText(ctx, title, titleX - 3 + i, 34, titleScale, rgba(C.brandLite, 0.07));
+    drawText(ctx, title, titleX - 3 + i, 26, titleScale, rgba(C.brandLite, 0.07));
   }
-  drawText(ctx, title, titleX - 2, 38, titleScale, C.brandDeep);
-  drawText(ctx, title, titleX + 2, 38, titleScale, C.brandDeep);
-  drawText(ctx, title, titleX, 36, titleScale, C.brandDeep);
-  drawText(ctx, title, titleX, 40, titleScale, C.brandDeep);
-  drawTextOutlined(ctx, title, titleX, 38, titleScale, C.yellow, C.bg0);
+  drawText(ctx, title, titleX - 2, 30, titleScale, C.brandDeep);
+  drawText(ctx, title, titleX + 2, 30, titleScale, C.brandDeep);
+  drawText(ctx, title, titleX, 28, titleScale, C.brandDeep);
+  drawText(ctx, title, titleX, 32, titleScale, C.brandDeep);
+  drawTextOutlined(ctx, title, titleX, 30, titleScale, C.yellow, C.bg0);
 
-  /* Subtitle */
-  drawTextCentered(ctx, '* ARCADE PORTFOLIO *', W / 2, 138, 4, C.brandLite, C.bg0);
+  /* STUDIOS — second line, cream pixel font */
+  drawTextCentered(ctx, 'STUDIOS', W / 2, 130, 6, C.brandLite, C.bg0);
 
   const tex = new THREE.CanvasTexture(cv);
   tex.magFilter = THREE.NearestFilter;
@@ -941,18 +941,74 @@ function buildWearBump() {
 }
 
 /* =========================================================
+   PIXEL-LOGO IMAGE LOADER — stamps the real /rivaroni-pixelLogo.svg
+   onto each texture canvas once it loads, then flags the texture
+   for re-upload. The procedural drawLogoDisk acts as the synchronous
+   fallback that appears during the brief moment before the SVG is
+   fetched and decoded.
+   ========================================================= */
+let _pixelLogoImg = null;
+let _pixelLogoPromise = null;
+const _logoStampQueue = [];   // [{ tex, ctx, cx, cy, size }, ...]
+
+function loadPixelLogo() {
+  if (_pixelLogoImg) return Promise.resolve(_pixelLogoImg);
+  if (_pixelLogoPromise) return _pixelLogoPromise;
+  _pixelLogoPromise = new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      _pixelLogoImg = img;
+      // Drain the stamp queue
+      for (const s of _logoStampQueue) {
+        s.ctx.drawImage(img, s.cx - s.size / 2, s.cy - s.size / 2, s.size, s.size);
+        s.tex.needsUpdate = true;
+      }
+      _logoStampQueue.length = 0;
+      resolve(img);
+    };
+    img.onerror = () => resolve(null);   // fall back to procedural disk
+    img.src = '/rivaroni-pixelLogo.svg';
+  });
+  return _pixelLogoPromise;
+}
+
+/* Queue a logo stamp at (cx, cy) with the given pixel size on the
+   given canvas + texture. If the image is already loaded we draw
+   immediately. */
+function stampPixelLogo(tex, ctx, cx, cy, size) {
+  if (_pixelLogoImg) {
+    ctx.drawImage(_pixelLogoImg, cx - size / 2, cy - size / 2, size, size);
+    tex.needsUpdate = true;
+  } else {
+    _logoStampQueue.push({ tex, ctx, cx, cy, size });
+    loadPixelLogo();
+  }
+}
+
+/* =========================================================
    Texture registry — build once, share everywhere.
    ========================================================= */
 let cache = null;
 export function getCabinetTextures() {
   if (cache) return cache;
+  const marquee   = buildMarquee();
+  const sidePanel = buildSidePanel();
+  const kickPlate = buildKickPlate();
   cache = {
-    sidePanel: buildSidePanel(),
-    marquee:   buildMarquee(),
+    sidePanel,
+    marquee,
     deck:      buildDeck(),
-    kickPlate: buildKickPlate(),
+    kickPlate,
     bezel:     buildBezel(),
     wearBump:  buildWearBump(),
   };
+  // Stamp the real pixel logo onto each texture's reserved logo spot.
+  // The procedural disk has already been drawn underneath as fallback.
+  // (Coords match the existing drawLogoDisk call sites; size tuned to
+  // sit nicely inside the title strip / kick plate area.)
+  stampPixelLogo(marquee,   marquee.image.getContext('2d'),    90,            96, 140);
+  stampPixelLogo(marquee,   marquee.image.getContext('2d'),    1024 - 90,     96, 140);
+  stampPixelLogo(sidePanel, sidePanel.image.getContext('2d'),   86,          120, 170);
+  stampPixelLogo(kickPlate, kickPlate.image.getContext('2d'),  240,          128, 200);
   return cache;
 }

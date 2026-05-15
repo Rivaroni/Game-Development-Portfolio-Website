@@ -65,6 +65,35 @@ function Joystick({ position, onDirection }) {
   const tilt = useRef({ x: 0, z: 0, tx: 0, tz: 0 });
   const [hover, setHover] = useState(false);
 
+  // Build the ravioli base shape once. Crimped (scalloped) perimeter
+  // gives the pillow a pasta-like silhouette without paying any per-
+  // frame cost.
+  const ravioliShape = useMemo(() => {
+    const shape = new THREE.Shape();
+    const R = 0.13;
+    const crimps = 22;
+    const crimpAmp = 0.012;
+    for (let i = 0; i <= crimps; i++) {
+      const t   = i / crimps;
+      const ang = t * Math.PI * 2;
+      const r   = R + Math.sin(ang * crimps) * crimpAmp;
+      const x   = Math.cos(ang) * r;
+      const y   = Math.sin(ang) * r;
+      if (i === 0) shape.moveTo(x, y);
+      else         shape.lineTo(x, y);
+    }
+    return shape;
+  }, []);
+  const ravioliExtrudeArgs = useMemo(() => ({
+    steps: 1,
+    depth: 0.018,
+    bevelEnabled: true,
+    bevelThickness: 0.012,
+    bevelSize: 0.010,
+    bevelSegments: 4,
+    curveSegments: 32,
+  }), []);
+
   useFrame(() => {
     const t = tilt.current;
     // Ease toward target tilt
@@ -81,36 +110,68 @@ function Joystick({ position, onDirection }) {
     }
   });
 
-  const pushDir = (dx, dz) => {
+  // pushDir tilts the stick AND optionally fires the parent's
+  // onDirection callback. We skip the parent callback when the tilt
+  // was triggered by a keyboard event so we don't re-dispatch the
+  // very key we just received (which would loop).
+  const pushDir = (dx, dz, emit = true) => {
     tilt.current.tx = dx;
     tilt.current.tz = dz;
-    if (dx >  0.3) onDirection?.('right');
-    if (dx < -0.3) onDirection?.('left');
-    if (dz >  0.3) onDirection?.('down');
-    if (dz < -0.3) onDirection?.('up');
+    if (emit) {
+      if (dx >  0.3) onDirection?.('right');
+      if (dx < -0.3) onDirection?.('left');
+      if (dz >  0.3) onDirection?.('down');
+      if (dz < -0.3) onDirection?.('up');
+    }
     // spring back
-    setTimeout(() => { tilt.current.tx = 0; tilt.current.tz = 0; }, 140);
+    setTimeout(() => { tilt.current.tx = 0; tilt.current.tz = 0; }, 160);
   };
+
+  // ARROW KEYS → tilt the joystick visibly in the matching direction.
+  // We only listen for trusted (real) keypresses so the cabinet's own
+  // synthetic fireKey calls (used when you click the buttons / joystick
+  // ball) don't trigger us back into a loop.
+  useEffect(() => {
+    const onKey = (e) => {
+      if (!e.isTrusted) return;
+      switch (e.key) {
+        case 'ArrowUp':    pushDir(0, -1, false); break;
+        case 'ArrowDown':  pushDir(0,  1, false); break;
+        case 'ArrowLeft':  pushDir(-1, 0, false); break;
+        case 'ArrowRight': pushDir( 1, 0, false); break;
+        default: return;
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   return (
     <group position={position}>
-      {/* Square gate plate — smaller so it doesn't crowd the deck */}
-      <mesh position={[0, 0.01, 0]} castShadow receiveShadow>
-        <boxGeometry args={[0.22, 0.020, 0.22]} />
+      {/* Ravioli-shaped base — a rounded pillow with crimped (scalloped)
+          edges, evoking a piece of pasta. Cream so it reads as part of
+          the deck. The geometry is rebuilt via useMemo so we only pay
+          the construction cost once. */}
+      <mesh position={[0, 0.011, 0]} rotation={[-Math.PI / 2, 0, 0]} castShadow receiveShadow>
+        <extrudeGeometry args={[ravioliShape, ravioliExtrudeArgs]} />
         <meshStandardMaterial
-          color={BRAND.brandDark}
-          metalness={0.55}
-          roughness={0.4}
+          color={BRAND.brandLite}
+          metalness={0.18}
+          roughness={0.55}
         />
       </mesh>
-      {/* Inner recess ring */}
-      <mesh position={[0, 0.021, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[0.034, 0.088, 32]} />
-        <meshStandardMaterial color="#050715" metalness={0.6} roughness={0.45} />
+      {/* Tiny inner indent — the "filling shadow" in the ravioli */}
+      <mesh position={[0, 0.030, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[0.034, 0.075, 32]} />
+        <meshStandardMaterial
+          color={BRAND.brandDeep}
+          metalness={0.3}
+          roughness={0.55}
+        />
       </mesh>
       {/* Black collar around shaft */}
-      <mesh position={[0, 0.035, 0]}>
-        <cylinderGeometry args={[0.038, 0.055, 0.04, 24]} />
+      <mesh position={[0, 0.040, 0]}>
+        <cylinderGeometry args={[0.034, 0.046, 0.034, 24]} />
         <meshStandardMaterial color="#0b0d18" metalness={0.5} roughness={0.4} />
       </mesh>
 
@@ -163,8 +224,8 @@ function Joystick({ position, onDirection }) {
   );
 }
 
-/* ---------- Round action button (red / blue), interactive ---------- */
-function RoundButton({ position, color, glow, onPress, ledRef, label }) {
+/* ---------- Round action button (traditional flat-top arcade) ---------- */
+function RoundButton({ position, color, glow, onPress, ledRef }) {
   const ref = useRef();
   const ledMat = useRef();
   const [pressed, setPressed] = useState(false);
@@ -211,51 +272,38 @@ function RoundButton({ position, color, glow, onPress, ledRef, label }) {
         <cylinderGeometry args={[r + 0.012, r + 0.014, 0.014, 48]} />
         <meshStandardMaterial color="#08090f" metalness={0.7} roughness={0.4} />
       </mesh>
-      {/* Domed button cap */}
+      {/* Flat-top traditional arcade button plunger.
+          A short cylinder gives the classic disc-shaped cap with a
+          subtle convex bevel on its rim. */}
       <mesh
         ref={ref}
-        position={[0, 0.022, 0]}
+        position={[0, 0.018, 0]}
         castShadow
         onPointerOver={(e) => { e.stopPropagation(); setHover(true); document.body.style.cursor = 'pointer'; }}
         onPointerOut={()  => { setHover(false); document.body.style.cursor = ''; }}
         onPointerDown={(e) => { e.stopPropagation(); setPressed(true); onPress?.(); }}
         onPointerUp={()   => setPressed(false)}
       >
-        <sphereGeometry args={[r, 36, 24, 0, Math.PI * 2, 0, Math.PI / 2.2]} />
+        <cylinderGeometry args={[r, r + 0.004, 0.024, 48]} />
         <meshStandardMaterial
           color={color}
           emissive={glow || color}
-          emissiveIntensity={hover ? 0.9 : 0.45}
-          metalness={0.35}
-          roughness={0.22}
+          emissiveIntensity={hover ? 0.55 : 0.25}
+          metalness={0.25}
+          roughness={0.35}
         />
       </mesh>
-      {/* Gloss kicker on the dome */}
-      <mesh position={[-0.02, 0.068, -0.02]}>
-        <sphereGeometry args={[0.022, 16, 12]} />
-        <meshBasicMaterial color="#ffffff" transparent opacity={0.28} />
+      {/* Subtle rim highlight catching the key light */}
+      <mesh position={[0, 0.030, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[r - 0.004, r + 0.002, 48]} />
+        <meshStandardMaterial
+          color={BRAND.white}
+          metalness={0.2}
+          roughness={0.5}
+          transparent
+          opacity={0.35}
+        />
       </mesh>
-      {/* Tiny label under the button */}
-      {label && (
-        <Html
-          transform
-          distanceFactor={400}
-          position={[0, -0.06, 0.18]}
-          rotation={[-Math.PI / 2, 0, 0]}
-          scale={[0.0014, 0.0014, 1]}
-          style={{
-            pointerEvents: 'none',
-            color: BRAND.brandLite,
-            fontFamily: 'monospace',
-            fontSize: 70,
-            letterSpacing: 4,
-            textShadow: '0 0 6px #000',
-          }}
-          zIndexRange={[0, 0]}
-        >
-          <div>{label}</div>
-        </Html>
-      )}
     </group>
   );
 }
@@ -641,22 +689,24 @@ function Cabinet({ children, onButton }) {
             roughness={0.55}
           />
         </mesh>
-        {/* Main protruding deck slab */}
+        {/* Main protruding deck slab — cream so every visible face of
+            the control panel reads as one offwhite surface. */}
         <mesh position={[0, 0.0, 0]} castShadow receiveShadow>
           <boxGeometry args={[W - 0.04, panelH, panelProj * 1.05]} />
           <meshStandardMaterial
-            color={BRAND.paint}
-            metalness={0.45}
+            color={BRAND.brandLite}
+            metalness={0.32}
             roughness={0.42}
           />
         </mesh>
-        {/* Brand-blue accent edge running across the front of the deck */}
+        {/* Front face of the deck — same cream as the top so the
+            control panel reads as one continuous offwhite surface. */}
         <mesh position={[0, 0.0, panelProj * 0.52 + 0.001]}>
           <planeGeometry args={[W - 0.06, panelH * 0.92]} />
           <meshStandardMaterial
-            color={BRAND.paintHi}
-            metalness={0.45}
-            roughness={0.4}
+            color={BRAND.brandLite}
+            metalness={0.32}
+            roughness={0.42}
           />
         </mesh>
         {/* Top-edge bevel highlight — sits along the front edge of the
@@ -672,7 +722,9 @@ function Cabinet({ children, onButton }) {
           />
         </mesh>
 
-        {/* Deck top — matte deck art with gloss highlights */}
+        {/* Deck top — clean cream/offwhite accent surface, no artwork.
+            Matches the cornflower-cream palette used elsewhere on the
+            cabinet (marquee, bezel highlights). */}
         <mesh
           position={[0, panelH / 2 + 0.001, 0]}
           rotation={[-Math.PI / 2, 0, 0]}
@@ -680,21 +732,9 @@ function Cabinet({ children, onButton }) {
         >
           <planeGeometry args={[W - 0.08, panelProj * 1.02]} />
           <meshStandardMaterial
-            map={textures.deck}
-            emissive={'#ffffff'}
-            emissiveMap={textures.deck}
-            emissiveIntensity={0.18}
-            metalness={0.4}
-            roughness={0.35}
-          />
-        </mesh>
-        {/* Inner racing-line accent across the deck top */}
-        <mesh position={[0, panelH / 2 + 0.002, -panelProj * 0.30]} rotation={[-Math.PI / 2, 0, 0]}>
-          <planeGeometry args={[W - 0.30, 0.025]} />
-          <meshStandardMaterial
             color={BRAND.brandLite}
-            emissive={BRAND.brand}
-            emissiveIntensity={1.0}
+            metalness={0.32}
+            roughness={0.42}
           />
         </mesh>
 
@@ -705,23 +745,24 @@ function Cabinet({ children, onButton }) {
           onDirection={(dir) => onButton(dir)}
         />
 
-        {/* RIGHT: blue + red domed buttons side by side, centered on
-            the tilted deck along Z. */}
+        {/* RIGHT: two flat-top arcade buttons.
+              - NAVY  = BACK   (Escape)
+              - WHITE = SELECT (Enter)
+            Both colors come straight from the cabinet's existing
+            navy + offwhite palette so the controls feel integrated. */}
         <RoundButton
           position={[ W * 0.18, panelH / 2 + 0.012, 0]}
-          color={BRAND.brand}
-          glow={BRAND.brandLite}
-          onPress={() => onButton('blue')}
+          color={BRAND.paint}
+          glow={BRAND.brand}
+          onPress={() => onButton('blue')}   /* "blue" maps to Escape — used here for BACK */
           ledRef={ledRef}
-          label="BACK"
         />
         <RoundButton
           position={[ W * 0.34, panelH / 2 + 0.012, 0]}
-          color="#D32F2F"
-          glow="#ff5555"
-          onPress={() => onButton('red')}
+          color={BRAND.white}
+          glow={BRAND.white}
+          onPress={() => onButton('red')}    /* "red" maps to Enter — used here for SELECT */
           ledRef={ledRef}
-          label="SELECT"
         />
       </group>
 
@@ -868,16 +909,29 @@ function CameraRig() {
   useFrame(() => {
     if (!base.current) return;
     const m = mouse.current;
-    // Scale parallax down on small screens — we're already zoomed in,
-    // so the same world-space drift would feel much larger. Also keep
-    // parallax small on desktop now that we're tightly framed, so the
-    // marquee/controls never drift out of frame.
     const aspect = size.width / Math.max(1, size.height);
-    const parallaxScale = aspect < 0.85 ? 0.20 : 0.45;
-    const dx = m.x * 0.85 * parallaxScale;
-    const dy = -m.y * 0.18 * parallaxScale;
-    camera.position.x += (base.current.x + dx - camera.position.x) * 0.08;
-    camera.position.y += (base.current.y + dy - camera.position.y) * 0.08;
+
+    // Horizontal mouse parallax now ORBITS the camera around the
+    // cabinet's vertical axis so you can actually peek at the SIDES
+    // of the cabinet by moving the mouse left/right. We blend this
+    // with the original baseline radius so the camera always returns
+    // to a clean front-on shot when the mouse is centered.
+    const baseRadius = Math.hypot(base.current.x, base.current.z);
+    // Max orbit angle — bigger on desktop so the side art is reachable,
+    // smaller on mobile where the framing is tighter.
+    const maxAz = aspect < 0.85 ? 0.18 : 0.55;   // radians (~10° / ~31°)
+    const az    = m.x * maxAz;
+
+    const desiredX = Math.sin(az) * baseRadius;
+    const desiredZ = Math.cos(az) * baseRadius;
+
+    // Vertical drift stays small so we don't lose marquee/control framing.
+    const vScale = aspect < 0.85 ? 0.10 : 0.18;
+    const desiredY = base.current.y + (-m.y * vScale);
+
+    camera.position.x += (desiredX - camera.position.x) * 0.08;
+    camera.position.y += (desiredY - camera.position.y) * 0.08;
+    camera.position.z += (desiredZ - camera.position.z) * 0.08;
     camera.lookAt(target.current);
   });
 
@@ -889,8 +943,8 @@ function ControlsHint() {
   return (
     <div className="controls-hint" aria-hidden="true">
       <div><span className="key">JOYSTICK</span> MOVE / CYCLE</div>
-      <div><span className="key red">●</span> SELECT</div>
-      <div><span className="key blue">●</span> BACK</div>
+      <div><span className="key navy">●</span> BACK</div>
+      <div><span className="key white">●</span> SELECT</div>
     </div>
   );
 }
