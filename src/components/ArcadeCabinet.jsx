@@ -39,7 +39,9 @@ const DIM = {
   screenRecess: 0.22, // how far the screen sits back from the front face
   panelProj:   0.72,  // how far the control panel sticks forward
   panelH:      0.26,  // control panel slab thickness
-  panelTilt:   -0.28, // up-tilt of the control deck (radians)
+  panelTilt:   0.32,  // deck tilts TOWARD the camera (front edge lower than back)
+                       // so the joystick + buttons sit on a surface that
+                       // faces the player — exactly like a real arcade.
   panelDrop:   0.04,  // tight visual contact with the screen housing
   screenTilt:  -0.20, // screen leans back ~11° toward player — classic upright
   screenPx:    { w: 1280, h: 800 },
@@ -73,9 +75,9 @@ function Joystick({ position, onDirection }) {
       shaftRef.current.rotation.x = -t.z * 0.55;
     }
     if (ballRef.current) {
-      ballRef.current.position.x = -t.x * 0.22;
-      ballRef.current.position.z = -t.z * 0.22;
-      ballRef.current.position.y = 0.36 - Math.abs(t.x + t.z) * 0.02;
+      ballRef.current.position.x = -t.x * 0.07;
+      ballRef.current.position.z = -t.z * 0.07;
+      ballRef.current.position.y = 0.12 - Math.abs(t.x + t.z) * 0.008;
     }
   });
 
@@ -92,9 +94,9 @@ function Joystick({ position, onDirection }) {
 
   return (
     <group position={position}>
-      {/* Square gate plate */}
+      {/* Square gate plate — smaller so it doesn't crowd the deck */}
       <mesh position={[0, 0.01, 0]} castShadow receiveShadow>
-        <boxGeometry args={[0.34, 0.022, 0.34]} />
+        <boxGeometry args={[0.22, 0.020, 0.22]} />
         <meshStandardMaterial
           color={BRAND.brandDark}
           metalness={0.55}
@@ -102,21 +104,21 @@ function Joystick({ position, onDirection }) {
         />
       </mesh>
       {/* Inner recess ring */}
-      <mesh position={[0, 0.022, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[0.05, 0.13, 32]} />
+      <mesh position={[0, 0.021, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[0.034, 0.088, 32]} />
         <meshStandardMaterial color="#050715" metalness={0.6} roughness={0.45} />
       </mesh>
       {/* Black collar around shaft */}
-      <mesh position={[0, 0.04, 0]}>
-        <cylinderGeometry args={[0.055, 0.08, 0.05, 24]} />
+      <mesh position={[0, 0.035, 0]}>
+        <cylinderGeometry args={[0.038, 0.055, 0.04, 24]} />
         <meshStandardMaterial color="#0b0d18" metalness={0.5} roughness={0.4} />
       </mesh>
 
-      {/* Shaft + ball assembly (rotates with tilt) */}
+      {/* Shaft + ball assembly (rotates with tilt) — significantly smaller */}
       <group ref={shaftRef} position={[0, 0.04, 0]}>
-        {/* Chrome shaft */}
-        <mesh position={[0, 0.18, 0]} castShadow>
-          <cylinderGeometry args={[0.022, 0.024, 0.32, 18]} />
+        {/* Chrome shaft — halved length so the ball sits low and tight */}
+        <mesh position={[0, 0.06, 0]} castShadow>
+          <cylinderGeometry args={[0.015, 0.017, 0.11, 18]} />
           <meshStandardMaterial
             color={BRAND.chrome}
             metalness={0.95}
@@ -126,7 +128,7 @@ function Joystick({ position, onDirection }) {
         {/* Ball top — arcade red, hit target */}
         <mesh
           ref={ballRef}
-          position={[0, 0.36, 0]}
+          position={[0, 0.12, 0]}
           castShadow
           onPointerOver={(e) => { e.stopPropagation(); setHover(true); document.body.style.cursor = 'grab'; }}
           onPointerOut={()  => { setHover(false); document.body.style.cursor = ''; }}
@@ -142,7 +144,7 @@ function Joystick({ position, onDirection }) {
             else         pushDir(0, dz > 0 ? 1 : -1);
           }}
         >
-          <sphereGeometry args={[0.085, 28, 22]} />
+          <sphereGeometry args={[0.055, 28, 22]} />
           <meshStandardMaterial
             color={hover ? '#ff4a4a' : '#D32F2F'}
             metalness={0.30}
@@ -152,8 +154,8 @@ function Joystick({ position, onDirection }) {
           />
         </mesh>
         {/* Ball gloss highlight */}
-        <mesh position={[-0.022, 0.398, 0.028]}>
-          <sphereGeometry args={[0.024, 14, 10]} />
+        <mesh position={[-0.014, 0.142, 0.018]}>
+          <sphereGeometry args={[0.016, 14, 10]} />
           <meshBasicMaterial color="#ffffff" transparent opacity={0.42} />
         </mesh>
       </group>
@@ -179,7 +181,7 @@ function RoundButton({ position, color, glow, onPress, ledRef, label }) {
     }
   });
 
-  const r = 0.13;
+  const r = 0.085;
   return (
     <group position={position}>
       {/* LED ring under the chrome trim */}
@@ -212,7 +214,7 @@ function RoundButton({ position, color, glow, onPress, ledRef, label }) {
       {/* Domed button cap */}
       <mesh
         ref={ref}
-        position={[0, 0.034, 0]}
+        position={[0, 0.022, 0]}
         castShadow
         onPointerOver={(e) => { e.stopPropagation(); setHover(true); document.body.style.cursor = 'pointer'; }}
         onPointerOut={()  => { setHover(false); document.body.style.cursor = ''; }}
@@ -229,8 +231,8 @@ function RoundButton({ position, color, glow, onPress, ledRef, label }) {
         />
       </mesh>
       {/* Gloss kicker on the dome */}
-      <mesh position={[-0.03, 0.10, -0.03]}>
-        <sphereGeometry args={[0.035, 16, 12]} />
+      <mesh position={[-0.02, 0.068, -0.02]}>
+        <sphereGeometry args={[0.022, 16, 12]} />
         <meshBasicMaterial color="#ffffff" transparent opacity={0.28} />
       </mesh>
       {/* Tiny label under the button */}
@@ -618,10 +620,12 @@ function Cabinet({ children, onButton }) {
         position={[0, baseY + baseH / 2 - panelDrop, depth / 2 + panelProj * 0.5]}
         rotation={[panelTilt, 0, 0]}
       >
-        {/* Tall back riser — connects deck up to the bottom of the
-            screen housing so the gap reads as continuous cabinet. */}
-        <mesh position={[0, panelH * 0.4, -panelProj * 0.50]} castShadow receiveShadow>
-          <boxGeometry args={[W - 0.04, panelH * 1.5, 0.18]} />
+        {/* Short back riser — with the deck tilted toward the camera,
+            the back edge of the deck already rises to meet the bottom
+            of the screen housing. We only need a small filler piece to
+            cover the seam, not a tall wall. */}
+        <mesh position={[0, panelH * 0.15, -panelProj * 0.50]} castShadow receiveShadow>
+          <boxGeometry args={[W - 0.04, panelH * 0.5, 0.18]} />
           <meshStandardMaterial
             color={BRAND.paint}
             metalness={0.42}
@@ -655,8 +659,9 @@ function Cabinet({ children, onButton }) {
             roughness={0.4}
           />
         </mesh>
-        {/* Top-edge bevel highlight */}
-        <mesh position={[0, panelH / 2 + 0.001, panelProj * 0.5 - 0.02]} rotation={[Math.PI / 7, 0, 0]}>
+        {/* Top-edge bevel highlight — sits along the front edge of the
+            tilted deck and angles up toward the camera. */}
+        <mesh position={[0, panelH / 2 + 0.001, panelProj * 0.5 - 0.02]} rotation={[-Math.PI / 7, 0, 0]}>
           <planeGeometry args={[W - 0.08, 0.05]} />
           <meshStandardMaterial
             color={BRAND.brandLite}
@@ -693,17 +698,17 @@ function Cabinet({ children, onButton }) {
           />
         </mesh>
 
-        {/* LEFT: real joystick assembly with red ball — pushed
-            forward on the deck so the screen never overlaps it. */}
+        {/* LEFT: real joystick assembly with red ball — centered on the
+            tilted deck so the surface faces the camera. */}
         <Joystick
-          position={[-W * 0.27, panelH / 2 + 0.012, panelProj * 0.20]}
+          position={[-W * 0.27, panelH / 2 + 0.012, 0]}
           onDirection={(dir) => onButton(dir)}
         />
 
-        {/* RIGHT: blue + red domed buttons side by side — same
-            forward position on the deck as the joystick. */}
+        {/* RIGHT: blue + red domed buttons side by side, centered on
+            the tilted deck along Z. */}
         <RoundButton
-          position={[ W * 0.18, panelH / 2 + 0.012, panelProj * 0.20]}
+          position={[ W * 0.18, panelH / 2 + 0.012, 0]}
           color={BRAND.brand}
           glow={BRAND.brandLite}
           onPress={() => onButton('blue')}
@@ -711,7 +716,7 @@ function Cabinet({ children, onButton }) {
           label="BACK"
         />
         <RoundButton
-          position={[ W * 0.34, panelH / 2 + 0.012, panelProj * 0.20]}
+          position={[ W * 0.34, panelH / 2 + 0.012, 0]}
           color="#D32F2F"
           glow="#ff5555"
           onPress={() => onButton('red')}
@@ -756,22 +761,99 @@ function Cabinet({ children, onButton }) {
 }
 
 /* ---------- Camera rig — frames marquee, screen, and controls ----------
-   We sit the camera back further and slightly above the screen, looking
-   down at a soft angle so:
-     - the marquee at the very top is clearly visible (overhang reads)
-     - the screen takes center stage
-     - the protruding control panel is in frame and clickable
-   Mouse drift adds light parallax without losing the framing.       */
-function CameraRig({ targetY = -0.4 }) {
-  const { camera } = useThree();
-  const target = useMemo(() => new THREE.Vector3(0, targetY, 0), [targetY]);
+   Responsive framing strategy:
+     We pick a target visible HEIGHT in world units (the full cabinet
+     height plus a little headroom). From the camera FOV we compute the
+     Z distance needed so that vertical height fits the viewport. On
+     narrow viewports (phones, narrow windows) we additionally widen the
+     FOV slightly so the cabinet's WIDTH also fits — guaranteeing the
+     marquee stays at top and controls at bottom regardless of aspect.
+     A resize listener keeps it accurate as the user resizes the window.
+   ---------------------------------------------------------------------- */
+function CameraRig() {
+  const { camera, size } = useThree();
 
+  // Refs declared up-front so the responsive useEffect can reset the
+  // mouse-parallax baseline whenever the viewport size changes.
+  const mouse  = useRef({ x: 0, y: 0 });
+  const base   = useRef(null);
+  const target = useRef(new THREE.Vector3(0, 0, 0));
+
+  // The cabinet is stacked centered on the world origin, so the
+  // total stack runs from y = -totalH/2  up to  y = +totalH/2.
+  const totalH = DIM.baseH + DIM.screenH + DIM.marqueeH;
+  const yOffset = -totalH / 2;
+
+  // Important Y landmarks in WORLD space (matching the geometry in
+  // <Cabinet>):
+  //   - Top of marquee:    yOffset + baseH + screenH + marqueeH
+  //   - Bottom of control panel deck: roughly the seam between base
+  //     and screen housing (the deck protrudes from there), so we
+  //     center vertical framing on the midpoint of [deck top .. marquee top].
+  const marqueeTop = yOffset + DIM.baseH + DIM.screenH + DIM.marqueeH;
+  // The deck wedge tilts up from the seam — its visible bottom edge
+  // sits ~0.35 units below the seam thanks to the wedge geometry.
+  const controlsBottom = yOffset + DIM.baseH - 0.32;
+
+  // Compute responsive camera position + FOV on every size change.
   useEffect(() => {
-    camera.lookAt(target);
-    camera.updateProjectionMatrix();
-  }, [camera, target]);
+    const aspect = size.width / Math.max(1, size.height);
 
-  const mouse = useRef({ x: 0, y: 0 });
+    // We frame ONLY the marquee + screen housing + control panel —
+    // not the full cabinet base. The visible vertical span is the
+    // distance from the bottom of the deck up to the top of the
+    // marquee, plus a small breathing margin so nothing kisses the
+    // edge of the viewport.
+    let visibleSpan = (marqueeTop - controlsBottom);          // ~2.95
+    let widthSpan   = DIM.W;                                  // 2.40
+
+    // We crop tight across ALL form factors — marquee almost kisses
+    // the top of the viewport, controls almost kiss the bottom — so
+    // the cabinet feels equally prominent on mobile as on desktop.
+    // Only the FOV widens on narrower aspects to keep horizontal fit.
+    let vPad, fov;
+    if (aspect >= 1.6) {        // wide desktop
+      fov = 28; vPad = 0.08;
+    } else if (aspect >= 1.2) { // standard desktop
+      fov = 30; vPad = 0.10;
+    } else if (aspect >= 0.85) {// square / small desktop / tablet
+      fov = 34; vPad = 0.12;
+    } else if (aspect >= 0.6) { // portrait tablet
+      fov = 42; vPad = 0.14;
+    } else {                    // phone portrait
+      fov = 52; vPad = 0.16;
+    }
+
+    visibleSpan *= (1 + vPad);
+    widthSpan   *= (1 + (aspect < 0.85 ? 0.06 : 0.08));
+
+    camera.fov = fov;
+    const vFov = (fov * Math.PI) / 180;
+
+    // Distance needed so the visible vertical span fits the frame
+    const distV = (visibleSpan / 2) / Math.tan(vFov / 2);
+    // Distance needed so the horizontal width fits at this aspect
+    const hFov  = 2 * Math.atan(Math.tan(vFov / 2) * aspect);
+    const distH = (widthSpan / 2) / Math.tan(hFov / 2);
+
+    // Pick whichever is greater so BOTH dimensions fit
+    const z = Math.max(distV, distH);
+
+    // Aim the camera at the MIDPOINT of the visible span so marquee
+    // and controls are equidistant from the frame edges.
+    const yLook = (marqueeTop + controlsBottom) / 2;
+    target.current.set(0, yLook, 0);
+
+    // Camera height matches the look target — keeps the view level
+    // and centers the screen perfectly.
+    camera.position.set(0, yLook, z);
+    camera.lookAt(target.current);
+    camera.updateProjectionMatrix();
+
+    // Re-baseline mouse parallax origin so it doesn't snap.
+    base.current = camera.position.clone();
+  }, [camera, size.width, size.height, marqueeTop, controlsBottom]);
+
   useEffect(() => {
     const onMove = (e) => {
       const x = (e.clientX / window.innerWidth)  * 2 - 1;
@@ -783,19 +865,20 @@ function CameraRig({ targetY = -0.4 }) {
     return () => window.removeEventListener('mousemove', onMove);
   }, []);
 
-  const base = useRef(null);
-  useEffect(() => { base.current = camera.position.clone(); }, [camera]);
-
   useFrame(() => {
     if (!base.current) return;
     const m = mouse.current;
-    // Wider horizontal arc so you can peek at the side art, but
-    // smaller vertical so the marquee never leaves the frame.
-    const dx = m.x * 0.85;
-    const dy = -m.y * 0.22;
+    // Scale parallax down on small screens — we're already zoomed in,
+    // so the same world-space drift would feel much larger. Also keep
+    // parallax small on desktop now that we're tightly framed, so the
+    // marquee/controls never drift out of frame.
+    const aspect = size.width / Math.max(1, size.height);
+    const parallaxScale = aspect < 0.85 ? 0.20 : 0.45;
+    const dx = m.x * 0.85 * parallaxScale;
+    const dy = -m.y * 0.18 * parallaxScale;
     camera.position.x += (base.current.x + dx - camera.position.x) * 0.08;
     camera.position.y += (base.current.y + dy - camera.position.y) * 0.08;
-    camera.lookAt(target);
+    camera.lookAt(target.current);
   });
 
   return null;
@@ -840,7 +923,7 @@ export default function ArcadeCabinet({ children }) {
               - the overhanging marquee reads at the top of frame
               - the screen takes the visual center
               - the protruding control deck is fully visible at the bottom */}
-        <CameraRig targetY={0.35} />
+        <CameraRig />
 
         {/* Lighting rig — key light from above-left, brand fill from
             the right, cornflower rim lights from the back. */}
