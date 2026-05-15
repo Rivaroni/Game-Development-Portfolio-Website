@@ -1998,3 +1998,152 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
   .stage-row .stage-title { font-size: 15px; }
   .title-scene .nameplate { font-size: 28px; }
 }
+
+/* =========================================================
+   3D ARCADE CABINET — host + atmosphere
+   The R3F canvas is fixed and transparent; the body shows the
+   atmospheric backdrop. The CRT shell embeds the existing
+   scenes inside an <Html transform> surface.
+   ========================================================= */
+html, body, #root {
+  overflow: hidden;
+  /* Atmospheric arcade-room backdrop behind the (transparent) 3D canvas */
+  background:
+    radial-gradient(ellipse at 50% 30%, rgba(120, 60, 200, 0.28) 0%, transparent 55%),
+    radial-gradient(ellipse at 50% 110%, rgba(0, 0, 0, 0.85) 0%, transparent 60%),
+    linear-gradient(180deg, #0a0418 0%, #07061a 50%, #060212 100%);
+}
+
+/* The drei <Html transform> wrapper inside the CRT.
+   Existing scenes use position:absolute + inset:0, so this host
+   must be position:relative with explicit dimensions matching the
+   `style={{ width: 1280, height: 800 }}` set in ArcadeCabinet.jsx. */
+.cabinet-screen-host {
+  position: relative;
+  width: 1280px;
+  height: 800px;
+  overflow: hidden;
+  background: var(--bg-0);
+  /* Heavy CRT-tube corner rounding for the curved-glass feel */
+  border-radius: 90px / 70px;
+  box-shadow:
+    inset 0 0 180px rgba(0, 0, 0, 0.9),
+    inset 0 0 60px rgba(130, 166, 214, 0.18),
+    inset 0 0 6px rgba(255, 255, 255, 0.10);
+  /* Each existing scene uses position:absolute + inset:0,
+     anchored to this host. */
+}
+.cabinet-screen-host::before {
+  /* Strong corner vignette — sells the CRT glass bulge */
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse at center,
+    transparent 45%,
+    rgba(0, 0, 0, 0.85) 100%
+  );
+  z-index: 4;
+}
+.cabinet-screen-host::after {
+  /* Baked CRT scanlines on the embedded surface itself */
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0.20) 0px,
+    rgba(0, 0, 0, 0.20) 1px,
+    transparent 1px, transparent 3px
+  );
+  mix-blend-mode: multiply;
+  z-index: 5;
+}
+/* Glass highlight reflection across the top of the screen */
+.cabinet-screen-host > .glass-sheen {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    160deg,
+    rgba(255, 255, 255, 0.10) 0%,
+    rgba(255, 255, 255, 0.04) 25%,
+    transparent 50%
+  );
+  z-index: 6;
+  border-radius: inherit;
+}
+
+/* Coin-door label text shown on the lower body of the cabinet */
+.coin-door-text {
+  font-family: var(--font-pixel);
+  font-size: 64px;
+  color: var(--accent-yellow);
+  letter-spacing: 12px;
+  text-align: center;
+  white-space: nowrap;
+  text-shadow: 0 0 18px rgba(249, 214, 90, 0.7);
+}
+
+/* Marquee text on top of the cabinet (fills an 800x80 HTML box) */
+.marquee-text {
+  font-family: var(--font-pixel);
+  font-size: 56px;
+  line-height: 80px;
+  color: var(--accent-yellow);
+  letter-spacing: 10px;
+  text-align: center;
+  white-space: nowrap;
+  text-shadow:
+    0 0 18px rgba(249, 214, 90, 0.9),
+    0 0 38px rgba(255, 130, 220, 0.6);
+  animation: marquee-flicker 4.2s infinite;
+}
+@keyframes marquee-flicker {
+  0%, 100% { opacity: 1; }
+  60%      { opacity: 1; }
+  62%      { opacity: 0.85; }
+  64%      { opacity: 1; }
+}
+
+/* Floating controls hint overlay (top-right of the page) */
+.controls-hint {
+  position: fixed;
+  top: 14px;
+  left: 14px;
+  z-index: 50;
+  padding: 10px 12px;
+  font-family: var(--font-pixel);
+  font-size: 9px;
+  letter-spacing: 1.5px;
+  color: var(--text-dim);
+  background: rgba(7, 6, 26, 0.55);
+  border: 1px solid rgba(130, 166, 214, 0.18);
+  backdrop-filter: blur(6px);
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 4px 12px;
+  pointer-events: none;
+}
+.controls-hint .key {
+  color: var(--brand-bright);
+  margin-right: 6px;
+  display: inline-block;
+  min-width: 32px;
+}
+.controls-hint .key.red  { color: #ff5460; text-shadow: 0 0 6px rgba(255,80,90,0.7); }
+.controls-hint .key.blue { color: #5fb6ff; text-shadow: 0 0 6px rgba(90,170,255,0.7); }
+
+/* Drei <Html> wrapper element — neutralize default DOM styling.
+   Without this the wrapper can introduce stacking/scroll issues. */
+.r3f-html-wrapper, .drei-html, [class*='drei-html'] {
+  pointer-events: auto;
+}
+
+@media (max-width: 720px) {
+  .controls-hint { font-size: 8px; padding: 8px; }
+  .marquee-text { font-size: 28px; letter-spacing: 4px; }
+}
+

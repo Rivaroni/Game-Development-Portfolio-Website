@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import SkillsTab from '../tabs/SkillsTab.jsx';
 import ProjectsTab from '../tabs/ProjectsTab.jsx';
 import BackgroundTab from '../tabs/BackgroundTab.jsx';
@@ -14,27 +14,61 @@ const TABS = [
 /**
  * In-game UI. Tabs swap content inside the central pixel panel.
  * The panel is the only place we allow scrolling.
+ *
+ * Keyboard / cabinet button mapping:
+ *   ArrowLeft  / ArrowRight  → cycle tabs
+ *   ArrowUp    / ArrowDown   → scroll the panel
+ *   1..4                     → quick-select tab
+ *   Enter                    → activate focused element / forward
+ *   Escape                   → return to title screen
  */
 export default function GameScene({ onExit }) {
-  const [activeId, setActiveId] = useState('projects'); // lead with the strongest section
-  const Active = TABS.find((t) => t.id === activeId).Component;
+  const [activeIdx, setActiveIdx] = useState(1); // lead with PROJECTS — the strongest section
+  const panelRef = useRef(null);
+  const active = TABS[activeIdx];
+  const Active = active.Component;
 
-  // ESC returns to title screen
   useEffect(() => {
     const onKey = (e) => {
-      if (e.key === 'Escape') onExit();
-      // 1..4 quick-select tabs
-      const idx = parseInt(e.key, 10);
-      if (idx >= 1 && idx <= TABS.length) setActiveId(TABS[idx - 1].id);
+      switch (e.key) {
+        case 'Escape':
+          onExit();
+          return;
+        case 'ArrowRight':
+          e.preventDefault();
+          setActiveIdx((i) => (i + 1) % TABS.length);
+          return;
+        case 'ArrowLeft':
+          e.preventDefault();
+          setActiveIdx((i) => (i - 1 + TABS.length) % TABS.length);
+          return;
+        case 'ArrowUp':
+          e.preventDefault();
+          panelRef.current?.scrollBy({ top: -80, behavior: 'smooth' });
+          return;
+        case 'ArrowDown':
+          e.preventDefault();
+          panelRef.current?.scrollBy({ top:  80, behavior: 'smooth' });
+          return;
+        default: {
+          const idx = parseInt(e.key, 10);
+          if (idx >= 1 && idx <= TABS.length) setActiveIdx(idx - 1);
+        }
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onExit]);
 
+  // Reset scroll position when changing tabs.
+  useEffect(() => {
+    panelRef.current?.scrollTo({ top: 0 });
+  }, [activeIdx]);
+
   return (
     <div className="screen game-scene" role="region" aria-label="Portfolio menu">
       <div className="hud">
-        <div>1UP &nbsp; YOUR-NAME</div>
+        <div>1UP &nbsp; MICHAEL-RIVERA</div>
         <div className="hud-right">
           HI-SCORE 999999 &nbsp; • &nbsp;
           <button
@@ -52,17 +86,17 @@ export default function GameScene({ onExit }) {
           <button
             key={t.id}
             role="tab"
-            aria-selected={activeId === t.id}
-            className={activeId === t.id ? 'active' : ''}
-            onClick={() => setActiveId(t.id)}
+            aria-selected={i === activeIdx}
+            className={i === activeIdx ? 'active' : ''}
+            onClick={() => setActiveIdx(i)}
           >
             <span className="marker">{i + 1}.</span>{t.label}
           </button>
         ))}
       </div>
 
-      <div className="tab-panel" role="tabpanel">
-        <div key={activeId} className="tab-enter">
+      <div className="tab-panel" role="tabpanel" ref={panelRef}>
+        <div key={active.id} className="tab-enter">
           <Active />
         </div>
       </div>
