@@ -5,37 +5,44 @@ import * as THREE from 'three';
 import { getCabinetTextures, C as BRAND } from './cabinetArt.js';
 
 /* =========================================================
-   ArcadeCabinet — procedural 3D arcade cabinet for the
-   RIVARONI portfolio.
+   ArcadeCabinet — RIVARONI portfolio.
 
-   Geometry recipe (top-down):
-     - Lower base (rounded, painted deep-navy w/ wood-grain bump)
-     - Backlit kick plate at the bottom
-     - Coin door + dual coin returns at the front
-     - Side art panels (full collage texture, slightly inset)
-     - Chrome T-molding running every visible front edge
-     - Angled control deck with deck-art top, brushed bevel
-     - Pulsing LED rings under the two round action buttons
-     - CRT housing with brushed-chrome bezel + rivets
-     - Embedded HTML CRT screen
-     - Backlit marquee with the full marquee texture mapped on
+   This rewrite focuses on physical realism:
 
-   IMPORTANT scale note for <Html transform>: drei multiplies
-   the CSS matrix by 1/40 by default. Passing distanceFactor=400
-   gives us "1 CSS px = 1 world unit at scale=1" so the embedded
-   DOM maps cleanly into the bezel.
+     1. MARQUEE overhangs forward and up off the top of the
+        cabinet body (the classic "floating sign" silhouette).
+     2. SCREEN is recessed back into the body, framed by a
+        thick metallic-blue bezel — proper frame-in-frame
+        depth instead of a flat front face.
+     3. CONTROL PANEL protrudes forward as its own wedge
+        below the screen, angled up toward the player.
+     4. LEFT cluster is a real joystick (ball + chrome shaft
+        + gate plate). RIGHT cluster is two domed buttons
+        (BLUE + RED) with chrome trim rings.
+     5. Camera frames marquee at top, screen center stage,
+        controls clearly visible and clickable.
+
+   World units = meters. Pivot is centered horizontally and
+   roughly at floor level.
    ========================================================= */
 
-/* ---------- Dimensions (world units = meters) ---------- */
+/* ---------- Dimensions ---------- */
 const DIM = {
-  W: 3.0,                 // cabinet width
-  baseH: 2.0,             // lower body height
-  screenH: 2.0,           // CRT housing height
-  marqueeH: 0.55,         // top marquee height
-  depth: 1.4,
-  bezelInset: 0.18,
-  innerInset: 0.32,
-  screenPx: { w: 1280, h: 800 },
+  W:           2.4,   // cabinet width (lower body width)
+  screenW:     2.40,  // screen housing matches body width
+  baseH:       1.55,  // lower body height (under control panel)
+  screenH:     1.65,  // screen housing height
+  marqueeH:    0.60,  // marquee panel height
+  depth:       1.30,  // cabinet depth
+  marqueeOH:   0.32,  // how far marquee projects forward off the body
+  marqueeUp:   0.02,  // marquee sits flush on top of the screen housing
+  screenRecess: 0.22, // how far the screen sits back from the front face
+  panelProj:   0.72,  // how far the control panel sticks forward
+  panelH:      0.26,  // control panel slab thickness
+  panelTilt:   -0.28, // up-tilt of the control deck (radians)
+  panelDrop:   0.04,  // tight visual contact with the screen housing
+  screenTilt:  -0.20, // screen leans back ~11° toward player — classic upright
+  screenPx:    { w: 1280, h: 800 },
 };
 
 function fireKey(key) {
@@ -43,69 +50,119 @@ function fireKey(key) {
   window.dispatchEvent(new KeyboardEvent('keyup',   { key, bubbles: true }));
 }
 
-/* ---------- D-pad triangular button ---------- */
-function TriButton({ position, rotation = [0, 0, 0], onPress }) {
-  const ref = useRef();
-  const [pressed, setPressed] = useState(false);
-  const [hover, setHover]     = useState(false);
-
-  const geom = useMemo(() => {
-    const s = 0.11;
-    const shape = new THREE.Shape();
-    shape.moveTo(0,  s);
-    shape.lineTo(-s * 0.95, -s * 0.55);
-    shape.lineTo( s * 0.95, -s * 0.55);
-    shape.closePath();
-    return new THREE.ExtrudeGeometry(shape, {
-      depth: 0.045,
-      bevelEnabled: true,
-      bevelSize: 0.012,
-      bevelThickness: 0.008,
-      bevelSegments: 3,
-    });
-  }, []);
+/* ---------- Realistic 4-way joystick ----------
+   Anatomy:
+     - Square gate plate (recessed into the deck)
+     - Chrome shaft rising at a slight tilt while in use
+     - Black ball-top knob with subtle gloss
+     - Click-to-direction interaction. Hold + drag for steering.
+*/
+function Joystick({ position, onDirection }) {
+  const shaftRef = useRef();
+  const ballRef  = useRef();
+  const tilt = useRef({ x: 0, z: 0, tx: 0, tz: 0 });
+  const [hover, setHover] = useState(false);
 
   useFrame(() => {
-    if (!ref.current) return;
-    const target = pressed ? -0.022 : 0;
-    ref.current.position.z += (target - ref.current.position.z) * 0.35;
+    const t = tilt.current;
+    // Ease toward target tilt
+    t.x += (t.tx - t.x) * 0.18;
+    t.z += (t.tz - t.z) * 0.18;
+    if (shaftRef.current) {
+      shaftRef.current.rotation.z = t.x * 0.55;
+      shaftRef.current.rotation.x = -t.z * 0.55;
+    }
+    if (ballRef.current) {
+      ballRef.current.position.x = -t.x * 0.22;
+      ballRef.current.position.z = -t.z * 0.22;
+      ballRef.current.position.y = 0.36 - Math.abs(t.x + t.z) * 0.02;
+    }
   });
 
+  const pushDir = (dx, dz) => {
+    tilt.current.tx = dx;
+    tilt.current.tz = dz;
+    if (dx >  0.3) onDirection?.('right');
+    if (dx < -0.3) onDirection?.('left');
+    if (dz >  0.3) onDirection?.('down');
+    if (dz < -0.3) onDirection?.('up');
+    // spring back
+    setTimeout(() => { tilt.current.tx = 0; tilt.current.tz = 0; }, 140);
+  };
+
   return (
-    <group position={position} rotation={rotation}>
-      {/* recessed plate */}
-      <mesh position={[0, 0, -0.018]}>
-        <boxGeometry args={[0.28, 0.28, 0.018]} />
-        <meshStandardMaterial color="#08080d" metalness={0.4} roughness={0.7} />
-      </mesh>
-      <mesh
-        ref={ref}
-        geometry={geom}
-        castShadow
-        onPointerOver={(e) => { e.stopPropagation(); setHover(true); document.body.style.cursor = 'pointer'; }}
-        onPointerOut={()  => { setHover(false); document.body.style.cursor = ''; }}
-        onPointerDown={(e) => { e.stopPropagation(); setPressed(true); onPress?.(); }}
-        onPointerUp={()   => setPressed(false)}
-      >
+    <group position={position}>
+      {/* Square gate plate */}
+      <mesh position={[0, 0.01, 0]} castShadow receiveShadow>
+        <boxGeometry args={[0.34, 0.022, 0.34]} />
         <meshStandardMaterial
-          color={hover ? '#fff4d4' : '#ecdfbe'}
-          emissive={'#3a3220'}
-          emissiveIntensity={hover ? 0.3 : 0.12}
-          metalness={0.18}
-          roughness={0.42}
+          color={BRAND.brandDark}
+          metalness={0.55}
+          roughness={0.4}
         />
       </mesh>
-      {/* dimple */}
-      <mesh position={[0, 0, 0.028]} scale={0.55}>
-        <primitive object={geom} attach="geometry" />
-        <meshStandardMaterial color="#1c1c24" roughness={0.6} />
+      {/* Inner recess ring */}
+      <mesh position={[0, 0.022, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[0.05, 0.13, 32]} />
+        <meshStandardMaterial color="#050715" metalness={0.6} roughness={0.45} />
       </mesh>
+      {/* Black collar around shaft */}
+      <mesh position={[0, 0.04, 0]}>
+        <cylinderGeometry args={[0.055, 0.08, 0.05, 24]} />
+        <meshStandardMaterial color="#0b0d18" metalness={0.5} roughness={0.4} />
+      </mesh>
+
+      {/* Shaft + ball assembly (rotates with tilt) */}
+      <group ref={shaftRef} position={[0, 0.04, 0]}>
+        {/* Chrome shaft */}
+        <mesh position={[0, 0.18, 0]} castShadow>
+          <cylinderGeometry args={[0.022, 0.024, 0.32, 18]} />
+          <meshStandardMaterial
+            color={BRAND.chrome}
+            metalness={0.95}
+            roughness={0.18}
+          />
+        </mesh>
+        {/* Ball top — arcade red, hit target */}
+        <mesh
+          ref={ballRef}
+          position={[0, 0.36, 0]}
+          castShadow
+          onPointerOver={(e) => { e.stopPropagation(); setHover(true); document.body.style.cursor = 'grab'; }}
+          onPointerOut={()  => { setHover(false); document.body.style.cursor = ''; }}
+          onPointerDown={(e) => {
+            e.stopPropagation();
+            // Decide direction from where on the ball was clicked (local point)
+            const p = e.point.clone();
+            // project local-ish offset
+            const dx = p.x - position[0];
+            const dz = p.z - position[2];
+            const ax = Math.abs(dx), az = Math.abs(dz);
+            if (ax > az) pushDir(dx > 0 ? 1 : -1, 0);
+            else         pushDir(0, dz > 0 ? 1 : -1);
+          }}
+        >
+          <sphereGeometry args={[0.085, 28, 22]} />
+          <meshStandardMaterial
+            color={hover ? '#ff4a4a' : '#D32F2F'}
+            metalness={0.30}
+            roughness={0.30}
+            emissive={hover ? '#ff5555' : '#a8141d'}
+            emissiveIntensity={hover ? 0.45 : 0.18}
+          />
+        </mesh>
+        {/* Ball gloss highlight */}
+        <mesh position={[-0.022, 0.398, 0.028]}>
+          <sphereGeometry args={[0.024, 14, 10]} />
+          <meshBasicMaterial color="#ffffff" transparent opacity={0.42} />
+        </mesh>
+      </group>
     </group>
   );
 }
 
-/* ---------- Round action button (red / blue) ---------- */
-function RoundButton({ position, color, glow, onPress, ledRef }) {
+/* ---------- Round action button (red / blue), interactive ---------- */
+function RoundButton({ position, color, glow, onPress, ledRef, label }) {
   const ref = useRef();
   const ledMat = useRef();
   const [pressed, setPressed] = useState(false);
@@ -113,9 +170,8 @@ function RoundButton({ position, color, glow, onPress, ledRef }) {
 
   useFrame(() => {
     if (!ref.current) return;
-    const target = pressed ? -0.032 : 0;
-    ref.current.position.y += (target - ref.current.position.y) * 0.3;
-    /* Pulse the LED ring beneath the button */
+    const target = pressed ? -0.024 : 0;
+    ref.current.position.y += (target - ref.current.position.y) * 0.35;
     if (ledMat.current && ledRef?.current) {
       const t = ledRef.current.t;
       const pulse = 0.55 + Math.sin(t * 2.0 + (color === '#dc2730' ? 0 : 1.7)) * 0.35;
@@ -123,12 +179,12 @@ function RoundButton({ position, color, glow, onPress, ledRef }) {
     }
   });
 
-  const r = 0.16;
+  const r = 0.13;
   return (
     <group position={position}>
-      {/* Glowing LED ring sunk under the button bezel */}
-      <mesh position={[0, -0.025, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[r + 0.05, r + 0.085, 48]} />
+      {/* LED ring under the chrome trim */}
+      <mesh position={[0, -0.018, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[r + 0.038, r + 0.075, 48]} />
         <meshStandardMaterial
           ref={ledMat}
           color={glow || color}
@@ -139,40 +195,65 @@ function RoundButton({ position, color, glow, onPress, ledRef }) {
           toneMapped={false}
         />
       </mesh>
-      {/* Metallic bezel ring */}
-      <mesh position={[0, -0.012, 0]} castShadow>
-        <cylinderGeometry args={[r + 0.045, r + 0.045, 0.035, 48]} />
-        <meshStandardMaterial color="#1d1d24" metalness={0.85} roughness={0.32} />
+      {/* Chrome trim ring */}
+      <mesh position={[0, -0.005, 0]} castShadow>
+        <cylinderGeometry args={[r + 0.036, r + 0.038, 0.028, 48]} />
+        <meshStandardMaterial
+          color={BRAND.chrome}
+          metalness={0.95}
+          roughness={0.18}
+        />
       </mesh>
-      {/* Inner bezel lip — slightly brighter chrome */}
-      <mesh position={[0, 0.006, 0]} castShadow>
-        <cylinderGeometry args={[r + 0.015, r + 0.018, 0.012, 48]} />
-        <meshStandardMaterial color={BRAND.chrome} metalness={0.92} roughness={0.22} />
+      {/* Inner black bezel cup */}
+      <mesh position={[0, 0.006, 0]}>
+        <cylinderGeometry args={[r + 0.012, r + 0.014, 0.014, 48]} />
+        <meshStandardMaterial color="#08090f" metalness={0.7} roughness={0.4} />
       </mesh>
-      {/* button cap */}
+      {/* Domed button cap */}
       <mesh
         ref={ref}
-        position={[0, 0.04, 0]}
+        position={[0, 0.034, 0]}
         castShadow
         onPointerOver={(e) => { e.stopPropagation(); setHover(true); document.body.style.cursor = 'pointer'; }}
         onPointerOut={()  => { setHover(false); document.body.style.cursor = ''; }}
         onPointerDown={(e) => { e.stopPropagation(); setPressed(true); onPress?.(); }}
         onPointerUp={()   => setPressed(false)}
       >
-        <cylinderGeometry args={[r, r * 0.93, 0.075, 48]} />
+        <sphereGeometry args={[r, 36, 24, 0, Math.PI * 2, 0, Math.PI / 2.2]} />
         <meshStandardMaterial
           color={color}
           emissive={glow || color}
-          emissiveIntensity={hover ? 0.9 : 0.5}
-          metalness={0.3}
-          roughness={0.25}
+          emissiveIntensity={hover ? 0.9 : 0.45}
+          metalness={0.35}
+          roughness={0.22}
         />
       </mesh>
-      {/* gloss highlight */}
-      <mesh position={[0, 0.0805, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[r * 0.5, r * 0.85, 36]} />
-        <meshBasicMaterial color="#ffffff" transparent opacity={0.12} />
+      {/* Gloss kicker on the dome */}
+      <mesh position={[-0.03, 0.10, -0.03]}>
+        <sphereGeometry args={[0.035, 16, 12]} />
+        <meshBasicMaterial color="#ffffff" transparent opacity={0.28} />
       </mesh>
+      {/* Tiny label under the button */}
+      {label && (
+        <Html
+          transform
+          distanceFactor={400}
+          position={[0, -0.06, 0.18]}
+          rotation={[-Math.PI / 2, 0, 0]}
+          scale={[0.0014, 0.0014, 1]}
+          style={{
+            pointerEvents: 'none',
+            color: BRAND.brandLite,
+            fontFamily: 'monospace',
+            fontSize: 70,
+            letterSpacing: 4,
+            textShadow: '0 0 6px #000',
+          }}
+          zIndexRange={[0, 0]}
+        >
+          <div>{label}</div>
+        </Html>
+      )}
     </group>
   );
 }
@@ -184,7 +265,7 @@ function CRTScreen({ width, height, position, children }) {
 
   return (
     <group position={position}>
-      {/* tube backplane (the "off" screen color) */}
+      {/* Tube backplane */}
       <mesh position={[0, 0, -0.003]}>
         <planeGeometry args={[width, height]} />
         <meshStandardMaterial
@@ -214,16 +295,16 @@ function CRTScreen({ width, height, position, children }) {
         </div>
       </Html>
 
-      {/* Subtle blue tint over the screen */}
+      {/* Subtle blue tint */}
       <mesh position={[0, 0, 0.008]}>
         <planeGeometry args={[width, height]} />
-        <meshBasicMaterial color="#5e7bff" transparent opacity={0.04} />
+        <meshBasicMaterial color="#5e7bff" transparent opacity={0.05} />
       </mesh>
     </group>
   );
 }
 
-/* ---------- Chrome rivet — tiny decoration around the bezel ---------- */
+/* ---------- Chrome rivet ---------- */
 function Rivet({ position }) {
   return (
     <mesh position={position} castShadow>
@@ -233,51 +314,118 @@ function Rivet({ position }) {
   );
 }
 
+/* ---------- Marquee assembly — projects forward + up ----------
+   This is its own group positioned above the screen housing so we
+   can offset it forward in z (overhang) and upward in y.            */
+function MarqueeAssembly({ width, height, depth, textures, yPos }) {
+  // The marquee body tilts forward slightly so its face points down
+  // at the viewer — classic floating-sign effect.
+  return (
+    <group position={[0, yPos + DIM.marqueeUp, DIM.marqueeOH]} rotation={[-0.14, 0, 0]}>
+      {/* Marquee outer housing — wraps around the lit panel */}
+      <RoundedBox args={[width + 0.16, height, depth * 0.55]} radius={0.04} smoothness={3} castShadow receiveShadow>
+        <meshStandardMaterial
+          color={BRAND.brandDeep}
+          metalness={0.45}
+          roughness={0.45}
+        />
+      </RoundedBox>
+      {/* Top metallic cap, catches highlight */}
+      <mesh position={[0, height / 2 + 0.001, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[width + 0.16, depth * 0.55]} />
+        <meshStandardMaterial
+          color={BRAND.brandLite}
+          metalness={0.6}
+          roughness={0.32}
+        />
+      </mesh>
+      {/* Front face — recessed light-blue surround frame */}
+      <mesh position={[0, 0, depth * 0.275 + 0.001]}>
+        <planeGeometry args={[width + 0.10, height - 0.04]} />
+        <meshStandardMaterial
+          color={BRAND.brand}
+          metalness={0.45}
+          roughness={0.4}
+          emissive={BRAND.brandLite}
+          emissiveIntensity={0.18}
+        />
+      </mesh>
+      {/* Backlit marquee artwork — the actual lit logo */}
+      <mesh position={[0, 0.005, depth * 0.275 + 0.003]}>
+        <planeGeometry args={[width - 0.08, height - 0.18]} />
+        <meshStandardMaterial
+          map={textures.marquee}
+          emissive="#ffffff"
+          emissiveMap={textures.marquee}
+          emissiveIntensity={1.55}
+          roughness={0.32}
+          metalness={0.05}
+          toneMapped={false}
+        />
+      </mesh>
+      {/* Light leak strips along top + bottom of the lit area */}
+      <mesh position={[0, (height - 0.18) / 2 - 0.012, depth * 0.275 + 0.005]}>
+        <planeGeometry args={[width - 0.1, 0.014]} />
+        <meshStandardMaterial color={BRAND.brandLite} emissive={BRAND.brand} emissiveIntensity={1.6} toneMapped={false} />
+      </mesh>
+      <mesh position={[0, -((height - 0.18) / 2 - 0.012), depth * 0.275 + 0.005]}>
+        <planeGeometry args={[width - 0.1, 0.014]} />
+        <meshStandardMaterial color={BRAND.brandLite} emissive={BRAND.brand} emissiveIntensity={1.6} toneMapped={false} />
+      </mesh>
+      {/* Support brackets on each side — what visually "holds" the
+          marquee in front of the cabinet */}
+      {[-1, 1].map((s) => (
+        <mesh key={`mb-${s}`} position={[s * (width / 2 + 0.05), -height / 2 - 0.04, -depth * 0.18]} rotation={[0.4, 0, 0]}>
+          <boxGeometry args={[0.08, 0.32, 0.06]} />
+          <meshStandardMaterial color={BRAND.chromeDk} metalness={0.85} roughness={0.3} />
+        </mesh>
+      ))}
+      {/* Downlight pointing onto the screen below */}
+      <pointLight position={[0, -height / 2 + 0.05, depth * 0.32]} intensity={0.6} color={BRAND.brandLite} distance={2.4} />
+    </group>
+  );
+}
+
 /* ---------- Cabinet geometry ---------- */
 function Cabinet({ children, onButton }) {
   const ref = useRef();
   const textures = useMemo(() => getCabinetTextures(), []);
   const ledRef = useRef({ t: 0 });
 
-  // Subtle idle sway + drive the LED clock
   useFrame((state) => {
     if (!ref.current) return;
     const t = state.clock.elapsedTime;
-    ref.current.rotation.y = Math.sin(t * 0.22) * 0.035;
+    ref.current.rotation.y = Math.sin(t * 0.22) * 0.025;
     ledRef.current.t = t;
   });
 
-  const { W, baseH, screenH, marqueeH, depth, bezelInset, innerInset } = DIM;
-  const totalH = baseH + screenH + marqueeH + 0.4;
+  const {
+    W, screenW, baseH, screenH, marqueeH, depth,
+    screenRecess, panelProj, panelH, panelTilt, panelDrop, screenTilt,
+  } = DIM;
+
+  // Stack the three masses flush — no gaps between base / screen / marquee.
+  const totalH  = baseH + screenH + marqueeH;
   const yOffset = -totalH / 2;
 
-  const baseY    = yOffset + baseH / 2;
-  const screenY  = yOffset + baseH + 0.15 + screenH / 2;
-  const marqueeY = yOffset + baseH + 0.15 + screenH + 0.18 + marqueeH / 2;
+  // Vertical centers (each section directly stacked on top of the last)
+  const baseY       = yOffset + baseH / 2;
+  const screenY     = yOffset + baseH + screenH / 2;
+  const marqueeTopY = yOffset + baseH + screenH + marqueeH / 2;
 
-  const sideH      = baseH + screenH + marqueeH + 0.30;
+  // Side panel runs from floor up to top of screen housing
+  const sideH      = baseH + screenH;
   const sideCenter = yOffset + sideH / 2;
-
-  /* T-molding piping — uses cylinder strips with cornflower neon glow */
-  const TMold = ({ x, y, h, intensity = 1.5, radius = 0.024 }) => (
-    <mesh position={[x, y, depth / 2 + 0.005]}>
-      <cylinderGeometry args={[radius, radius, h, 14]} />
-      <meshStandardMaterial
-        color={BRAND.chrome}
-        emissive={BRAND.brand}
-        emissiveIntensity={intensity}
-        roughness={0.25}
-        metalness={0.85}
-      />
-    </mesh>
-  );
 
   return (
     <group ref={ref}>
-      {/* ===================== LOWER BODY ===================== */}
+      {/* ===================== LOWER BODY =====================
+          The lower body is slightly tapered (top a touch wider).
+          We approximate the taper using two stacked RoundedBoxes
+          with a soft front bevel from the protruding control deck. */}
       <RoundedBox
         args={[W, baseH, depth]}
-        radius={0.045}
+        radius={0.05}
         smoothness={3}
         position={[0, baseY, 0]}
         castShadow
@@ -285,334 +433,336 @@ function Cabinet({ children, onButton }) {
       >
         <meshStandardMaterial
           color={BRAND.paint}
-          metalness={0.28}
-          roughness={0.55}
+          metalness={0.32}
+          roughness={0.45}
           bumpMap={textures.wearBump}
-          bumpScale={0.005}
+          bumpScale={0.004}
         />
       </RoundedBox>
 
-      {/* Faint horizontal highlight near the top of the lower body
-          (sells the painted-finish reflection like a real cab) */}
-      <mesh position={[0, baseY + baseH * 0.44, depth / 2 + 0.0005]}>
-        <planeGeometry args={[W * 0.96, 0.02]} />
-        <meshBasicMaterial color={BRAND.brandLite} transparent opacity={0.18} />
+      {/* Painted-finish highlight strip along the top of the base */}
+      <mesh position={[0, baseY + baseH * 0.48, depth / 2 + 0.0008]}>
+        <planeGeometry args={[W * 0.96, 0.012]} />
+        <meshBasicMaterial color={BRAND.brandLite} transparent opacity={0.22} />
       </mesh>
 
-      {/* COIN DOOR — recessed panel with two coin returns */}
-      <mesh position={[0, baseY + baseH * 0.05, depth / 2 + 0.003]}>
-        <planeGeometry args={[W * 0.62, baseH * 0.28]} />
-        <meshStandardMaterial color="#0a0612" metalness={0.55} roughness={0.45} />
+      {/* COIN DOOR — minimal/subtle on the lower section */}
+      <mesh position={[0, baseY - baseH * 0.05, depth / 2 + 0.004]}>
+        <planeGeometry args={[W * 0.46, baseH * 0.20]} />
+        <meshStandardMaterial color={BRAND.paintLow} metalness={0.55} roughness={0.45} />
       </mesh>
-      {/* Coin door inner brushed panel */}
-      <mesh position={[0, baseY + baseH * 0.05, depth / 2 + 0.005]}>
-        <planeGeometry args={[W * 0.55, baseH * 0.22]} />
-        <meshStandardMaterial
-          color={BRAND.chromeDk}
-          metalness={0.78}
-          roughness={0.34}
-        />
+      <mesh position={[0, baseY - baseH * 0.05, depth / 2 + 0.006]}>
+        <planeGeometry args={[W * 0.40, baseH * 0.15]} />
+        <meshStandardMaterial color={BRAND.chromeDk} metalness={0.78} roughness={0.34} />
       </mesh>
-      {/* "INSERT COIN" black faceplate */}
-      <mesh position={[0, baseY + baseH * 0.05, depth / 2 + 0.007]}>
-        <planeGeometry args={[W * 0.40, baseH * 0.07]} />
-        <meshStandardMaterial color="#040208" metalness={0.85} roughness={0.18} />
-      </mesh>
-      {/* Two recessed coin slots */}
-      {[-W * 0.13, W * 0.13].map((cx, i) => (
-        <mesh key={`slot-${i}`} position={[cx, baseY + baseH * 0.06, depth / 2 + 0.008]}>
-          <planeGeometry args={[W * 0.08, baseH * 0.018]} />
+      {/* Two slim coin slots */}
+      {[-W * 0.10, W * 0.10].map((cx, i) => (
+        <mesh key={`slot-${i}`} position={[cx, baseY - baseH * 0.045, depth / 2 + 0.008]}>
+          <planeGeometry args={[W * 0.06, baseH * 0.012]} />
           <meshStandardMaterial color="#000" emissive="#040208" />
         </mesh>
       ))}
-      {/* Coin-return cups */}
-      {[-W * 0.20, W * 0.20].map((cx, i) => (
-        <mesh key={`cup-${i}`} position={[cx, baseY - baseH * 0.06, depth / 2 + 0.008]}>
-          <boxGeometry args={[W * 0.10, baseH * 0.04, 0.005]} />
-          <meshStandardMaterial color="#0a0a14" metalness={0.7} roughness={0.4} />
-        </mesh>
-      ))}
 
-      {/* KICK PLATE — pixel RIVARONI plate, faintly emissive */}
-      <mesh position={[0, baseY - baseH * 0.30, depth / 2 + 0.003]}>
-        <planeGeometry args={[W * 0.94, baseH * 0.42]} />
+      {/* KICK PLATE — pixel art tag along the very bottom */}
+      <mesh position={[0, baseY - baseH * 0.36, depth / 2 + 0.003]}>
+        <planeGeometry args={[W * 0.92, baseH * 0.28]} />
         <meshStandardMaterial
           map={textures.kickPlate}
           emissive={'#ffffff'}
           emissiveMap={textures.kickPlate}
-          emissiveIntensity={0.32}
-          roughness={0.50}
-          metalness={0.20}
+          emissiveIntensity={0.30}
+          roughness={0.5}
+          metalness={0.2}
         />
       </mesh>
 
-      {/* ===================== FULL-HEIGHT SIDE ART ===================== */}
+      {/* ===================== SIDE ART (slightly inset) ===================== */}
       <mesh position={[ W / 2 + 0.001, sideCenter, 0]} rotation={[0, -Math.PI / 2, 0]}>
-        <planeGeometry args={[depth * 0.99, sideH]} />
+        <planeGeometry args={[depth * 0.98, sideH]} />
         <meshStandardMaterial
           map={textures.sidePanel}
           emissive={'#ffffff'}
           emissiveMap={textures.sidePanel}
-          emissiveIntensity={0.34}
-          roughness={0.60}
-          metalness={0.10}
+          emissiveIntensity={0.30}
+          roughness={0.6}
+          metalness={0.1}
         />
       </mesh>
       <mesh position={[-W / 2 - 0.001, sideCenter, 0]} rotation={[0, Math.PI / 2, 0]}>
-        <planeGeometry args={[depth * 0.99, sideH]} />
+        <planeGeometry args={[depth * 0.98, sideH]} />
         <meshStandardMaterial
           map={textures.sidePanel}
           emissive={'#ffffff'}
           emissiveMap={textures.sidePanel}
-          emissiveIntensity={0.34}
-          roughness={0.60}
-          metalness={0.10}
+          emissiveIntensity={0.30}
+          roughness={0.6}
+          metalness={0.1}
         />
       </mesh>
 
-      {/* ===================== T-MOLDING (front edges) =====================
-          Chrome cylinder with cornflower-blue neon emissive — wraps both
-          the left and right front corners. Adds the high-gloss piping
-          you see on a real cab. */}
-      <TMold x={ W / 2 + 0.012} y={sideCenter} h={sideH} intensity={1.6} />
-      <TMold x={-W / 2 - 0.012} y={sideCenter} h={sideH} intensity={1.6} />
-
+      {/* ===================== T-MOLDING (front edges) ===================== */}
+      {[W / 2 + 0.01, -W / 2 - 0.01].map((x, i) => (
+        <mesh key={`tmol-f-${i}`} position={[x, sideCenter, depth / 2 + 0.005]}>
+          <cylinderGeometry args={[0.024, 0.024, sideH, 14]} />
+          <meshStandardMaterial
+            color={BRAND.chrome}
+            emissive={BRAND.brand}
+            emissiveIntensity={1.3}
+            roughness={0.28}
+            metalness={0.88}
+          />
+        </mesh>
+      ))}
       {/* Back-edge T-molding (dimmer) */}
-      {[W / 2 + 0.012, -W / 2 - 0.012].map((x, i) => (
+      {[W / 2 + 0.01, -W / 2 - 0.01].map((x, i) => (
         <mesh key={`tmol-b-${i}`} position={[x, sideCenter, -depth / 2 - 0.005]}>
           <cylinderGeometry args={[0.022, 0.022, sideH, 10]} />
           <meshStandardMaterial
             color={BRAND.chrome}
             emissive={BRAND.brandDeep}
-            emissiveIntensity={0.7}
+            emissiveIntensity={0.6}
             roughness={0.35}
             metalness={0.85}
           />
         </mesh>
       ))}
 
-      {/* Cross T-molding above the marquee — chrome cap at the very top */}
+      {/* ===================== SCREEN HOUSING =====================
+          The painted housing shell stays UPRIGHT so the cabinet body
+          sides line up flush all the way up. Only the bezel + CRT
+          inside tilt back, giving the screen its classic lean
+          without flaring the silhouette of the cabinet. */}
+      <group position={[0, screenY, 0]}>
+        {/* Painted upright housing */}
+        <RoundedBox
+          args={[screenW, screenH, depth * 0.96]}
+          radius={0.04}
+          smoothness={3}
+          castShadow
+          receiveShadow
+        >
+          <meshStandardMaterial
+            color={BRAND.paint}
+            metalness={0.38}
+            roughness={0.5}
+            bumpMap={textures.wearBump}
+            bumpScale={0.003}
+          />
+        </RoundedBox>
+
+        {/* Inner tilted bezel+screen group. Pivots around the housing
+            center so the screen leans back into the cabinet but the
+            outer shell stays vertical. */}
+        <group rotation={[screenTilt, 0, 0]}>
+          {/* THICK METALLIC-BLUE BEZEL — full-front face plate. */}
+          <mesh position={[0, 0, depth * 0.48 + 0.002]} castShadow>
+            <boxGeometry args={[screenW + 0.02, screenH + 0.02, 0.05]} />
+            <meshStandardMaterial
+              color={BRAND.brandDeep}
+              metalness={0.78}
+              roughness={0.28}
+            />
+          </mesh>
+          {/* Thin chrome inner trim ring — metallic hairline framing
+              the screen edge. */}
+          <mesh position={[0, 0, depth * 0.48 + 0.028]}>
+            <boxGeometry args={[screenW - 0.22, screenH - 0.22, 0.008]} />
+            <meshStandardMaterial
+              color={BRAND.chromeDk}
+              metalness={0.92}
+              roughness={0.30}
+            />
+          </mesh>
+          {/* Black inner recess "pocket" that pushes the screen back. */}
+          <mesh position={[0, 0, depth * 0.48 - screenRecess + 0.04]}>
+            <boxGeometry args={[screenW - 0.24, screenH - 0.24, screenRecess]} />
+            <meshStandardMaterial color="#04030a" roughness={0.95} metalness={0.0} />
+          </mesh>
+
+          {/* Bezel rivets (four corners) — sit on the dark blue outer bezel */}
+          {[
+            [ (screenW) / 2 - 0.07,  (screenH) / 2 - 0.07],
+            [-(screenW) / 2 + 0.07,  (screenH) / 2 - 0.07],
+            [ (screenW) / 2 - 0.07, -(screenH) / 2 + 0.07],
+            [-(screenW) / 2 + 0.07, -(screenH) / 2 + 0.07],
+          ].map(([x, y], i) => (
+            <Rivet key={`rv-${i}`} position={[x, y, depth * 0.48 + 0.034]} />
+          ))}
+
+          {/* The live CRT screen — fills almost the entire recess
+              pocket so the screen is the dominant element. */}
+          <CRTScreen
+            width={screenW  - 0.28}
+            height={screenH - 0.28}
+            position={[0, 0, depth * 0.48 - screenRecess + 0.155]}
+          >
+            {children}
+          </CRTScreen>
+
+          {/* CRT halo — internal glow */}
+          <pointLight
+            position={[0, 0, depth * 0.48 - screenRecess + 0.4]}
+            intensity={0.55}
+            color="#7ea4ff"
+            distance={2.6}
+          />
+        </group>
+      </group>
+
+      {/* ===================== CONTROL PANEL — PROTRUDES FORWARD =====================
+          The deck sits flush against the seam where the lower body
+          meets the screen housing. A tall back riser visually
+          bridges any gap to the bottom of the screen housing so
+          there's no navy "stripe" showing between them. */}
+      <group
+        position={[0, baseY + baseH / 2 - panelDrop, depth / 2 + panelProj * 0.5]}
+        rotation={[panelTilt, 0, 0]}
+      >
+        {/* Tall back riser — connects deck up to the bottom of the
+            screen housing so the gap reads as continuous cabinet. */}
+        <mesh position={[0, panelH * 0.4, -panelProj * 0.50]} castShadow receiveShadow>
+          <boxGeometry args={[W - 0.04, panelH * 1.5, 0.18]} />
+          <meshStandardMaterial
+            color={BRAND.paint}
+            metalness={0.42}
+            roughness={0.5}
+          />
+        </mesh>
+        {/* Underside support — slants back into the cabinet body */}
+        <mesh position={[0, -0.18, -panelProj * 0.48]} castShadow receiveShadow>
+          <boxGeometry args={[W - 0.06, 0.16, panelProj * 1.0]} />
+          <meshStandardMaterial
+            color={BRAND.paintLow}
+            metalness={0.42}
+            roughness={0.55}
+          />
+        </mesh>
+        {/* Main protruding deck slab */}
+        <mesh position={[0, 0.0, 0]} castShadow receiveShadow>
+          <boxGeometry args={[W - 0.04, panelH, panelProj * 1.05]} />
+          <meshStandardMaterial
+            color={BRAND.paint}
+            metalness={0.45}
+            roughness={0.42}
+          />
+        </mesh>
+        {/* Brand-blue accent edge running across the front of the deck */}
+        <mesh position={[0, 0.0, panelProj * 0.52 + 0.001]}>
+          <planeGeometry args={[W - 0.06, panelH * 0.92]} />
+          <meshStandardMaterial
+            color={BRAND.paintHi}
+            metalness={0.45}
+            roughness={0.4}
+          />
+        </mesh>
+        {/* Top-edge bevel highlight */}
+        <mesh position={[0, panelH / 2 + 0.001, panelProj * 0.5 - 0.02]} rotation={[Math.PI / 7, 0, 0]}>
+          <planeGeometry args={[W - 0.08, 0.05]} />
+          <meshStandardMaterial
+            color={BRAND.brandLite}
+            metalness={0.6}
+            roughness={0.3}
+            emissive={BRAND.brand}
+            emissiveIntensity={0.45}
+          />
+        </mesh>
+
+        {/* Deck top — matte deck art with gloss highlights */}
+        <mesh
+          position={[0, panelH / 2 + 0.001, 0]}
+          rotation={[-Math.PI / 2, 0, 0]}
+          receiveShadow
+        >
+          <planeGeometry args={[W - 0.08, panelProj * 1.02]} />
+          <meshStandardMaterial
+            map={textures.deck}
+            emissive={'#ffffff'}
+            emissiveMap={textures.deck}
+            emissiveIntensity={0.18}
+            metalness={0.4}
+            roughness={0.35}
+          />
+        </mesh>
+        {/* Inner racing-line accent across the deck top */}
+        <mesh position={[0, panelH / 2 + 0.002, -panelProj * 0.30]} rotation={[-Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[W - 0.30, 0.025]} />
+          <meshStandardMaterial
+            color={BRAND.brandLite}
+            emissive={BRAND.brand}
+            emissiveIntensity={1.0}
+          />
+        </mesh>
+
+        {/* LEFT: real joystick assembly with red ball — pushed
+            forward on the deck so the screen never overlaps it. */}
+        <Joystick
+          position={[-W * 0.27, panelH / 2 + 0.012, panelProj * 0.20]}
+          onDirection={(dir) => onButton(dir)}
+        />
+
+        {/* RIGHT: blue + red domed buttons side by side — same
+            forward position on the deck as the joystick. */}
+        <RoundButton
+          position={[ W * 0.18, panelH / 2 + 0.012, panelProj * 0.20]}
+          color={BRAND.brand}
+          glow={BRAND.brandLite}
+          onPress={() => onButton('blue')}
+          ledRef={ledRef}
+          label="BACK"
+        />
+        <RoundButton
+          position={[ W * 0.34, panelH / 2 + 0.012, panelProj * 0.20]}
+          color="#D32F2F"
+          glow="#ff5555"
+          onPress={() => onButton('red')}
+          ledRef={ledRef}
+          label="SELECT"
+        />
+      </group>
+
+      {/* ===================== MARQUEE (overhead, overhanging) ===================== */}
+      <MarqueeAssembly
+        width={W}
+        height={marqueeH}
+        depth={depth}
+        textures={textures}
+        yPos={marqueeTopY}
+      />
+
+      {/* Bridge piece between marquee and screen — small chrome lip
+          that sits on top of the screen housing and visually connects
+          to the underside of the overhanging marquee. */}
       <mesh
-        position={[0, marqueeY + marqueeH / 2 + 0.02, depth / 2 + 0.005]}
+        position={[0, yOffset + baseH + screenH + 0.07, depth / 2 - 0.02]}
         rotation={[0, 0, Math.PI / 2]}
       >
-        <cylinderGeometry args={[0.024, 0.024, W + 0.05, 14]} />
+        <cylinderGeometry args={[0.022, 0.022, W + 0.04, 14]} />
         <meshStandardMaterial
           color={BRAND.chrome}
           emissive={BRAND.brand}
-          emissiveIntensity={1.4}
+          emissiveIntensity={1.2}
           roughness={0.25}
           metalness={0.85}
         />
       </mesh>
 
-      {/* ===================== CONTROL DECK ===================== */}
-      <group
-        position={[0, baseY + baseH / 2 + 0.02, depth / 2 - 0.02]}
-        rotation={[-0.5, 0, 0]}
-      >
-        {/* deck box (slightly cornflower-tinted dark navy) */}
-        <mesh castShadow receiveShadow position={[0, 0.16, 0]}>
-          <boxGeometry args={[W - 0.04, 0.34, 0.92]} />
-          <meshStandardMaterial
-            color={BRAND.brandDark}
-            metalness={0.45}
-            roughness={0.45}
-          />
-        </mesh>
-        {/* Brushed brand-blue bevel running along the deck top edge */}
-        <mesh position={[0, 0.333, 0.42]} rotation={[-Math.PI / 2, 0, 0]}>
-          <planeGeometry args={[W - 0.06, 0.06]} />
-          <meshStandardMaterial
-            color={BRAND.brand}
-            emissive={BRAND.brand}
-            emissiveIntensity={0.6}
-            metalness={0.6}
-            roughness={0.3}
-          />
-        </mesh>
-        {/* glossy top mapped with deck art */}
-        <mesh position={[0, 0.331, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-          <planeGeometry args={[W - 0.08, 0.88]} />
-          <meshStandardMaterial
-            map={textures.deck}
-            emissive={'#ffffff'}
-            emissiveMap={textures.deck}
-            emissiveIntensity={0.22}
-            metalness={0.55}
-            roughness={0.22}
-          />
-        </mesh>
-        {/* Inner racing-line ridge */}
-        <mesh position={[0, 0.332, -0.35]} rotation={[-Math.PI / 2, 0, 0]}>
-          <planeGeometry args={[W - 0.2, 0.04]} />
-          <meshStandardMaterial
-            color={BRAND.yellow}
-            emissive={BRAND.yellow}
-            emissiveIntensity={1.4}
-          />
-        </mesh>
-
-        {/* D-pad (left cluster) — 4 arrows */}
-        <group position={[-0.66, 0.34, 0.05]}>
-          <TriButton position={[ 0.0,  0.16, 0]} rotation={[-Math.PI / 2, 0, 0]}            onPress={() => onButton('up')}    />
-          <TriButton position={[ 0.0, -0.16, 0]} rotation={[-Math.PI / 2, 0, Math.PI]}      onPress={() => onButton('down')}  />
-          <TriButton position={[-0.16, 0.0, 0]} rotation={[-Math.PI / 2, 0, Math.PI / 2]}   onPress={() => onButton('left')}  />
-          <TriButton position={[ 0.16, 0.0, 0]} rotation={[-Math.PI / 2, 0, -Math.PI / 2]}  onPress={() => onButton('right')} />
-
-          {/* D-pad recess plate behind the arrows */}
-          <mesh position={[0, 0, -0.022]} rotation={[-Math.PI / 2, 0, 0]}>
-            <ringGeometry args={[0.18, 0.30, 32]} />
-            <meshStandardMaterial color={BRAND.bg0} metalness={0.7} roughness={0.4} />
-          </mesh>
-        </group>
-
-        {/* Red + Blue action buttons — interactive, LED-ringed */}
-        <RoundButton position={[ 0.45, 0.34, 0.08]} color="#dc2730" glow="#ff3742" onPress={() => onButton('red')}  ledRef={ledRef} />
-        <RoundButton position={[ 0.86, 0.34, 0.08]} color="#1f7bd6" glow="#3a9cff" onPress={() => onButton('blue')} ledRef={ledRef} />
-
-        {/* Tiny 1P / 2P chrome labels above the round buttons */}
-        <Html
-          transform
-          distanceFactor={400}
-          position={[0.45, 0.345, 0.32]}
-          rotation={[-Math.PI / 2, 0, 0]}
-          scale={[0.0015, 0.0015, 1]}
-          style={{ pointerEvents: 'none', color: BRAND.brandLite, fontFamily: 'monospace', fontSize: 90, letterSpacing: 4, textShadow: '0 0 8px #000' }}
-          zIndexRange={[0, 0]}
-        >
-          <div>SELECT</div>
-        </Html>
-        <Html
-          transform
-          distanceFactor={400}
-          position={[0.86, 0.345, 0.32]}
-          rotation={[-Math.PI / 2, 0, 0]}
-          scale={[0.0015, 0.0015, 1]}
-          style={{ pointerEvents: 'none', color: BRAND.brandLite, fontFamily: 'monospace', fontSize: 90, letterSpacing: 4, textShadow: '0 0 8px #000' }}
-          zIndexRange={[0, 0]}
-        >
-          <div>BACK</div>
-        </Html>
-      </group>
-
-      {/* ===================== CRT HOUSING ===================== */}
-      <group position={[0, screenY, 0]}>
-        {/* outer box */}
-        <mesh castShadow receiveShadow>
-          <boxGeometry args={[W, screenH, depth * 0.94]} />
-          <meshStandardMaterial
-            color={BRAND.paintHi}
-            metalness={0.4}
-            roughness={0.55}
-            bumpMap={textures.wearBump}
-            bumpScale={0.004}
-          />
-        </mesh>
-
-        {/* Brushed-chrome bezel (replaces flat silver plane) */}
-        <mesh position={[0, 0, depth * 0.47 + 0.002]}>
-          <planeGeometry args={[W - bezelInset, screenH - bezelInset]} />
-          <meshStandardMaterial
-            color={BRAND.chrome}
-            metalness={0.9}
-            roughness={0.30}
-          />
-        </mesh>
-        {/* Inner cornflower line tracing the bezel */}
-        <mesh position={[0, 0, depth * 0.47 + 0.004]}>
-          <planeGeometry args={[W - bezelInset - 0.04, screenH - bezelInset - 0.04]} />
-          <meshStandardMaterial
-            color={BRAND.brand}
-            emissive={BRAND.brand}
-            emissiveIntensity={0.5}
-            roughness={0.4}
-          />
-        </mesh>
-        {/* Black inner bezel — the actual CRT face frame */}
-        <mesh position={[0, 0, depth * 0.47 + 0.006]}>
-          <planeGeometry args={[W - innerInset, screenH - innerInset]} />
-          <meshStandardMaterial color="#04030a" roughness={0.9} />
-        </mesh>
-
-        {/* Bezel rivets (four corners) — chrome dots */}
-        {[
-          [ (W - bezelInset) / 2 - 0.05,  (screenH - bezelInset) / 2 - 0.05],
-          [-(W - bezelInset) / 2 + 0.05,  (screenH - bezelInset) / 2 - 0.05],
-          [ (W - bezelInset) / 2 - 0.05, -(screenH - bezelInset) / 2 + 0.05],
-          [-(W - bezelInset) / 2 + 0.05, -(screenH - bezelInset) / 2 + 0.05],
-        ].map(([x, y], i) => (
-          <Rivet key={`rv-${i}`} position={[x, y, depth * 0.47 + 0.014]} />
-        ))}
-
-        {/* The live CRT screen */}
-        <CRTScreen
-          width={W  - innerInset - 0.06}
-          height={screenH - innerInset - 0.06}
-          position={[0, 0, depth * 0.47 + 0.020]}
-        >
-          {children}
-        </CRTScreen>
-
-        {/* CRT halo — soft volumetric front-light */}
-        <pointLight position={[0, 0, depth * 0.47 + 0.4]} intensity={0.55} color="#7ea4ff" distance={3} />
-      </group>
-
-      {/* ===================== MARQUEE ===================== */}
-      <group position={[0, marqueeY, 0]}>
-        {/* housing */}
-        <mesh castShadow receiveShadow>
-          <boxGeometry args={[W + 0.06, marqueeH, depth * 0.94]} />
-          <meshStandardMaterial
-            color={BRAND.paint}
-            metalness={0.3}
-            roughness={0.55}
-          />
-        </mesh>
-        {/* Backlit marquee FACE — uses the full marquee texture */}
-        <mesh position={[0, 0, depth * 0.47 + 0.002]}>
-          <planeGeometry args={[W - 0.06, marqueeH - 0.08]} />
-          <meshStandardMaterial
-            map={textures.marquee}
-            emissive={'#ffffff'}
-            emissiveMap={textures.marquee}
-            emissiveIntensity={1.5}
-            roughness={0.35}
-            metalness={0.05}
-            toneMapped={false}
-          />
-        </mesh>
-        {/* Thin chrome lip framing the marquee */}
-        <mesh position={[0, 0, depth * 0.47 + 0.005]}>
-          <planeGeometry args={[W - 0.02, marqueeH - 0.02]} />
-          <meshBasicMaterial color={BRAND.chrome} transparent opacity={0.0} />
-        </mesh>
-        {/* Bottom and top chrome edge — light-leak strip */}
-        <mesh position={[0, -marqueeH / 2 + 0.012, depth * 0.47 + 0.006]}>
-          <planeGeometry args={[W - 0.08, 0.02]} />
-          <meshStandardMaterial
-            color={BRAND.brandLite}
-            emissive={BRAND.brand}
-            emissiveIntensity={1.8}
-            toneMapped={false}
-          />
-        </mesh>
-        {/* marquee uplights — push pink+brand light onto the CRT below */}
-        <pointLight position={[ 0.7, -0.3, depth * 0.47 + 0.2]} intensity={0.45} color="#ffb3cc" distance={1.5} />
-        <pointLight position={[-0.7, -0.3, depth * 0.47 + 0.2]} intensity={0.45} color="#82A6D6" distance={1.5} />
-      </group>
-
       {/* ===================== FLOOR PLATE ===================== */}
       <mesh position={[0, yOffset + 0.002, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-        <planeGeometry args={[W * 2.4, depth * 2.4]} />
+        <planeGeometry args={[W * 2.4, depth * 2.6]} />
         <meshStandardMaterial color="#04060f" roughness={0.95} metalness={0.0} />
       </mesh>
     </group>
   );
 }
 
-/* ---------- Camera rig — close-up on the CRT with a slight up-tilt ---------- */
-function CameraRig({ targetY = 0.55 }) {
+/* ---------- Camera rig — frames marquee, screen, and controls ----------
+   We sit the camera back further and slightly above the screen, looking
+   down at a soft angle so:
+     - the marquee at the very top is clearly visible (overhang reads)
+     - the screen takes center stage
+     - the protruding control panel is in frame and clickable
+   Mouse drift adds light parallax without losing the framing.       */
+function CameraRig({ targetY = -0.4 }) {
   const { camera } = useThree();
   const target = useMemo(() => new THREE.Vector3(0, targetY, 0), [targetY]);
 
@@ -639,8 +789,10 @@ function CameraRig({ targetY = 0.55 }) {
   useFrame(() => {
     if (!base.current) return;
     const m = mouse.current;
-    const dx = m.x * 0.18;
-    const dy = -m.y * 0.10;
+    // Wider horizontal arc so you can peek at the side art, but
+    // smaller vertical so the marquee never leaves the frame.
+    const dx = m.x * 0.85;
+    const dy = -m.y * 0.22;
     camera.position.x += (base.current.x + dx - camera.position.x) * 0.08;
     camera.position.y += (base.current.y + dy - camera.position.y) * 0.08;
     camera.lookAt(target);
@@ -653,8 +805,7 @@ function CameraRig({ targetY = 0.55 }) {
 function ControlsHint() {
   return (
     <div className="controls-hint" aria-hidden="true">
-      <div><span className="key">◄ ►</span> CYCLE TAB</div>
-      <div><span className="key">▲ ▼</span> SCROLL</div>
+      <div><span className="key">JOYSTICK</span> MOVE / CYCLE</div>
       <div><span className="key red">●</span> SELECT</div>
       <div><span className="key blue">●</span> BACK</div>
     </div>
@@ -680,27 +831,33 @@ export default function ArcadeCabinet({ children }) {
       <Canvas
         shadows
         dpr={[1, 2]}
-        camera={{ position: [0, -0.15, 2.85], fov: 44 }}
+        camera={{ position: [0, 1.05, 4.85], fov: 38 }}
         gl={{ antialias: true, alpha: true }}
         style={{ position: 'fixed', inset: 0, background: 'transparent' }}
       >
-        {/* Close-up framing — camera below center, aimed up at the CRT */}
-        <CameraRig targetY={0.7} />
+        {/* Camera sits at standing height, pulled back. Aimed at the
+            screen so:
+              - the overhanging marquee reads at the top of frame
+              - the screen takes the visual center
+              - the protruding control deck is fully visible at the bottom */}
+        <CameraRig targetY={0.35} />
 
-        {/* Lighting rig: warm key, cool brand fill, cornflower rim lights */}
-        <ambientLight intensity={0.5} />
+        {/* Lighting rig — key light from above-left, brand fill from
+            the right, cornflower rim lights from the back. */}
+        <ambientLight intensity={0.45} />
         <directionalLight
-          position={[3, 6, 5]}
-          intensity={1.2}
-          color="#ffe6c8"
+          position={[-4, 7, 4]}
+          intensity={1.35}
+          color="#ffe8cc"
           castShadow
           shadow-mapSize-width={1024}
           shadow-mapSize-height={1024}
         />
-        <directionalLight position={[-5, 4, 2]} intensity={0.5} color={BRAND.brand} />
-        <pointLight position={[-2.5, 0.6, 2.5]} intensity={1.2} color={BRAND.brand}     distance={6} />
-        <pointLight position={[ 2.5, 0.6, 2.5]} intensity={1.0} color={BRAND.brandLite} distance={6} />
-        <pointLight position={[ 0,   3,   1]}   intensity={0.7} color={BRAND.pink}      distance={6} />
+        <directionalLight position={[5, 4, 2]} intensity={0.45} color={BRAND.brand} />
+        <pointLight position={[-2.5, 0.6, 2.5]} intensity={1.0} color={BRAND.brand}     distance={6} />
+        <pointLight position={[ 2.5, 0.6, 2.5]} intensity={0.9} color={BRAND.brandLite} distance={6} />
+        {/* Top-of-marquee accent — emphasizes the overhang */}
+        <pointLight position={[ 0,   3.0, 1.4]} intensity={0.65} color={BRAND.brandLite} distance={5} />
 
         <Suspense fallback={null}>
           <Cabinet onButton={handleButton}>{children}</Cabinet>
