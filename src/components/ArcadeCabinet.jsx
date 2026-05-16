@@ -61,7 +61,6 @@ function fireKey(key) {
 */
 function Joystick({ position, onDirection }) {
   const shaftRef = useRef();
-  const ballRef  = useRef();
   const tilt = useRef({ x: 0, z: 0, tx: 0, tz: 0 });
   const [hover, setHover] = useState(false);
 
@@ -103,11 +102,11 @@ function Joystick({ position, onDirection }) {
       shaftRef.current.rotation.z = t.x * 0.55;
       shaftRef.current.rotation.x = -t.z * 0.55;
     }
-    if (ballRef.current) {
-      ballRef.current.position.x = -t.x * 0.07;
-      ballRef.current.position.z = -t.z * 0.07;
-      ballRef.current.position.y = 0.12 - Math.abs(t.x + t.z) * 0.008;
-    }
+    // NOTE: The ball is a child of the rotating shaftRef group, so the
+    // group's rotation already carries it through the correct arc and
+    // keeps it glued to the top of the shaft. We intentionally do NOT
+    // override ballRef.position here — doing so was tearing the ball
+    // off the end of the shaft on every tilt.
   });
 
   // pushDir tilts the stick AND optionally fires the parent's
@@ -128,6 +127,11 @@ function Joystick({ position, onDirection }) {
   };
 
   // ARROW KEYS → tilt the joystick visibly in the matching direction.
+  // Directions are INVERTED on purpose: pressing → makes the stick
+  // lean ←, pressing ↑ makes it lean ↓, etc. This matches the "the
+  // hand is behind the stick" mental model you get when you're
+  // operating an arcade cabinet from the player's side — the ball top
+  // travels OPPOSITE to the input you're holding.
   // We only listen for trusted (real) keypresses so the cabinet's own
   // synthetic fireKey calls (used when you click the buttons / joystick
   // ball) don't trigger us back into a loop.
@@ -135,10 +139,10 @@ function Joystick({ position, onDirection }) {
     const onKey = (e) => {
       if (!e.isTrusted) return;
       switch (e.key) {
-        case 'ArrowUp':    pushDir(0, -1, false); break;
-        case 'ArrowDown':  pushDir(0,  1, false); break;
-        case 'ArrowLeft':  pushDir(-1, 0, false); break;
-        case 'ArrowRight': pushDir( 1, 0, false); break;
+        case 'ArrowUp':    pushDir(0,  1, false); break;  // inverted: up key → stick tilts back/down
+        case 'ArrowDown':  pushDir(0, -1, false); break;  // inverted: down key → stick tilts forward/up
+        case 'ArrowLeft':  pushDir( 1, 0, false); break;  // inverted: left key → stick tilts right
+        case 'ArrowRight': pushDir(-1, 0, false); break;  // inverted: right key → stick tilts left
         default: return;
       }
     };
@@ -186,9 +190,10 @@ function Joystick({ position, onDirection }) {
             roughness={0.18}
           />
         </mesh>
-        {/* Ball top — arcade red, hit target */}
+        {/* Ball top — arcade red, hit target.
+            It's a child of the rotating shaft group, so it stays
+            attached to the tip as the shaft tilts. */}
         <mesh
-          ref={ballRef}
           position={[0, 0.12, 0]}
           castShadow
           onPointerOver={(e) => { e.stopPropagation(); setHover(true); document.body.style.cursor = 'grab'; }}
@@ -224,86 +229,181 @@ function Joystick({ position, onDirection }) {
   );
 }
 
-/* ---------- Round action button (traditional flat-top arcade) ---------- */
-function RoundButton({ position, color, glow, onPress, ledRef }) {
-  const ref = useRef();
-  const ledMat = useRef();
-  const [pressed, setPressed] = useState(false);
-  const [hover, setHover]     = useState(false);
+/* ---------- Color helper: darken a hex color by an amount in [0,1] ----- */
+function darken(hex, amount = 0.25) {
+  const c = hex.replace('#', '');
+  const full = c.length === 3
+    ? c.split('').map((ch) => ch + ch).join('')
+    : c;
+  const num = parseInt(full, 16);
+  const r = Math.max(0, Math.round(((num >> 16) & 255) * (1 - amount)));
+  const g = Math.max(0, Math.round(((num >> 8) & 255) * (1 - amount)));
+  const b = Math.max(0, Math.round((num & 255) * (1 - amount)));
+  return `#${[r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+}
 
-  useFrame(() => {
-    if (!ref.current) return;
-    const target = pressed ? -0.024 : 0;
-    ref.current.position.y += (target - ref.current.position.y) * 0.35;
-    if (ledMat.current && ledRef?.current) {
-      const t = ledRef.current.t;
-      const pulse = 0.55 + Math.sin(t * 2.0 + (color === '#dc2730' ? 0 : 1.7)) * 0.35;
-      ledMat.current.emissiveIntensity = hover ? 1.6 : pulse;
+/* ---------- Round action button (classic arcade button) ----------------
+   Modeled on a Sanwa OBSF-style button. Anatomy from bottom to top:
+     1. BLACK MOUNTING RING flush with the deck — the "housing" the
+        button screws into. Always dark so it reads against any deck
+        color and gives the button a real silhouette on the deck.
+     2. COLORED COLLAR rising up out of the housing — the visible
+        outer ring in the user's reference photo. Same color as the
+        cap but darker, so the convex dome reads as the lighter,
+        glossier part on top.
+     3. DOMED CAP — a true half-spherical cap (clipped sphere) that
+        catches scene light naturally and gives the classic plastic
+        dome look. Convex curvature is obvious from any angle.
+     4. GLOSS HIGHLIGHT — a soft white slick on the upper-rear of the
+        dome to sell the "polished plastic" reflection.
+
+   Press animation: snappy depression of the whole cap-and-collar
+   assembly, slightly slower spring back. ~3.5cm of travel — clearly
+   visible without being cartoony.
+   ---------------------------------------------------------------------- */
+function RoundButton({ position, color, onPress }) {
+  const capRef  = useRef();
+  const domeRef = useRef();
+  const [pressed, setPressed] = useState(false);
+  const [, setHover]          = useState(false);
+
+  // -------- Sizing --------
+  // We want a SANWA-STYLE PUCK shape — wider than tall, with a gently
+  // rounded top instead of a hemisphere. We achieve this by:
+  //   1. Taking a sphere clipped to a full hemisphere cap.
+  //   2. Vertically scaling the dome to ~35% so the dome height ends
+  //      up much smaller than its radius — squashing it into a puck.
+  // The result is a flat-on-top dome whose sides curve down to the rim.
+  const sphereR    = 0.100;
+  const thetaLen   = Math.PI * 0.50;     // full hemisphere before squashing
+  const domeYScale = 0.35;               // <1 = flatter, puck-shaped
+  const capR       = sphereR * Math.sin(thetaLen);                       // ~0.100
+  const domeH      = sphereR * (1 - Math.cos(thetaLen)) * domeYScale;    // ~0.035
+
+  // Housing & collar dimensions — stepped silhouette from deck up to dome.
+  const housingR = capR + 0.032;   // outer ring
+  const collarR  = capR + 0.014;   // colored collar that the dome sits on
+  const collarH  = 0.012;          // collar height
+
+  // Color tiers: cap = brightest, collar = mid, housing = darkest — all
+  // shades of the same hue so the button reads as a single-color piece
+  // (no jarring black ring against the cream deck).
+  const isWhite   = color.toLowerCase() === '#ffffff' || color.toLowerCase() === '#f5f6fa';
+  const collarCol = isWhite ? '#cbcfdd' : darken(color, 0.35);
+  const housingCol = isWhite ? '#9498a8' : darken(color, 0.62);
+
+  // -------- Click feel --------
+  // Tiny spring on the cap's y position. On press: stiff + heavily
+  // damped so it snaps down and stays down (no wobble on the way in,
+  // like a real switch bottoming out). On release: softer + lightly
+  // damped so it overshoots rest slightly and settles — that little
+  // pop is what makes a button feel satisfying.
+  const REST    = 0.000;
+  const PRESSED = -0.030;
+  const yRef    = useRef({ y: 0, vy: 0 });
+
+  useFrame((_, dt) => {
+    if (!capRef.current) return;
+    const s = yRef.current;
+    const target = pressed ? PRESSED : REST;
+    const stiffness = pressed ? 1500 : 420;
+    const damping   = pressed ? 60   : 18;
+    const dtClamped = Math.min(dt, 1 / 30);
+    const accel     = (target - s.y) * stiffness - s.vy * damping;
+    s.vy += accel * dtClamped;
+    s.y  += s.vy  * dtClamped;
+    capRef.current.position.y = s.y;
+
+    // Subtle vertical compression on the dome at the moment of press,
+    // springing back to baseline domeYScale when the cap returns. Adds
+    // tactile "squish" on top of the position travel.
+    if (domeRef.current) {
+      const sinkRatio = Math.min(1, Math.abs(s.y) / Math.abs(PRESSED));
+      const squish    = pressed ? 1 - sinkRatio * 0.22 : 1 - sinkRatio * 0.08;
+      domeRef.current.scale.y = domeYScale * squish;
     }
   });
 
-  const r = 0.085;
   return (
     <group position={position}>
-      {/* LED ring under the chrome trim */}
-      <mesh position={[0, -0.018, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[r + 0.038, r + 0.075, 48]} />
+      {/* 1. MOUNTING RING — flat disc flush with the deck, in the
+            DARKEST shade of the button color (no black). Reads as a
+            color-matched halo around the collar. */}
+      <mesh position={[0, 0.003, 0]} castShadow receiveShadow>
+        <cylinderGeometry args={[housingR, housingR, 0.008, 64]} />
+        <meshStandardMaterial color={housingCol} metalness={0.05} roughness={0.55} />
+      </mesh>
+      {/* Subtle inner shadow ring at the top of the housing where the
+          collar drops in — uses an even darker tone of the same hue. */}
+      <mesh position={[0, 0.0072, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[collarR + 0.0005, housingR - 0.001, 56]} />
         <meshStandardMaterial
-          ref={ledMat}
-          color={glow || color}
-          emissive={glow || color}
-          emissiveIntensity={0.8}
-          metalness={0.2}
-          roughness={0.4}
-          toneMapped={false}
+          color={isWhite ? '#7a7e8c' : darken(color, 0.78)}
+          roughness={0.9}
+          metalness={0.0}
         />
       </mesh>
-      {/* Chrome trim ring */}
-      <mesh position={[0, -0.005, 0]} castShadow>
-        <cylinderGeometry args={[r + 0.036, r + 0.038, 0.028, 48]} />
-        <meshStandardMaterial
-          color={BRAND.chrome}
-          metalness={0.95}
-          roughness={0.18}
-        />
-      </mesh>
-      {/* Inner black bezel cup */}
-      <mesh position={[0, 0.006, 0]}>
-        <cylinderGeometry args={[r + 0.012, r + 0.014, 0.014, 48]} />
-        <meshStandardMaterial color="#08090f" metalness={0.7} roughness={0.4} />
-      </mesh>
-      {/* Flat-top traditional arcade button plunger.
-          A short cylinder gives the classic disc-shaped cap with a
-          subtle convex bevel on its rim. */}
-      <mesh
-        ref={ref}
-        position={[0, 0.018, 0]}
-        castShadow
-        onPointerOver={(e) => { e.stopPropagation(); setHover(true); document.body.style.cursor = 'pointer'; }}
-        onPointerOut={()  => { setHover(false); document.body.style.cursor = ''; }}
-        onPointerDown={(e) => { e.stopPropagation(); setPressed(true); onPress?.(); }}
-        onPointerUp={()   => setPressed(false)}
-      >
-        <cylinderGeometry args={[r, r + 0.004, 0.024, 48]} />
-        <meshStandardMaterial
-          color={color}
-          emissive={glow || color}
-          emissiveIntensity={hover ? 0.55 : 0.25}
-          metalness={0.25}
-          roughness={0.35}
-        />
-      </mesh>
-      {/* Subtle rim highlight catching the key light */}
-      <mesh position={[0, 0.030, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[r - 0.004, r + 0.002, 48]} />
-        <meshStandardMaterial
-          color={BRAND.white}
-          metalness={0.2}
-          roughness={0.5}
-          transparent
-          opacity={0.35}
-        />
-      </mesh>
+
+      {/* 2 + 3 + 4. MOVING ASSEMBLY (collar + dome + highlight). This
+            whole group moves together when pressed — like a real button
+            cap traveling down inside the housing. */}
+      <group ref={capRef} position={[0, REST, 0]}>
+        {/* COLLAR — a short colored cylinder that visually "lifts" the
+            dome off the housing. Rounded by capping the top with the
+            dome geometry below. */}
+        <mesh position={[0, 0.007 + collarH / 2, 0]} castShadow receiveShadow>
+          <cylinderGeometry args={[collarR, collarR, collarH, 56]} />
+          <meshStandardMaterial color={collarCol} metalness={0.05} roughness={0.5} />
+        </mesh>
+
+        {/* DOMED CAP — a clipped sphere VERTICALLY SQUASHED via scale Y
+            to turn the hemisphere into a flat-topped puck. Sits on the
+            collar's top surface. The domeRef lets useFrame apply a
+            momentary extra Y-squish on press for tactile feedback. */}
+        <mesh
+          ref={domeRef}
+          position={[0, 0.007 + collarH, 0]}
+          scale={[1, domeYScale, 1]}
+          castShadow
+          receiveShadow
+          onPointerOver={(e) => { e.stopPropagation(); setHover(true); document.body.style.cursor = 'pointer'; }}
+          onPointerOut={()  => { setHover(false); setPressed(false); document.body.style.cursor = ''; }}
+          onPointerDown={(e) => { e.stopPropagation(); setPressed(true); onPress?.(); }}
+          onPointerUp={()   => setPressed(false)}
+          onPointerLeave={() => setPressed(false)}
+        >
+          <sphereGeometry
+            args={[sphereR, 64, 40, 0, Math.PI * 2, 0, thetaLen]}
+          />
+          <meshStandardMaterial
+            color={color}
+            metalness={0.18}
+            roughness={0.22}
+          />
+        </mesh>
+
+        {/* GLOSS HIGHLIGHT — soft elongated white slick on the top-rear
+            of the puck. Two overlaid discs (big soft + tiny pin) give
+            the same broad-with-sparkle highlight you see on a real
+            polished plastic button. Placed just above the puck's top
+            surface (collar top + dome height). */}
+        <mesh
+          position={[-0.014, 0.007 + collarH + domeH + 0.001, -0.018]}
+          rotation={[-Math.PI / 2, 0, -0.35]}
+          scale={[1.2, 0.55, 1]}
+        >
+          <circleGeometry args={[capR * 0.50, 28]} />
+          <meshBasicMaterial color="#ffffff" transparent opacity={0.32} />
+        </mesh>
+        <mesh
+          position={[-0.022, 0.007 + collarH + domeH + 0.0015, -0.025]}
+          rotation={[-Math.PI / 2, 0, -0.35]}
+          scale={[1.4, 0.65, 1]}
+        >
+          <circleGeometry args={[capR * 0.18, 20]} />
+          <meshBasicMaterial color="#ffffff" transparent opacity={0.7} />
+        </mesh>
+      </group>
     </group>
   );
 }
@@ -440,13 +540,11 @@ function MarqueeAssembly({ width, height, depth, textures, yPos }) {
 function Cabinet({ children, onButton }) {
   const ref = useRef();
   const textures = useMemo(() => getCabinetTextures(), []);
-  const ledRef = useRef({ t: 0 });
 
   useFrame((state) => {
     if (!ref.current) return;
     const t = state.clock.elapsedTime;
     ref.current.rotation.y = Math.sin(t * 0.22) * 0.025;
-    ledRef.current.t = t;
   });
 
   const {
@@ -748,21 +846,20 @@ function Cabinet({ children, onButton }) {
         {/* RIGHT: two flat-top arcade buttons.
               - NAVY  = BACK   (Escape)
               - WHITE = SELECT (Enter)
-            Both colors come straight from the cabinet's existing
-            navy + offwhite palette so the controls feel integrated. */}
+            Navy uses a brighter brand-navy (#1f3a78) so it reads as a
+            real saturated navy on the deck instead of being crushed to
+            black by deck shadow + the dark cabinet body behind it.
+            White uses the brand offwhite so it harmonizes with the
+            cream control panel without going clinical-white. */}
         <RoundButton
           position={[ W * 0.18, panelH / 2 + 0.012, 0]}
-          color={BRAND.paint}
-          glow={BRAND.brand}
+          color="#1d3f9a"          /* solid arcade-button navy */
           onPress={() => onButton('blue')}   /* "blue" maps to Escape — used here for BACK */
-          ledRef={ledRef}
         />
         <RoundButton
           position={[ W * 0.34, panelH / 2 + 0.012, 0]}
-          color={BRAND.white}
-          glow={BRAND.white}
+          color="#f5f6fa"          /* solid arcade-button white */
           onPress={() => onButton('red')}    /* "red" maps to Enter — used here for SELECT */
-          ledRef={ledRef}
         />
       </group>
 
