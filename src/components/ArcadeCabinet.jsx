@@ -442,8 +442,47 @@ function RoundButton({ position, color, onPress }) {
           <latheGeometry args={[capProfile, 80]} />
           <meshStandardMaterial
             color={color}
-            metalness={0.18}
-            roughness={0.22}
+            metalness={0.05}
+            roughness={0.18}
+            envMapIntensity={1.1}
+          />
+        </mesh>
+
+        {/* INNER DISH SHADOW — a darkened disc sitting at the very
+            bottom of the concave dish. Sells the "cup" by giving the
+            dish an ambient-occlusion-like dark center even when the
+            overall scene lighting is soft. Slightly transparent so a
+            hint of the cap color still shows through. */}
+        <mesh
+          position={[0, 0.007 + collarH + dipH + 0.0006, 0]}
+          rotation={[-Math.PI / 2, 0, 0]}
+          raycast={() => null}
+        >
+          <circleGeometry args={[capR * 0.40, 36]} />
+          <meshBasicMaterial
+            color={isWhite ? '#a8acba' : darken(color, 0.45)}
+            transparent
+            opacity={0.55}
+            depthWrite={false}
+          />
+        </mesh>
+
+        {/* DISH-TO-SHOULDER RIM SHADOW — a thin darker ring drawn just
+            inside the shoulder peak where the curve transitions from
+            convex-up (shoulder) into concave-down (dish). This is the
+            crease that reads as "the dish edge" on a real arcade
+            button. Without it the dip looks too soft. */}
+        <mesh
+          position={[0, 0.007 + collarH + peakH * 0.7, 0]}
+          rotation={[-Math.PI / 2, 0, 0]}
+          raycast={() => null}
+        >
+          <ringGeometry args={[capR * 0.78, capR * 0.86, 64]} />
+          <meshBasicMaterial
+            color={isWhite ? '#bdc1cf' : darken(color, 0.32)}
+            transparent
+            opacity={0.4}
+            depthWrite={false}
           />
         </mesh>
 
@@ -454,22 +493,35 @@ function RoundButton({ position, color, onPress }) {
             the curve. The narrow stretched scale gives the slick a
             crescent shape that hugs the shoulder. */}
         <mesh
-          position={[-0.045, 0.007 + collarH + peakH + 0.0008, -0.045]}
+          position={[-0.045, 0.007 + collarH + peakH + 0.0012, -0.045]}
           rotation={[-Math.PI / 2, 0, -0.55]}
           scale={[1.3, 0.42, 1]}
           raycast={() => null}
         >
-          <circleGeometry args={[capR * 0.30, 28]} />
-          <meshBasicMaterial color="#ffffff" transparent opacity={0.28} />
+          <circleGeometry args={[capR * 0.34, 28]} />
+          <meshBasicMaterial color="#ffffff" transparent opacity={0.42} depthWrite={false} />
         </mesh>
         <mesh
-          position={[-0.052, 0.007 + collarH + peakH + 0.0014, -0.052]}
+          position={[-0.052, 0.007 + collarH + peakH + 0.0018, -0.052]}
           rotation={[-Math.PI / 2, 0, -0.55]}
           scale={[1.4, 0.45, 1]}
           raycast={() => null}
         >
-          <circleGeometry args={[capR * 0.13, 20]} />
-          <meshBasicMaterial color="#ffffff" transparent opacity={0.65} />
+          <circleGeometry args={[capR * 0.14, 20]} />
+          <meshBasicMaterial color="#ffffff" transparent opacity={0.85} depthWrite={false} />
+        </mesh>
+
+        {/* FRONT-RIGHT FILL HIGHLIGHT — a smaller, dimmer slick on the
+            opposite shoulder to give the cap a second light source and
+            keep the convex shoulder reading as 3D from front camera. */}
+        <mesh
+          position={[0.040, 0.007 + collarH + peakH + 0.0010, 0.040]}
+          rotation={[-Math.PI / 2, 0, 0.55]}
+          scale={[1.0, 0.35, 1]}
+          raycast={() => null}
+        >
+          <circleGeometry args={[capR * 0.22, 24]} />
+          <meshBasicMaterial color="#ffffff" transparent opacity={0.18} depthWrite={false} />
         </mesh>
       </group>
     </group>
