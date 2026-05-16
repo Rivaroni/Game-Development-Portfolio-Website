@@ -268,17 +268,15 @@ function RoundButton({ position, color, onPress }) {
   const [, setHover]          = useState(false);
 
   // -------- Sizing --------
-  // We want a SANWA-STYLE PUCK shape — wider than tall, with a gently
-  // rounded top instead of a hemisphere. We achieve this by:
-  //   1. Taking a sphere clipped to a full hemisphere cap.
-  //   2. Vertically scaling the dome to ~35% so the dome height ends
-  //      up much smaller than its radius — squashing it into a puck.
-  // The result is a flat-on-top dome whose sides curve down to the rim.
-  const sphereR    = 0.100;
-  const thetaLen   = Math.PI * 0.50;     // full hemisphere before squashing
-  const domeYScale = 0.35;               // <1 = flatter, puck-shaped
-  const capR       = sphereR * Math.sin(thetaLen);                       // ~0.100
-  const domeH      = sphereR * (1 - Math.cos(thetaLen)) * domeYScale;    // ~0.035
+  // Classic arcade-button cap profile: viewed from the side, the cap
+  // rises slightly from the rim, plateaus near the edge, then DIPS
+  // concavely toward the center (a "dished" top). This is what real
+  // Sanwa/Happ buttons look like — fingertips rest in the center dish.
+  const capR    = 0.100;        // outer radius of the cap
+  const rimH    = 0.016;        // height of the side wall at the rim
+  const peakH   = 0.022;        // height of the rounded outer shoulder (highest point)
+  const dipH    = 0.011;        // height of the very center of the dished top (lower than peak)
+  const domeH   = peakH;        // overall top-of-button height, used by gloss positioning
 
   // Housing & collar dimensions — stepped silhouette from deck up to dome.
   const housingR = capR + 0.032;   // outer ring
@@ -292,6 +290,46 @@ function RoundButton({ position, color, onPress }) {
   const collarCol = isWhite ? '#cbcfdd' : darken(color, 0.35);
   const housingCol = isWhite ? '#9498a8' : darken(color, 0.62);
 
+  // -------- Cap profile (LatheGeometry) --------
+  // 2D cross-section of the cap, revolved 360° around the Y axis. Each
+  // Vector2 is (radial distance from center, height above collar top).
+  // Trace from center OUT to the rim:
+  //   (0, dipH)           — bottom of the central dish
+  //   curve up out to     — rim of the dish, smoothly rising
+  //   (capR*0.85, peakH)  — shoulder, the highest point of the button
+  //   curve down to       — outer edge where the cap meets the collar
+  //   (capR, rimH)        — top of the side wall
+  //   (capR, 0)           — bottom of the side wall (meets collar top)
+  // Quadratic interpolation between key points gives smooth Sanwa-like
+  // curves rather than visible facets.
+  const capProfile = useMemo(() => {
+    const pts = [];
+    // --- Central dished region (concave, dips down toward center) ---
+    // Walk from r=0 up to the shoulder peak, with the height shaped like
+    // a parabola that bottoms out at dipH at the very center.
+    const dishRadius = capR * 0.85;
+    const dishSamples = 24;
+    for (let i = 0; i <= dishSamples; i++) {
+      const t = i / dishSamples;                 // 0 at center, 1 at shoulder
+      const r = t * dishRadius;
+      // Smooth cosine ease from dipH (at center) to peakH (at shoulder)
+      const y = dipH + (peakH - dipH) * (1 - Math.cos(t * Math.PI)) / 2;
+      pts.push(new THREE.Vector2(r, y));
+    }
+    // --- Outer shoulder rolling down to the rim wall (convex) ---
+    const shoulderSamples = 14;
+    for (let i = 1; i <= shoulderSamples; i++) {
+      const t = i / shoulderSamples;             // 0 at shoulder peak, 1 at rim top
+      const r = dishRadius + (capR - dishRadius) * t;
+      // Smooth ease from peakH down to rimH
+      const y = peakH + (rimH - peakH) * (1 - Math.cos(t * Math.PI)) / 2;
+      pts.push(new THREE.Vector2(r, y));
+    }
+    // --- Outer side wall (straight down from rim top to collar top) ---
+    pts.push(new THREE.Vector2(capR, 0));
+    return pts;
+  }, [capR, rimH, peakH, dipH]);
+
   // -------- Click feel --------
   // Tiny spring on the cap's y position. On press: stiff + heavily
   // damped so it snaps down and stays down (no wobble on the way in,
@@ -301,6 +339,16 @@ function RoundButton({ position, color, onPress }) {
   const REST    = 0.000;
   const PRESSED = -0.030;
   const yRef    = useRef({ y: 0, vy: 0 });
+
+  // Global pointerup safety: if the user presses on the button and
+  // releases anywhere on the page (e.g. dragged the cursor off), we
+  // still want the cap to spring back. Without this, releasing off the
+  // hit cylinder would leave the button stuck in the sunk state.
+  useEffect(() => {
+    const release = () => setPressed(false);
+    window.addEventListener('pointerup', release);
+    return () => window.removeEventListener('pointerup', release);
+  }, []);
 
   useFrame((_, dt) => {
     if (!capRef.current) return;
@@ -314,13 +362,13 @@ function RoundButton({ position, color, onPress }) {
     s.y  += s.vy  * dtClamped;
     capRef.current.position.y = s.y;
 
-    // Subtle vertical compression on the dome at the moment of press,
-    // springing back to baseline domeYScale when the cap returns. Adds
+    // Subtle vertical compression on the cap at the moment of press,
+    // springing back to baseline Y=1 when the cap returns. Adds
     // tactile "squish" on top of the position travel.
     if (domeRef.current) {
       const sinkRatio = Math.min(1, Math.abs(s.y) / Math.abs(PRESSED));
       const squish    = pressed ? 1 - sinkRatio * 0.22 : 1 - sinkRatio * 0.08;
-      domeRef.current.scale.y = domeYScale * squish;
+      domeRef.current.scale.y = squish;
     }
   });
 
@@ -346,8 +394,27 @@ function RoundButton({ position, color, onPress }) {
 
       {/* 2 + 3 + 4. MOVING ASSEMBLY (collar + dome + highlight). This
             whole group moves together when pressed — like a real button
-            cap traveling down inside the housing. */}
+            cap traveling down inside the housing. Pointer events live
+            on a transparent HIT CYLINDER below so the click target is
+            the full button footprint (including the dished center
+            where the visible lathe surface is recessed and the pointer
+            would otherwise miss the geometry). */}
       <group ref={capRef} position={[0, REST, 0]}>
+        {/* INVISIBLE HIT TARGET — flat-topped cylinder covering the
+            full top footprint of the button. Receives all pointer
+            events for press/release/hover. Slightly taller than the
+            cap so it's the first thing the raycaster hits. */}
+        <mesh
+          position={[0, 0.007 + collarH + peakH / 2, 0]}
+          onPointerOver={(e) => { e.stopPropagation(); setHover(true); document.body.style.cursor = 'pointer'; }}
+          onPointerOut={()  => { setHover(false); setPressed(false); document.body.style.cursor = ''; }}
+          onPointerDown={(e) => { e.stopPropagation(); setPressed(true); onPress?.(); }}
+          onPointerUp={()   => setPressed(false)}
+        >
+          <cylinderGeometry args={[capR + 0.002, capR + 0.002, peakH + 0.01, 48]} />
+          <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+        </mesh>
+
         {/* COLLAR — a short colored cylinder that visually "lifts" the
             dome off the housing. Rounded by capping the top with the
             dome geometry below. */}
@@ -356,25 +423,23 @@ function RoundButton({ position, color, onPress }) {
           <meshStandardMaterial color={collarCol} metalness={0.05} roughness={0.5} />
         </mesh>
 
-        {/* DOMED CAP — a clipped sphere VERTICALLY SQUASHED via scale Y
-            to turn the hemisphere into a flat-topped puck. Sits on the
-            collar's top surface. The domeRef lets useFrame apply a
-            momentary extra Y-squish on press for tactile feedback. */}
+        {/* DISHED CAP — built via LatheGeometry from the capProfile
+            traced above. The profile is revolved around the Y axis to
+            form a solid 3D cap with a concave dip in the center (the
+            classic finger-rest dish on real arcade buttons). Sits on
+            the collar's top surface. The domeRef lets useFrame apply a
+            momentary extra Y-squish on press for tactile feedback.
+            Pointer events are handled by the hit cylinder above; this
+            mesh is non-interactive (raycast off) so it never steals
+            the click. */}
         <mesh
           ref={domeRef}
           position={[0, 0.007 + collarH, 0]}
-          scale={[1, domeYScale, 1]}
           castShadow
           receiveShadow
-          onPointerOver={(e) => { e.stopPropagation(); setHover(true); document.body.style.cursor = 'pointer'; }}
-          onPointerOut={()  => { setHover(false); setPressed(false); document.body.style.cursor = ''; }}
-          onPointerDown={(e) => { e.stopPropagation(); setPressed(true); onPress?.(); }}
-          onPointerUp={()   => setPressed(false)}
-          onPointerLeave={() => setPressed(false)}
+          raycast={() => null}
         >
-          <sphereGeometry
-            args={[sphereR, 64, 40, 0, Math.PI * 2, 0, thetaLen]}
-          />
+          <latheGeometry args={[capProfile, 80]} />
           <meshStandardMaterial
             color={color}
             metalness={0.18}
@@ -382,26 +447,29 @@ function RoundButton({ position, color, onPress }) {
           />
         </mesh>
 
-        {/* GLOSS HIGHLIGHT — soft elongated white slick on the top-rear
-            of the puck. Two overlaid discs (big soft + tiny pin) give
-            the same broad-with-sparkle highlight you see on a real
-            polished plastic button. Placed just above the puck's top
-            surface (collar top + dome height). */}
+        {/* GLOSS HIGHLIGHT — a soft arc-shaped reflection riding the
+            CONVEX SHOULDER (the highest ring of the cap), not the
+            center dish. Two overlaid discs at peak height, pushed out
+            toward the back-left rim where studio lights would catch
+            the curve. The narrow stretched scale gives the slick a
+            crescent shape that hugs the shoulder. */}
         <mesh
-          position={[-0.014, 0.007 + collarH + domeH + 0.001, -0.018]}
-          rotation={[-Math.PI / 2, 0, -0.35]}
-          scale={[1.2, 0.55, 1]}
+          position={[-0.045, 0.007 + collarH + peakH + 0.0008, -0.045]}
+          rotation={[-Math.PI / 2, 0, -0.55]}
+          scale={[1.3, 0.42, 1]}
+          raycast={() => null}
         >
-          <circleGeometry args={[capR * 0.50, 28]} />
-          <meshBasicMaterial color="#ffffff" transparent opacity={0.32} />
+          <circleGeometry args={[capR * 0.30, 28]} />
+          <meshBasicMaterial color="#ffffff" transparent opacity={0.28} />
         </mesh>
         <mesh
-          position={[-0.022, 0.007 + collarH + domeH + 0.0015, -0.025]}
-          rotation={[-Math.PI / 2, 0, -0.35]}
-          scale={[1.4, 0.65, 1]}
+          position={[-0.052, 0.007 + collarH + peakH + 0.0014, -0.052]}
+          rotation={[-Math.PI / 2, 0, -0.55]}
+          scale={[1.4, 0.45, 1]}
+          raycast={() => null}
         >
-          <circleGeometry args={[capR * 0.18, 20]} />
-          <meshBasicMaterial color="#ffffff" transparent opacity={0.7} />
+          <circleGeometry args={[capR * 0.13, 20]} />
+          <meshBasicMaterial color="#ffffff" transparent opacity={0.65} />
         </mesh>
       </group>
     </group>
