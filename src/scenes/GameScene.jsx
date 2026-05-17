@@ -68,15 +68,16 @@ export default function GameScene({ onExit }) {
   return (
     <div className="screen game-scene" role="region" aria-label="Portfolio menu">
       <div className="hud">
-        <div>1UP &nbsp; MICHAEL-RIVERA</div>
+        <div> &nbsp; 1x &nbsp; MICHAEL-RIVERA</div>
         <div className="hud-right">
-          HI-SCORE 999999 &nbsp; • &nbsp;
+          HI-SCORE 99192000 &nbsp; • &nbsp;
           <button
             onClick={onExit}
             style={{ color: 'var(--neon-pink)', fontFamily: 'var(--font-pixel)', fontSize: 'inherit' }}
             aria-label="Return to title screen"
           >
             [ESC] EXIT
+            &nbsp;
           </button>
         </div>
       </div>

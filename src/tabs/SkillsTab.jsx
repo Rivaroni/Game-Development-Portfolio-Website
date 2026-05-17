@@ -119,7 +119,7 @@ export default function SkillsTab() {
         <div className="player-card scanline-crawl">
           <div className="player-avatar-wrap">
             <img src="/rivaroni-pixelLogo.svg" alt="" className="player-avatar idle-bob" aria-hidden="true" />
-            <span className="lv-badge" aria-hidden="true">LV.99</span>
+            <span className="lv-badge" aria-hidden="true">LV.25</span>
           </div>
           <div className="player-meta">
             <div className="player-name">MICHAEL RIVERA</div>
