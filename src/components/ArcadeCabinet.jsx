@@ -99,7 +99,7 @@ function fireKey(key) {
      - Black ball-top knob with subtle gloss
      - Click-to-direction interaction. Hold + drag for steering.
 */
-function Joystick({ position, onDirection }) {
+function Joystick({ position, rotation = [0, 0, 0], onDirection }) {
   const shaftRef = useRef();
   const tilt = useRef({ x: 0, z: 0, tx: 0, tz: 0 });
   const [hover, setHover] = useState(false);
@@ -191,7 +191,7 @@ function Joystick({ position, onDirection }) {
   }, []);
 
   return (
-    <group position={position}>
+    <group position={position} rotation={rotation}>
       {/* Ravioli-shaped base — a rounded pillow with crimped (scalloped)
           edges, evoking a piece of pasta. Cream so it reads as part of
           the deck. The geometry is rebuilt via useMemo so we only pay
@@ -301,7 +301,7 @@ function darken(hex, amount = 0.25) {
    assembly, slightly slower spring back. ~3.5cm of travel — clearly
    visible without being cartoony.
    ---------------------------------------------------------------------- */
-function RoundButton({ position, color, onPress }) {
+function RoundButton({ position, rotation = [0, 0, 0], color, onPress }) {
   const capRef  = useRef();
   const domeRef = useRef();
   const [pressed, setPressed] = useState(false);
@@ -413,7 +413,7 @@ function RoundButton({ position, color, onPress }) {
   });
 
   return (
-    <group position={position}>
+    <group position={position} rotation={rotation}>
       {/* 1. MOUNTING RING — flat disc flush with the deck, in the
             DARKEST shade of the button color (no black). Reads as a
             color-matched halo around the collar. */}
@@ -706,6 +706,53 @@ function MarqueeAssembly({ width, height, depth, textures, yPos }) {
         <planeGeometry args={[lampW - 0.02, 0.012]} />
         <meshStandardMaterial color={BRAND.brandLite} emissive={BRAND.brand} emissiveIntensity={1.6} toneMapped={false} />
       </mesh>
+
+      {/* ===== CREAM LED FRAME AROUND THE MARQUEE FRONT FACE =====
+          Four cream tubes wrapping the marquee's printed rectangle —
+          top, bottom, left, right. Matches the cream T-mold outline on
+          the cabinet silhouette and frames the lit artwork like a
+          glowing picture frame, the way real arcade marquees were
+          edge-lit. */}
+      {(() => {
+        const frameW = width - 0.06;   // a hair larger than the lit area
+        const frameH = height - 0.04;
+        const tubeR  = 0.018;
+        const frameZ = frontZ + 0.012;  // sits proud of the marquee plane
+        const mat = (
+          <meshStandardMaterial
+            color={BRAND.brandLite}
+            emissive={BRAND.brandLite}
+            emissiveIntensity={2.2}
+            metalness={0.05}
+            roughness={0.4}
+            toneMapped={false}
+          />
+        );
+        return (
+          <>
+            {/* TOP */}
+            <mesh position={[0,  frameH / 2, frameZ]} rotation={[0, 0, Math.PI / 2]}>
+              <cylinderGeometry args={[tubeR, tubeR, frameW, 12]} />
+              {mat}
+            </mesh>
+            {/* BOTTOM */}
+            <mesh position={[0, -frameH / 2, frameZ]} rotation={[0, 0, Math.PI / 2]}>
+              <cylinderGeometry args={[tubeR, tubeR, frameW, 12]} />
+              {mat}
+            </mesh>
+            {/* LEFT */}
+            <mesh position={[-frameW / 2, 0, frameZ]}>
+              <cylinderGeometry args={[tubeR, tubeR, frameH, 12]} />
+              {mat}
+            </mesh>
+            {/* RIGHT */}
+            <mesh position={[ frameW / 2, 0, frameZ]}>
+              <cylinderGeometry args={[tubeR, tubeR, frameH, 12]} />
+              {mat}
+            </mesh>
+          </>
+        );
+      })()}
 
       {/* ===== SPEAKER GRILLES — UNDERSIDE OF THE MARQUEE OVERHANG =====
           The hood underside lives at world Y = (yPos - height/2)
@@ -1743,16 +1790,28 @@ function Cabinet({ children, onButton }) {
           to the group's Y so the controls sit on the actual visible
           surface, not 7cm below it. */}
       {/* Deck-controls group: parked at the CENTER of the visible deck
-          top (halfway between deckTopY-back and deckTopY-front) plus
-          the body extrude's bevel offset. Then rotated forward by the
-          deck's slope angle so the local XZ plane is COPLANAR with the
-          visible sloped deck surface. Art at local y > 0 then floats
-          a tiny bit above the deck everywhere, evenly. */}
+          top AND tilted forward by the same angle as the deck surface
+          so the chrome mount plates lie FLUSH on the slope (no gap at
+          the back, no clipping at the front).
+
+          The deck drops by `deckSlope` over the depth `panelProj`, so
+          its surface angle around the X axis is atan(deckSlope/panelProj).
+          We apply that positive X-rotation here so the group's local XZ
+          plane matches the deck plane. The joystick + buttons inside
+          the group are individually back-rotated by the SAME negative
+          angle so they still stand straight up vertically (as real
+          arcade controls do — the deck is tilted but the joystick
+          shaft is perfectly perpendicular to the world ground). */}
       <group
         position={[0,
-          yOffset + baseH + DIM.panelH * 0.5 + 0.07 - DIM.deckSlope * 0.5,
-          depth / 2 + panelProj * 0.5]}
-        rotation={[Math.atan2(DIM.deckSlope, panelProj), 0, 0]}
+          // Sit flush on the deck. visible deck surface at mid-slope =
+          // deckTopY (back) - deckSlope/2 + bevelLift (~0.07). Previous
+          // extra 0.04 clearance was overkill — caused a visible gap.
+          // Trimmed to 0.005 so the chrome CPO plate just kisses the
+          // deck surface with no clipping and no float.
+          yOffset + baseH + DIM.panelH * 0.5 + 0.07 - DIM.deckSlope * .4,
+          depth / 2 + panelProj * 0.65]}
+        rotation={[Math.atan2(DIM.deckSlope + .05, DIM.panelProj), 0, 0]}
       >
 
         {/* ----- PRINTED CPO (Control Panel Overlay) -----
@@ -1818,47 +1877,39 @@ function Cabinet({ children, onButton }) {
           );
         })()}
 
-        {/* ----- JOYSTICK MOUNT PLATE -----
-            Brushed chrome square the joystick is bolted through. Sits
-            slightly proud of the CPO so the joystick reads as mounted
-            INTO the deck instead of floating on top. */}
-        <mesh position={[-W * 0.27, 0.005, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-          <planeGeometry args={[0.42, 0.42]} />
+        {/* ----- FULL-WIDTH BRUSHED-CHROME CPO PLATE -----
+            One continuous chrome plate spanning the entire deck width
+            and depth — the classic Capcom-style full Control Panel
+            Overlay sheet that ALL the controls bolt through. This
+            replaces the two small per-control plates so the joystick
+            and buttons share a single unified mounting surface that
+            stretches edge-to-edge across the deck. Sits at local
+            y=0.005 (tiny lift over the deck to avoid z-fighting). */}
+        <mesh position={[0, 0.005, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+          <planeGeometry args={[W - 0.10, panelProj * 0.88]} />
           <meshStandardMaterial
             color={BRAND.chrome}
             metalness={0.85}
             roughness={0.32}
           />
         </mesh>
-        {/* Four corner mounting bolts on the joystick plate */}
-        {[[-W * 0.27 - 0.17,  0.17], [-W * 0.27 + 0.17,  0.17],
-          [-W * 0.27 - 0.17, -0.17], [-W * 0.27 + 0.17, -0.17]].map(([bx, bz], i) => (
-          <mesh key={`jbolt-${i}`} position={[bx, 0.009, bz]} castShadow>
-            <cylinderGeometry args={[0.012, 0.012, 0.008, 12]} />
-            <meshStandardMaterial color={BRAND.chromeDk} metalness={0.95} roughness={0.25} />
-          </mesh>
-        ))}
-
-        {/* ----- BUTTON CLUSTER MOUNT PLATE -----
-            A horizontal brushed-chrome strip under both buttons. Holds
-            them together as a "P1 button bank" and visually balances
-            the joystick plate on the left side. */}
-        <mesh position={[W * 0.26, 0.005, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-          <planeGeometry args={[0.50, 0.32]} />
-          <meshStandardMaterial
-            color={BRAND.chrome}
-            metalness={0.85}
-            roughness={0.32}
-          />
-        </mesh>
-        {/* Mount plate bolts */}
-        {[[W * 0.26 - 0.22,  0.12], [W * 0.26 + 0.22,  0.12],
-          [W * 0.26 - 0.22, -0.12], [W * 0.26 + 0.22, -0.12]].map(([bx, bz], i) => (
-          <mesh key={`bbolt-${i}`} position={[bx, 0.009, bz]} castShadow>
-            <cylinderGeometry args={[0.012, 0.012, 0.008, 12]} />
-            <meshStandardMaterial color={BRAND.chromeDk} metalness={0.95} roughness={0.25} />
-          </mesh>
-        ))}
+        {/* Bolts along the perimeter of the full-width CPO plate. Eight
+            bolts (four front-row, four back-row) anchor the chrome
+            sheet to the deck in the proper arcade hardware pattern. */}
+        {(() => {
+          const halfW   = (W - 0.10) * 0.5 - 0.05;
+          const halfD   = (panelProj * 0.88) * 0.5 - 0.05;
+          const xs      = [-halfW, -halfW * 0.34, halfW * 0.34, halfW];
+          const zs      = [-halfD, halfD];
+          const bolts   = [];
+          xs.forEach((bx) => zs.forEach((bz) => bolts.push([bx, bz])));
+          return bolts.map(([bx, bz], i) => (
+            <mesh key={`cpo-bolt-${i}`} position={[bx, 0.009, bz]} castShadow>
+              <cylinderGeometry args={[0.012, 0.012, 0.008, 12]} />
+              <meshStandardMaterial color={BRAND.chromeDk} metalness={0.95} roughness={0.25} />
+            </mesh>
+          ));
+        })()}
 
         {/* Chrome trim bar capping the deck's TOP-FRONT edge — a thin
             chrome accent that visually separates the printed CPO art
@@ -1908,28 +1959,34 @@ function Cabinet({ children, onButton }) {
             part of the unified cabinet body extrude, with the same
             bevel as the body, so they read as one molded piece.) */}
 
-        {/* LEFT: real joystick assembly with red ball — centered on the
-            tilted deck so the surface faces the camera. */}
+        {/* LEFT: real joystick assembly with red ball.
+            The parent group is tilted forward to match the deck slope,
+            so we back-rotate the joystick by the SAME negative angle
+            around X to keep the shaft perfectly vertical in world space
+            (exactly like a real arcade — the deck tips, the joystick
+            doesn't). The ravioli base lives at local y=0.010 so it
+            sits cleanly on the tilted chrome mount plate. */}
         <Joystick
           position={[-W * 0.27, 0.010, 0]}
+          rotation={[-Math.atan2(DIM.deckSlope, DIM.panelProj), 0, 0]}
           onDirection={(dir) => onButton(dir)}
         />
 
         {/* RIGHT: two flat-top arcade buttons.
               - NAVY  = BACK   (Escape)
               - WHITE = SELECT (Enter)
-            Navy uses a brighter brand-navy (#1f3a78) so it reads as a
-            real saturated navy on the deck instead of being crushed to
-            black by deck shadow + the dark cabinet body behind it.
-            White uses the brand offwhite so it harmonizes with the
-            cream control panel without going clinical-white. */}
+            Same back-rotation trick: tilt the buttons back so their
+            cylinders point straight up in world space, while their
+            retaining rings rest flush against the slanted deck. */}
         <RoundButton
           position={[ W * 0.18, 0.010, 0]}
+          rotation={[-Math.atan2(DIM.deckSlope, DIM.panelProj), 0, 0]}
           color="#1d3f9a"          /* solid arcade-button navy */
           onPress={() => onButton('blue')}   /* "blue" maps to Escape — used here for BACK */
         />
         <RoundButton
           position={[ W * 0.34, 0.010, 0]}
+          rotation={[-Math.atan2(DIM.deckSlope, DIM.panelProj), 0, 0]}
           color="#f5f6fa"          /* solid arcade-button white */
           onPress={() => onButton('red')}    /* "red" maps to Enter — used here for SELECT */
         />
