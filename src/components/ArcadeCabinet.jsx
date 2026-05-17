@@ -636,13 +636,15 @@ function MarqueeAssembly({ width, height, depth, textures, yPos }) {
   // touch in front of that so it isn't occluded by the body.
   const frontZ = depth / 2 + oh + 0.085;
 
-  // ---- Speaker grilles ---- SMALL chrome speakers tucked into the
-  // outer corners of the marquee, so the brand artwork dominates the
-  // center. Sizing them smaller (was 0.32 of height, now 0.22) and
-  // pushing the lamp area to take up almost the full marquee width
-  // means the RIVARONI logo reads prominently again.
-  const speakerR = Math.min(height * 0.22, width * 0.045);
-  const speakerOffsetX = width / 2 - speakerR - 0.07;
+  // ---- Speaker grilles ----
+  // Speakers now live on the UNDERSIDE of the marquee overhang (the
+  // hood shelf between the body's front face and the marquee's
+  // forward-projected front face). This is exactly where real
+  // 80s cabinets (Defender, Asteroids) tucked their speakers, and
+  // it frees up the marquee face for the RIVARONI artwork to span
+  // edge-to-edge.
+  const speakerR = Math.min(oh * 0.42, width * 0.05);
+  const speakerOffsetX = width / 2 - speakerR - 0.16;
   // Drilled hole pattern for the grille (procedural concentric rings).
   const grillRings = useMemo(() => {
     const rings = [];
@@ -658,9 +660,10 @@ function MarqueeAssembly({ width, height, depth, textures, yPos }) {
     return rings;
   }, []);
 
-  // Lamp area takes the bulk of the marquee width again — only a small
-  // inset on each side to clear the small speaker grilles.
-  const lampW = width - 0.20 - speakerR * 2.0 - 0.08;
+  // Lamp area now spans almost the full marquee width — speakers are
+  // gone from this face, so the RIVARONI artwork can dominate edge to
+  // edge as the user requested.
+  const lampW = width - 0.18;
   const lampH = height - 0.20;
 
   return (
@@ -677,8 +680,7 @@ function MarqueeAssembly({ width, height, depth, textures, yPos }) {
           emissiveIntensity={0.18}
         />
       </mesh>
-      {/* Backlit marquee artwork — the actual lit logo, now narrower
-          to leave room for the speaker grilles on either side. */}
+      {/* Backlit marquee artwork — full edge-to-edge now. */}
       <mesh position={[0, 0.005, frontZ + 0.002]}>
         <planeGeometry args={[lampW, lampH]} />
         <meshStandardMaterial
@@ -701,41 +703,51 @@ function MarqueeAssembly({ width, height, depth, textures, yPos }) {
         <meshStandardMaterial color={BRAND.brandLite} emissive={BRAND.brand} emissiveIntensity={1.6} toneMapped={false} />
       </mesh>
 
-      {/* ===== SPEAKER GRILLES (left + right) ===== */}
+      {/* ===== SPEAKER GRILLES — UNDERSIDE OF THE MARQUEE OVERHANG =====
+          The hood underside lives at world Y = (yPos - height/2)
+          (the bottom of the marquee), spanning Z from depth/2 (body
+          front) out to depth/2 + oh (marquee front). We center the
+          speakers in the middle of that hood shelf and rotate them
+          flat (-X axis) so the perforated face points DOWN, exactly
+          as on Defender/Asteroids cabinets. */}
       {[-1, 1].map((side) => (
-        <group key={`speaker-${side}`} position={[side * speakerOffsetX, 0, frontZ + 0.003]}>
+        <group
+          key={`speaker-${side}`}
+          position={[side * speakerOffsetX, -height / 2 - 0.005, depth / 2 + oh * 0.55]}
+          rotation={[-Math.PI / 2, 0, 0]}
+        >
           {/* Outer chrome bezel ring */}
           <mesh>
-            <ringGeometry args={[speakerR * 0.92, speakerR * 1.05, 48]} />
+            <ringGeometry args={[speakerR * 0.92, speakerR * 1.10, 48]} />
             <meshStandardMaterial
               color={BRAND.chrome}
               metalness={0.92}
               roughness={0.25}
               emissive={BRAND.brand}
-              emissiveIntensity={0.5}
+              emissiveIntensity={0.4}
             />
           </mesh>
           {/* Black grille backing (recessed look) */}
-          <mesh position={[0, 0, 0.002]}>
+          <mesh position={[0, 0, -0.002]}>
             <circleGeometry args={[speakerR * 0.92, 48]} />
             <meshStandardMaterial color="#0a0d18" metalness={0.4} roughness={0.65} />
           </mesh>
           {/* Drilled holes — light brand-blue dots arranged in concentric
               rings to read as the perforated metal grille on real cabs. */}
           {grillRings.map((h, i) => (
-            <mesh key={`hole-${side}-${i}`} position={[h.x * speakerR, h.y * speakerR, 0.004]}>
+            <mesh key={`hole-${side}-${i}`} position={[h.x * speakerR, h.y * speakerR, 0.001]}>
               <circleGeometry args={[speakerR * 0.045, 10]} />
               <meshStandardMaterial
                 color={BRAND.brandDeep}
                 emissive={BRAND.brand}
-                emissiveIntensity={0.35}
+                emissiveIntensity={0.30}
                 metalness={0.7}
                 roughness={0.35}
               />
             </mesh>
           ))}
           {/* Central screw cap */}
-          <mesh position={[0, 0, 0.006]}>
+          <mesh position={[0, 0, 0.004]}>
             <circleGeometry args={[speakerR * 0.10, 16]} />
             <meshStandardMaterial color={BRAND.chromeDk} metalness={0.95} roughness={0.25} />
           </mesh>
@@ -1603,36 +1615,91 @@ function Cabinet({ children, onButton }) {
       ))}
 
       {/* ===================== SCREEN BEZEL + CRT — CENTER STAGE =====================
-          With the integrated deck swept up into the lower part of the
-          screen housing front face, we lift the bezel UP by the deck
-          back-curve radius and shrink the bezel slightly so its bottom
-          edge clears the deck transition cleanly. The bezel now reads
-          as recessed into the upper housing, above the curved deck
-          shoulder, instead of being chopped off by the deck rim. */}
-      <group position={[0, screenY + 0.10, 0]}>
-        {/* SCREEN-WELL OPENING — dark inset on the housing face. Sized
-            SMALLER than the bezel so the bezel's rounded edges fully
-            cover this plane on every side. Taller envelope now since
-            the deck back-curve clears at ~0.25 above the seam. */}
-        <mesh position={[0, 0, depth / 2 + 0.020]}>
-          <planeGeometry args={[screenW - 0.22, screenH - 0.42]} />
-          <meshStandardMaterial color="#04050d" roughness={0.95} metalness={0.0} />
-        </mesh>
+          REBUILT to look authentically RECESSED INTO the cabinet, not
+          stuck on top of it. The previous bezel was sitting in front of
+          the housing face and its tilted top corners punched through
+          the body. Now:
 
-        {/* Inner tilted bezel+screen group. Pulled back 0.08 in z so
-            the forward-rotating corner doesn't punch through the
-            screen-well face. Bezel envelope is much TALLER now — the
-            user noted the screen looked squashed; we've grown the
-            vertical real estate while keeping the bottom edge above
-            the deck back-curve transition. */}
-        <group position={[0, 0, -0.08]} rotation={[screenTilt, 0, 0]}>
-          {/* OUTER FRAME — thick rounded-corner bezel that wraps the
-              screen like a real CRT housing. */}
+            1. A SCREEN-WELL CAVITY is carved into the housing front:
+               a dark inset frame + a black box pocket pushed back into
+               the body. This gives the eye a deep "hole" to read.
+            2. The bezel is SHRUNK (so its tilted corners stay inside
+               the cabinet's body footprint) AND pushed BACK so its
+               own front face sits at or behind the body's front face.
+            3. A chamfered cream MOLDING frames the well opening, the
+               kind of routed wood lip that real cabinets had around
+               the monitor cutout.                                   */}
+      <group position={[0, screenY + 0.10, 0]}>
+        {/* --- RECESSED WELL FRAME (cream routed molding) ---
+            A flat rounded rectangle ring sitting just proud of the
+            housing front face. Frames the carved opening with a
+            cream-piped lip — exactly the kind of routed wood inset
+            you'd see on a Pac-Man or Galaga cabinet. */}
+        {(() => {
+          const wellW = screenW - 0.32;
+          const wellH = screenH - 0.50;
+          const lipR  = 0.018;
+          return (
+            <RoundedBox
+              args={[wellW + 0.12, wellH + 0.12, 0.025]}
+              radius={0.06}
+              smoothness={6}
+              position={[0, 0, depth / 2 + 0.010]}
+            >
+              <meshStandardMaterial
+                color={BRAND.brandLite}
+                emissive={BRAND.brandLite}
+                emissiveIntensity={0.35}
+                metalness={0.4}
+                roughness={0.35}
+              />
+            </RoundedBox>
+          );
+        })()}
+
+        {/* --- DARK RECESSED CAVITY ---
+            A black rounded-box pocket pushed BACK into the cabinet
+            housing. This is the "hole" the bezel sits inside. Its
+            depth is real (0.22 units), so when the camera moves you
+            see actual interior shadow behind the bezel — same effect
+            as a real CRT cab. */}
+        {(() => {
+          const cavityW = screenW - 0.32;
+          const cavityH = screenH - 0.50;
+          return (
+            <RoundedBox
+              args={[cavityW, cavityH, 0.22]}
+              radius={0.04}
+              smoothness={4}
+              position={[0, 0, depth / 2 - 0.11]}
+            >
+              <meshStandardMaterial
+                color="#03040a"
+                roughness={0.95}
+                metalness={0.0}
+                side={THREE.DoubleSide}
+              />
+            </RoundedBox>
+          );
+        })()}
+
+        {/* --- TILTED BEZEL + SCREEN ASSEMBLY ---
+            Lives INSIDE the recessed cavity. The whole assembly is
+            pushed BACK 0.16 so its front face sits flush with the
+            body's front face even after the screen-tilt rotation
+            swings the top corners forward. The bezel is also
+            HORIZONTALLY SHRUNK (margin 0.38 instead of 0.18) so the
+            rotated top-left/top-right corners don't poke out beyond
+            the cabinet's side walls. */}
+        <group position={[0, 0, -0.16]} rotation={[screenTilt, 0, 0]}>
+          {/* OUTER BEZEL — sized to fit INSIDE the cavity opening,
+              with enough slack that the tilt rotation doesn't push
+              any corner past the cavity edges. */}
           <RoundedBox
-            args={[screenW - 0.18, screenH - 0.36, 0.05]}
+            args={[screenW - 0.38, screenH - 0.56, 0.05]}
             radius={0.045}
             smoothness={6}
-            position={[0, 0, depth / 2 + 0.035]}
+            position={[0, 0, depth / 2 + 0.020]}
             castShadow
           >
             <meshStandardMaterial
@@ -1643,10 +1710,10 @@ function Cabinet({ children, onButton }) {
             />
           </RoundedBox>
           <RoundedBox
-            args={[screenW - 0.27, screenH - 0.45, 0.018]}
+            args={[screenW - 0.47, screenH - 0.65, 0.018]}
             radius={0.035}
             smoothness={6}
-            position={[0, 0, depth / 2 + 0.057]}
+            position={[0, 0, depth / 2 + 0.042]}
           >
             <meshStandardMaterial
               color={BRAND.brand}
@@ -1656,10 +1723,10 @@ function Cabinet({ children, onButton }) {
             />
           </RoundedBox>
           <RoundedBox
-            args={[screenW - 0.33, screenH - 0.51, 0.006]}
+            args={[screenW - 0.53, screenH - 0.71, 0.006]}
             radius={0.025}
             smoothness={4}
-            position={[0, 0, depth / 2 + 0.069]}
+            position={[0, 0, depth / 2 + 0.054]}
           >
             <meshStandardMaterial
               color={BRAND.chrome}
@@ -1667,27 +1734,28 @@ function Cabinet({ children, onButton }) {
               roughness={0.22}
             />
           </RoundedBox>
-          {/* Black inner recess "pocket" — pushes the screen back. */}
-          <mesh position={[0, 0, depth / 2 - screenRecess + 0.04]}>
-            <boxGeometry args={[screenW - 0.34, screenH - 0.52, screenRecess]} />
+          {/* Inner pure-black pocket — pushes the picture deeper. */}
+          <mesh position={[0, 0, depth / 2 - screenRecess + 0.025]}>
+            <boxGeometry args={[screenW - 0.54, screenH - 0.72, screenRecess]} />
             <meshStandardMaterial color="#04030a" roughness={0.95} metalness={0.0} />
           </mesh>
 
-          {/* Bezel rivets (four corners) — inside the new bezel. */}
+          {/* Bezel rivets — four corners of the new (smaller) bezel. */}
           {[
-            [ (screenW - 0.20) / 2 - 0.07,  (screenH - 0.38) / 2 - 0.07],
-            [-(screenW - 0.20) / 2 + 0.07,  (screenH - 0.38) / 2 - 0.07],
-            [ (screenW - 0.20) / 2 - 0.07, -(screenH - 0.38) / 2 + 0.07],
-            [-(screenW - 0.20) / 2 + 0.07, -(screenH - 0.38) / 2 + 0.07],
+            [ (screenW - 0.40) / 2 - 0.07,  (screenH - 0.58) / 2 - 0.07],
+            [-(screenW - 0.40) / 2 + 0.07,  (screenH - 0.58) / 2 - 0.07],
+            [ (screenW - 0.40) / 2 - 0.07, -(screenH - 0.58) / 2 + 0.07],
+            [-(screenW - 0.40) / 2 + 0.07, -(screenH - 0.58) / 2 + 0.07],
           ].map(([x, y], i) => (
-            <Rivet key={`rv-${i}`} position={[x, y, depth / 2 + 0.062]} />
+            <Rivet key={`rv-${i}`} position={[x, y, depth / 2 + 0.047]} />
           ))}
 
-          {/* The live CRT screen — sized to the new bezel envelope. */}
+          {/* The live CRT screen — sized to the new (smaller) bezel
+              envelope. */}
           <CRTScreen
-            width={screenW  - 0.38}
-            height={screenH - 0.56}
-            position={[0, 0, depth / 2 - screenRecess + 0.155]}
+            width={screenW  - 0.58}
+            height={screenH - 0.76}
+            position={[0, 0, depth / 2 - screenRecess + 0.140]}
           >
             {children}
           </CRTScreen>
