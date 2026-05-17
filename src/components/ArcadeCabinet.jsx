@@ -38,9 +38,9 @@ const DIM = {
   screenW:     3.05,  // screen housing matches body width
   baseH:       1.45,  // lower body height (under control panel)
   screenH:     1.95,  // screen housing height — taller so the screen is BIG
-  marqueeH:    0.60,  // marquee panel height
+  marqueeH:    0.68,  // marquee panel height — slightly taller for proper proportion
   depth:       1.30,  // cabinet depth
-  marqueeOH:   0.22,  // forward projection of the marquee hood
+  marqueeOH:   0.26,  // forward projection of the marquee hood — bigger overhang
   marqueeUp:   0.0,   // marquee sits flush on top of the screen housing
   screenRecess: 0.22, // how far the screen sits back from the front face
   // The hood transition curve between the screen housing top and the
@@ -48,7 +48,20 @@ const DIM = {
   // with a quarter-circle of interpolated points in the cabinet
   // silhouette so the marquee "flows" out of the screen housing
   // instead of stepping forward in a hard right angle.
-  hoodCurveR:  0.16,
+  hoodCurveR:  0.24,  // larger sweep — smoother sculpted flow into the marquee
+  // ---- Plinth: a slightly wider, shorter sub-base the whole cabinet
+  //      sits on. Classic 80s cabinets have this — a kick toe + grounded
+  //      footprint that makes the silhouette feel anchored instead of
+  //      floating on a flat black floor. ----
+  plinthH:     0.10,  // height of the plinth
+  plinthOver:  0.06,  // how much wider/deeper the plinth is than the body
+  // ---- Body silhouette curves: round the top-back corner of the
+  //      cabinet too, so the marquee's back doesn't look like a
+  //      cardboard cutout. ----
+  topBackR:    0.10,
+  // ---- Base-to-deck integration: smooth chamfer where the control
+  //      panel meets the body, so they read as one molded piece. ----
+  baseFrontR:  0.06,
   // ---- Control panel: now an INTEGRATED slim slab built into the
   //      cabinet body. It barely protrudes forward, with only a very
   //      gentle slope — like the reference image. ----
@@ -618,6 +631,33 @@ function MarqueeAssembly({ width, height, depth, textures, yPos }) {
   // puts the marquee front at depth/2 + oh).
   const frontZ = depth / 2 + oh + 0.045; // +0.045 to clear the bevel
 
+  // ---- Speaker grilles ---- Two perforated round speakers flanking
+  // the marquee artwork. Real 80s/90s cabinets like the Neo-Geo,
+  // Mortal Kombat, and Capcom Q-Sound machines have these — they're
+  // one of the most recognizable "this is a real arcade cabinet"
+  // signals. We mount them on the lit marquee panel itself so they
+  // share the backlit warmth.
+  const speakerR = Math.min(height * 0.32, width * 0.07);
+  const speakerOffsetX = width / 2 - speakerR - 0.10;
+  // Drilled hole pattern for the grille (procedural concentric rings).
+  const grillRings = useMemo(() => {
+    const rings = [];
+    const ringCount = 5;
+    for (let r = 1; r <= ringCount; r++) {
+      const radius = (r / ringCount) * 0.78;
+      const holeCount = Math.max(8, r * 7);
+      for (let h = 0; h < holeCount; h++) {
+        const a = (h / holeCount) * Math.PI * 2 + r * 0.13;
+        rings.push({ x: Math.cos(a) * radius, y: Math.sin(a) * radius });
+      }
+    }
+    return rings;
+  }, []);
+
+  // The lit logo area is narrower so the speakers don't overlap it.
+  const lampW = width - 0.20 - speakerR * 2.4;
+  const lampH = height - 0.20;
+
   return (
     <group position={[0, yPos + DIM.marqueeUp, 0]}>
       {/* Front face — recessed light-blue surround frame painted onto
@@ -632,9 +672,10 @@ function MarqueeAssembly({ width, height, depth, textures, yPos }) {
           emissiveIntensity={0.18}
         />
       </mesh>
-      {/* Backlit marquee artwork — the actual lit logo */}
+      {/* Backlit marquee artwork — the actual lit logo, now narrower
+          to leave room for the speaker grilles on either side. */}
       <mesh position={[0, 0.005, frontZ + 0.002]}>
-        <planeGeometry args={[width - 0.20, height - 0.20]} />
+        <planeGeometry args={[lampW, lampH]} />
         <meshStandardMaterial
           map={textures.marquee}
           emissive="#ffffff"
@@ -646,14 +687,56 @@ function MarqueeAssembly({ width, height, depth, textures, yPos }) {
         />
       </mesh>
       {/* Light leak strips along top + bottom of the lit area */}
-      <mesh position={[0, (height - 0.20) / 2 - 0.012, frontZ + 0.004]}>
-        <planeGeometry args={[width - 0.22, 0.014]} />
+      <mesh position={[0, lampH / 2 - 0.008, frontZ + 0.004]}>
+        <planeGeometry args={[lampW - 0.02, 0.012]} />
         <meshStandardMaterial color={BRAND.brandLite} emissive={BRAND.brand} emissiveIntensity={1.6} toneMapped={false} />
       </mesh>
-      <mesh position={[0, -((height - 0.20) / 2 - 0.012), frontZ + 0.004]}>
-        <planeGeometry args={[width - 0.22, 0.014]} />
+      <mesh position={[0, -lampH / 2 + 0.008, frontZ + 0.004]}>
+        <planeGeometry args={[lampW - 0.02, 0.012]} />
         <meshStandardMaterial color={BRAND.brandLite} emissive={BRAND.brand} emissiveIntensity={1.6} toneMapped={false} />
       </mesh>
+
+      {/* ===== SPEAKER GRILLES (left + right) ===== */}
+      {[-1, 1].map((side) => (
+        <group key={`speaker-${side}`} position={[side * speakerOffsetX, 0, frontZ + 0.003]}>
+          {/* Outer chrome bezel ring */}
+          <mesh>
+            <ringGeometry args={[speakerR * 0.92, speakerR * 1.05, 48]} />
+            <meshStandardMaterial
+              color={BRAND.chrome}
+              metalness={0.92}
+              roughness={0.25}
+              emissive={BRAND.brand}
+              emissiveIntensity={0.5}
+            />
+          </mesh>
+          {/* Black grille backing (recessed look) */}
+          <mesh position={[0, 0, 0.002]}>
+            <circleGeometry args={[speakerR * 0.92, 48]} />
+            <meshStandardMaterial color="#0a0d18" metalness={0.4} roughness={0.65} />
+          </mesh>
+          {/* Drilled holes — light brand-blue dots arranged in concentric
+              rings to read as the perforated metal grille on real cabs. */}
+          {grillRings.map((h, i) => (
+            <mesh key={`hole-${side}-${i}`} position={[h.x * speakerR, h.y * speakerR, 0.004]}>
+              <circleGeometry args={[speakerR * 0.045, 10]} />
+              <meshStandardMaterial
+                color={BRAND.brandDeep}
+                emissive={BRAND.brand}
+                emissiveIntensity={0.35}
+                metalness={0.7}
+                roughness={0.35}
+              />
+            </mesh>
+          ))}
+          {/* Central screw cap */}
+          <mesh position={[0, 0, 0.006]}>
+            <circleGeometry args={[speakerR * 0.10, 16]} />
+            <meshStandardMaterial color={BRAND.chromeDk} metalness={0.95} roughness={0.25} />
+          </mesh>
+        </group>
+      ))}
+
       {/* Downlight pointing onto the screen below */}
       <pointLight position={[0, -height / 2 + 0.05, depth * 0.32]} intensity={0.6} color={BRAND.brandLite} distance={2.4} />
     </group>
@@ -757,14 +840,16 @@ function Cabinet({ children, onButton }) {
 
     // HOOD CURVE: a quarter-circle sweep replacing the right-angle
     // step where the screen housing's top meets the marquee's forward
-    // overhang. Instead of stepping zFrontBody → zFrontMarquee at a
-    // single Y, we walk an arc from (zFrontBody, yBodyTop - r) up and
-    // out to (zFrontMarquee, yBodyTop + r), giving the marquee a
-    // smooth, sculpted transition out of the screen housing.
-    // We clamp the radius so it never exceeds half the marquee height
-    // or half the overhang depth.
+    // overhang. Larger radius now (0.24) gives a real sculpted feel
+    // instead of a sharp lip.
     const r = Math.min(DIM.hoodCurveR, oh, (yTop - yBodyTop) * 0.5);
-    const arcSamples = 14;
+    const arcSamples = 22;
+
+    // TOP-BACK CORNER CURVE: round off where the marquee's top-back
+    // meets the back wall. Real cabinets have a chamfer or routed
+    // corner here so the marquee doesn't look like a shoebox.
+    const tbR = Math.min(DIM.topBackR, (yTop - yBodyTop) * 0.5, depth * 0.15);
+    const tbSamples = 10;
 
     // Trace the profile clockwise starting from the bottom-front corner.
     const s = new THREE.Shape();
@@ -789,23 +874,39 @@ function Cabinet({ children, onButton }) {
     // marquee top.
     s.lineTo(zFrontMarquee, yBodyTop);          // forward along the hood underside
     s.lineTo(zFrontMarquee, yTop);              // up the front of the marquee
-    s.lineTo(zBack, yTop);                      // across the top of the marquee
+    // Round the top-front-to-top edge with a tiny ease (just a single
+    // chamfer point so the front-top isn't a perfect 90°).
+    s.lineTo(zFrontMarquee - 0.02, yTop + 0.005);
+    s.lineTo(zBack + tbR, yTop);                // across the top of the marquee
+    // Round the top-back corner with a quarter-circle so the marquee's
+    // back-top edge has a soft routed look.
+    for (let i = 1; i <= tbSamples; i++) {
+      const t = i / tbSamples;
+      const a = (Math.PI / 2) * t;
+      const cz = zBack + tbR;
+      const cy = yTop - tbR;
+      const z  = cz - Math.sin(a) * tbR;
+      const y  = cy + Math.cos(a) * tbR;
+      s.lineTo(z, y);
+    }
     s.lineTo(zBack, yBottom);                   // down the back of the cabinet
     s.lineTo(zFrontBody, yBottom);              // back across the bottom
     return s;
   }, [depth, yOffset, baseH, screenH, totalH]);
 
-  // Extrude config: small bevel softens all visible edges so the
-  // cabinet doesn't look like a flat-faced cardboard cutout. The
-  // extrude depth = cabinet width W so the body has full width when
-  // we center it on x=0.
+  // Extrude config: a generous bevel softens all visible edges so the
+  // cabinet has the molded, slightly rounded look of a real wooden
+  // arcade cabinet with T-molding instead of a flat-faced cardboard
+  // cutout. More bevel segments give a much smoother edge highlight
+  // when light catches the corners. The extrude depth = cabinet width
+  // W so the body has full width when we center it on x=0.
   const cabinetExtrude = useMemo(() => ({
     depth: W,
     bevelEnabled: true,
-    bevelThickness: 0.04,
-    bevelSize: 0.04,
-    bevelSegments: 3,
-    curveSegments: 1,
+    bevelThickness: 0.07,
+    bevelSize: 0.07,
+    bevelSegments: 6,
+    curveSegments: 2,
     steps: 1,
   }), []);
 
@@ -835,13 +936,14 @@ function Cabinet({ children, onButton }) {
     const yTop    = yOffset + totalH;
     // Match the curved hood transition that the cabinet body uses.
     const r = Math.min(DIM.hoodCurveR, oh, (yTop - yBodyTop) * 0.5);
-    const arcSamples = 8;
+    const arcSamples = 12;
+    const tbR = Math.min(DIM.topBackR, (yTop - yBodyTop) * 0.5, depth * 0.15);
+    const tbSamples = 8;
     const pts = [
       new THREE.Vector2(zFrontBody, yBottom),
       new THREE.Vector2(zFrontBody, yBodyTop - r),
     ];
-    // Quarter-circle sweep matching cabinetShape — from
-    // (zFrontBody, yBodyTop - r) up to (zFrontBody + r, yBodyTop).
+    // Quarter-circle sweep matching cabinetShape — hood transition.
     for (let i = 1; i <= arcSamples; i++) {
       const t  = i / arcSamples;
       const a  = (Math.PI / 2) * t;
@@ -853,7 +955,16 @@ function Cabinet({ children, onButton }) {
     }
     pts.push(new THREE.Vector2(zFrontMarquee, yBodyTop));
     pts.push(new THREE.Vector2(zFrontMarquee, yTop));
-    pts.push(new THREE.Vector2(zBack, yTop));
+    // Top-back rounded corner sweep matching the body.
+    for (let i = 1; i <= tbSamples; i++) {
+      const t = i / tbSamples;
+      const a = (Math.PI / 2) * t;
+      const cz = zBack + tbR;
+      const cy = yTop - tbR;
+      const z  = cz - Math.sin(a) * tbR;
+      const y  = cy + Math.cos(a) * tbR;
+      pts.push(new THREE.Vector2(z, y));
+    }
     pts.push(new THREE.Vector2(zBack, yBottom));
     return pts;
   }, [depth, yOffset, baseH, screenH, totalH]);
@@ -890,12 +1001,49 @@ function Cabinet({ children, onButton }) {
         <extrudeGeometry args={[cabinetShape, cabinetExtrude]} />
         <meshStandardMaterial
           color={BRAND.paint}
-          metalness={0.32}
-          roughness={0.5}
+          metalness={0.12}
+          roughness={0.62}
           bumpMap={textures.wearBump}
-          bumpScale={0.003}
+          bumpScale={0.004}
+          envMapIntensity={0.85}
         />
       </mesh>
+
+      {/* ===================== PLINTH / BASE PEDESTAL =====================
+          A short, slightly wider box the whole cabinet sits on. Classic
+          80s arcade cabinets have this "kick toe" / pedestal — it
+          anchors the silhouette and prevents the cabinet from looking
+          like it's floating on the floor. Painted darker than the
+          body for contrast and to read as a separate molded piece. */}
+      {(() => {
+        const plinthW = W + DIM.plinthOver * 2;
+        const plinthD = depth + DIM.plinthOver * 2;
+        const plinthY = yOffset - DIM.plinthH / 2;
+        return (
+          <>
+            <mesh position={[0, plinthY, 0]} castShadow receiveShadow>
+              <boxGeometry args={[plinthW, DIM.plinthH, plinthD]} />
+              <meshStandardMaterial
+                color={BRAND.paintLow}
+                metalness={0.18}
+                roughness={0.7}
+              />
+            </mesh>
+            {/* Thin chrome shoe-line cap on top edge of the plinth where
+                it meets the cabinet body — sells the molded join. */}
+            <mesh position={[0, yOffset - 0.008, depth / 2 + DIM.plinthOver - 0.002]}>
+              <boxGeometry args={[plinthW + 0.002, 0.012, 0.012]} />
+              <meshStandardMaterial
+                color={BRAND.chrome}
+                emissive={BRAND.brandDeep}
+                emissiveIntensity={0.4}
+                metalness={0.92}
+                roughness={0.3}
+              />
+            </mesh>
+          </>
+        );
+      })()}
 
       {/* ===================== CABINET EDGE HIGHLIGHTS =====================
           Cream-colored tubes that trace the cabinet silhouette on both
@@ -938,9 +1086,10 @@ function Cabinet({ children, onButton }) {
         const yBodyTop = yOffset + baseH + screenH;
         const yTop    = yOffset + totalH;
         const r = Math.min(DIM.hoodCurveR, oh, (yTop - yBodyTop) * 0.5);
+        // NOTE: dropped the front-bottom cross-connector — the plinth's
+        // chrome shoe-line now covers that horizontal line, and the old
+        // bar was clipping THROUGH the protruding control panel deck.
         const connectors = [
-          // Front-bottom (base, body front)
-          { y: yBottom + 0.01, z: depth / 2 },
           // Start of hood curve on body front (just below the curve)
           { y: yBodyTop - r, z: depth / 2 },
           // End of hood curve on marquee underside (just inboard of marquee front)
@@ -949,7 +1098,7 @@ function Cabinet({ children, onButton }) {
           { y: yTop, z: depth / 2 + oh },
           // Marquee top back
           { y: yTop, z: -depth / 2 },
-          // Bottom back
+          // Bottom back (safely behind the cabinet, no deck interference)
           { y: yBottom + 0.01, z: -depth / 2 },
         ];
         return connectors.map((c, i) => (
@@ -1001,9 +1150,18 @@ function Cabinet({ children, onButton }) {
         const zMarqueeFront = depth / 2 + oh + 0.003;  // marquee front face, just proud of the paint
 
         // Vertical bars frame the body's front rectangle from base bottom up
-        // to the start of the hood curve.
-        const bodyVertCenterY = (yBottom + (yBodyTop - r)) / 2;
-        const bodyVertLen     = (yBodyTop - r) - yBottom;
+        // to the start of the hood curve — BUT they must stop ABOVE the
+        // control panel deck so they don't visibly clip through the
+        // cream slab. The deck top sits at roughly:
+        //   yDeckTop ≈ baseY + baseH/2 + panelH/2  (slab top)
+        // We push the bars to start just above the deck and end at the
+        // hood curve, so they read as a slim vertical accent between
+        // the deck and the marquee instead of running floor-to-ceiling.
+        const yDeckTop  = yOffset + baseH + DIM.panelH / 2 + 0.04;
+        const yBarStart = yDeckTop;
+        const yBarEnd   = yBodyTop - r;
+        const bodyVertCenterY = (yBarStart + yBarEnd) / 2;
+        const bodyVertLen     = Math.max(0.1, yBarEnd - yBarStart);
 
         // Vertical bars on the marquee front face (above the hood curve).
         const marqVertCenterY = (yBodyTop + yTop) / 2;
@@ -1022,9 +1180,13 @@ function Cabinet({ children, onButton }) {
               <cylinderGeometry args={[trimR, trimR, bodyVertLen, 12]} />
               {trimMat}
             </mesh>
-            {/* --- BODY FRONT FACE: horizontal bar at very bottom of cabinet front --- */}
+            {/* --- BODY FRONT FACE: horizontal bar just above the deck,
+                  visually capping the bottom of the screen-housing front
+                  rectangle. This replaces the old floor-level bar (which
+                  the plinth now covers) and ties the two vertical bars
+                  into a clean upper frame around the screen well. --- */}
             <mesh
-              position={[0, yBottom + trimR, zScreenFront]}
+              position={[0, yBarStart, zScreenFront]}
               rotation={[0, 0, Math.PI / 2]}
             >
               <cylinderGeometry args={[trimR, trimR, (W - 0.08), 12]} />
@@ -1068,22 +1230,73 @@ function Cabinet({ children, onButton }) {
         <meshBasicMaterial color={BRAND.brandLite} transparent opacity={0.22} />
       </mesh>
 
-      {/* COIN DOOR — minimal/subtle on the lower section */}
-      <mesh position={[0, baseY - baseH * 0.05, depth / 2 + 0.004]}>
-        <planeGeometry args={[W * 0.46, baseH * 0.20]} />
-        <meshStandardMaterial color={BRAND.paintLow} metalness={0.55} roughness={0.45} />
-      </mesh>
-      <mesh position={[0, baseY - baseH * 0.05, depth / 2 + 0.006]}>
-        <planeGeometry args={[W * 0.40, baseH * 0.15]} />
-        <meshStandardMaterial color={BRAND.chromeDk} metalness={0.78} roughness={0.34} />
-      </mesh>
-      {/* Two slim coin slots */}
-      {[-W * 0.10, W * 0.10].map((cx, i) => (
-        <mesh key={`slot-${i}`} position={[cx, baseY - baseH * 0.045, depth / 2 + 0.008]}>
-          <planeGeometry args={[W * 0.06, baseH * 0.012]} />
-          <meshStandardMaterial color="#000" emissive="#040208" />
-        </mesh>
-      ))}
+      {/* ===== COIN DOOR — proper 3D recessed metal door ===== */}
+      {(() => {
+        const doorW = W * 0.50;
+        const doorH = baseH * 0.34;
+        const doorY = baseY - baseH * 0.05;
+        const doorZ = depth / 2 + 0.003;
+        return (
+          <group position={[0, doorY, doorZ]}>
+            {/* Outer dark inset frame (the door surround mortised into body) */}
+            <mesh position={[0, 0, 0]}>
+              <boxGeometry args={[doorW + 0.04, doorH + 0.04, 0.014]} />
+              <meshStandardMaterial color={BRAND.paintLow} metalness={0.3} roughness={0.7} />
+            </mesh>
+            {/* Brushed metal door face */}
+            <mesh position={[0, 0, 0.012]}>
+              <boxGeometry args={[doorW, doorH, 0.018]} />
+              <meshStandardMaterial
+                color={BRAND.chromeDk}
+                metalness={0.85}
+                roughness={0.38}
+              />
+            </mesh>
+            {/* Two coin slot reject buttons (chrome) */}
+            {[-doorW * 0.30, doorW * 0.30].map((cx, i) => (
+              <mesh key={`coin-btn-${i}`} position={[cx, doorH * 0.20, 0.024]}>
+                <cylinderGeometry args={[doorH * 0.10, doorH * 0.10, 0.012, 24]} />
+                <meshStandardMaterial color={BRAND.chrome} metalness={0.95} roughness={0.22} />
+              </mesh>
+            ))}
+            {/* Two coin slots — recessed dark openings */}
+            {[-doorW * 0.30, doorW * 0.30].map((cx, i) => (
+              <mesh key={`coin-slot-${i}`} position={[cx, doorH * 0.32, 0.025]}>
+                <boxGeometry args={[doorW * 0.10, doorH * 0.04, 0.012]} />
+                <meshStandardMaterial color="#000" emissive="#020108" emissiveIntensity={0.2} />
+              </mesh>
+            ))}
+            {/* Coin return tray at bottom — wider rectangular slot with depth */}
+            <mesh position={[0, -doorH * 0.30, 0.026]}>
+              <boxGeometry args={[doorW * 0.50, doorH * 0.18, 0.014]} />
+              <meshStandardMaterial color="#08070d" metalness={0.4} roughness={0.85} />
+            </mesh>
+            {/* Coin return tray inner lip */}
+            <mesh position={[0, -doorH * 0.36, 0.032]}>
+              <boxGeometry args={[doorW * 0.46, doorH * 0.02, 0.006]} />
+              <meshStandardMaterial color={BRAND.chrome} metalness={0.9} roughness={0.3} />
+            </mesh>
+            {/* Center "INSERT COIN" badge — small brand-blue plate */}
+            <mesh position={[0, 0, 0.024]}>
+              <boxGeometry args={[doorW * 0.42, doorH * 0.08, 0.004]} />
+              <meshStandardMaterial
+                color={BRAND.brandDark}
+                emissive={BRAND.brand}
+                emissiveIntensity={0.45}
+                metalness={0.4}
+                roughness={0.4}
+              />
+            </mesh>
+            {/* Hinge dots on the left edge */}
+            {[-doorH * 0.30, doorH * 0.30].map((hy, i) => (
+              <mesh key={`hinge-${i}`} position={[-doorW * 0.48, hy, 0.022]}>
+                <cylinderGeometry args={[0.012, 0.012, 0.008, 12]} />
+                <meshStandardMaterial color={BRAND.chrome} metalness={0.95} roughness={0.25} />
+              </mesh>
+            ))}
+          </group>
+        );
+      })()}
 
       {/* KICK PLATE — pixel art tag along the very bottom */}
       <mesh position={[0, baseY - baseH * 0.36, depth / 2 + 0.003]}>
@@ -1181,10 +1394,13 @@ function Cabinet({ children, onButton }) {
           bezel fills MUCH more of the housing — making the screen the
           obvious focal point of the cabinet.                       */}
       <group position={[0, screenY, 0]}>
-        {/* SCREEN-WELL OPENING — large dark inset on the housing face,
-            sized to comfortably contain the tilted bezel envelope. */}
-        <mesh position={[0, 0, depth / 2 + 0.045]}>
-          <planeGeometry args={[screenW - 0.10, screenH - 0.14]} />
+        {/* SCREEN-WELL OPENING — dark inset on the housing face. Sized
+            SMALLER than the bezel so the bezel's rounded edges fully
+            cover this plane on every side. Previously the well was
+            slightly larger than the bezel and a visible dark frame
+            peeked out around the bezel. */}
+        <mesh position={[0, 0, depth / 2 + 0.020]}>
+          <planeGeometry args={[screenW - 0.22, screenH - 0.30]} />
           <meshStandardMaterial color="#04050d" roughness={0.95} metalness={0.0} />
         </mesh>
 
@@ -1192,24 +1408,53 @@ function Cabinet({ children, onButton }) {
             the forward-rotating corner doesn't punch through the
             screen-well face. Bezel now fills much more of the well. */}
         <group position={[0, 0, -0.08]} rotation={[screenTilt, 0, 0]}>
-          {/* THICK METALLIC-BLUE BEZEL — fills most of the housing. */}
-          <mesh position={[0, 0, depth / 2 + 0.035]} castShadow>
-            <boxGeometry args={[screenW - 0.20, screenH - 0.26, 0.04]} />
+          {/* OUTER FRAME — thick rounded-corner bezel that wraps the
+              screen like a real CRT housing. Built with RoundedBox so
+              all four corners are smoothly chamfered instead of hard. */}
+          <RoundedBox
+            args={[screenW - 0.18, screenH - 0.24, 0.05]}
+            radius={0.045}
+            smoothness={6}
+            position={[0, 0, depth / 2 + 0.035]}
+            castShadow
+          >
             <meshStandardMaterial
               color={BRAND.brandDeep}
-              metalness={0.78}
-              roughness={0.28}
+              metalness={0.7}
+              roughness={0.32}
+              envMapIntensity={1.0}
             />
-          </mesh>
-          {/* Thin chrome inner trim ring. */}
-          <mesh position={[0, 0, depth / 2 + 0.058]}>
-            <boxGeometry args={[screenW - 0.32, screenH - 0.38, 0.006]} />
+          </RoundedBox>
+          {/* Inner chamfered ANGLED LIP — the slight inward bevel that
+              real CRT bezels have where the plastic ramps down into the
+              screen well. Built as a thin lighter-blue ring (RoundedBox)
+              just inside the outer bezel. */}
+          <RoundedBox
+            args={[screenW - 0.27, screenH - 0.33, 0.018]}
+            radius={0.035}
+            smoothness={6}
+            position={[0, 0, depth / 2 + 0.057]}
+          >
             <meshStandardMaterial
-              color={BRAND.chromeDk}
-              metalness={0.92}
-              roughness={0.30}
+              color={BRAND.brand}
+              metalness={0.55}
+              roughness={0.35}
+              envMapIntensity={1.0}
             />
-          </mesh>
+          </RoundedBox>
+          {/* Thin chrome inner trim ring (the ring that holds the glass). */}
+          <RoundedBox
+            args={[screenW - 0.33, screenH - 0.39, 0.006]}
+            radius={0.025}
+            smoothness={4}
+            position={[0, 0, depth / 2 + 0.069]}
+          >
+            <meshStandardMaterial
+              color={BRAND.chrome}
+              metalness={0.95}
+              roughness={0.22}
+            />
+          </RoundedBox>
           {/* Black inner recess "pocket" — pushes the screen back. */}
           <mesh position={[0, 0, depth / 2 - screenRecess + 0.04]}>
             <boxGeometry args={[screenW - 0.34, screenH - 0.40, screenRecess]} />
@@ -1263,6 +1508,11 @@ function Cabinet({ children, onButton }) {
         position={[0, baseY + baseH / 2 - panelDrop, depth / 2 + panelProj * 0.5]}
         rotation={[panelTilt, 0, 0]}
       >
+        {/* ----- BASE DECK SLAB -----
+            Now painted in deep navy (was cream) so the deck reads as a
+            laminated CPO (control panel overlay) — like a real arcade
+            machine where the deck is dark and the artwork sits on top.
+            Slightly muted satin finish so it doesn't glare. */}
         <mesh
           position={[(W - 0.04) / 2, 0, 0]}
           rotation={[0, -Math.PI / 2, 0]}
@@ -1271,88 +1521,171 @@ function Cabinet({ children, onButton }) {
         >
           <extrudeGeometry args={[panelShape, panelExtrude]} />
           <meshStandardMaterial
-            color={BRAND.brandLite}
-            metalness={0.32}
-            roughness={0.42}
+            color={BRAND.paint}
+            metalness={0.18}
+            roughness={0.55}
           />
         </mesh>
 
-        {/* ----- CONTROL PANEL NAVY TRIM -----
-            A continuous navy-blue piping rim wrapping the top surface
-            of the deck — front edge, back edge, and both side edges —
-            so the cream slab reads as a paneled, framed deck instead
-            of a plain block. Color = BRAND.paint (deep navy) to match
-            the cabinet body's navy and contrast cleanly against the
-            cream deck.
-
-            The deck top sits at +panelH/2 in local Y. The deck
-            footprint extends roughly:
-              x: -(W-0.04)/2  →  +(W-0.04)/2
-              z: -halfPZ-0.08 (back) →  +halfPZ (front)
-            We hover trim cylinders just above the deck top so they
-            read as raised piping in the rendered scene. */}
+        {/* ----- PRINTED CPO (Control Panel Overlay) -----
+            A thin laminated graphic plane sitting just above the deck.
+            Wider than the controls but narrower than the deck so the
+            navy slab edges show through as a frame. Brand-blue base
+            with two horizontal racing stripes and a center logo zone —
+            the classic Capcom/Atari deck artwork pattern. */}
         {(() => {
-          const yTrim = panelH / 2 + 0.012;
-          const zFront = panelProj * 0.5;          // matches +halfPZ
-          const zBack  = -panelProj * 0.5 - 0.08;  // matches deck back edge
+          const cpoW = W - 0.18;
+          const cpoD = panelProj * 0.86;
+          const yTop = panelH / 2 + 0.004;
+          return (
+            <group position={[0, yTop, 0]}>
+              {/* Main printed overlay — brand mid-blue */}
+              <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+                <planeGeometry args={[cpoW, cpoD]} />
+                <meshStandardMaterial
+                  color={BRAND.brand}
+                  metalness={0.05}
+                  roughness={0.38}
+                  emissive={BRAND.brand}
+                  emissiveIntensity={0.06}
+                />
+              </mesh>
+              {/* Top racing stripe — brandLite */}
+              <mesh position={[0, 0.0015, -cpoD * 0.36]} rotation={[-Math.PI / 2, 0, 0]}>
+                <planeGeometry args={[cpoW, cpoD * 0.06]} />
+                <meshStandardMaterial color={BRAND.brandLite} roughness={0.35} />
+              </mesh>
+              {/* Bottom racing stripe — brandLite */}
+              <mesh position={[0, 0.0015, cpoD * 0.36]} rotation={[-Math.PI / 2, 0, 0]}>
+                <planeGeometry args={[cpoW, cpoD * 0.06]} />
+                <meshStandardMaterial color={BRAND.brandLite} roughness={0.35} />
+              </mesh>
+              {/* Thin dark accent line below each stripe */}
+              <mesh position={[0, 0.002, -cpoD * 0.30]} rotation={[-Math.PI / 2, 0, 0]}>
+                <planeGeometry args={[cpoW, 0.006]} />
+                <meshStandardMaterial color={BRAND.brandDark} roughness={0.6} />
+              </mesh>
+              <mesh position={[0, 0.002, cpoD * 0.30]} rotation={[-Math.PI / 2, 0, 0]}>
+                <planeGeometry args={[cpoW, 0.006]} />
+                <meshStandardMaterial color={BRAND.brandDark} roughness={0.6} />
+              </mesh>
+              {/* RIVARONI center badge plate (cream rectangle) */}
+              <mesh position={[-W * 0.05, 0.0025, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+                <planeGeometry args={[W * 0.16, cpoD * 0.42]} />
+                <meshStandardMaterial
+                  color={BRAND.brandLite}
+                  emissive={BRAND.brandLite}
+                  emissiveIntensity={0.15}
+                  roughness={0.42}
+                />
+              </mesh>
+              {/* Badge inner border */}
+              <mesh position={[-W * 0.05, 0.003, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+                <ringGeometry args={[W * 0.075, W * 0.082, 24]} />
+                <meshStandardMaterial color={BRAND.brandDark} roughness={0.5} />
+              </mesh>
+            </group>
+          );
+        })()}
+
+        {/* ----- JOYSTICK MOUNT PLATE -----
+            Brushed chrome square the joystick is bolted through. Sits
+            slightly proud of the CPO so the joystick reads as mounted
+            INTO the deck instead of floating on top. */}
+        <mesh position={[-W * 0.27, panelH / 2 + 0.0075, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+          <planeGeometry args={[0.42, 0.42]} />
+          <meshStandardMaterial
+            color={BRAND.chrome}
+            metalness={0.85}
+            roughness={0.32}
+          />
+        </mesh>
+        {/* Four corner mounting bolts on the joystick plate */}
+        {[[-W * 0.27 - 0.17,  0.17], [-W * 0.27 + 0.17,  0.17],
+          [-W * 0.27 - 0.17, -0.17], [-W * 0.27 + 0.17, -0.17]].map(([bx, bz], i) => (
+          <mesh key={`jbolt-${i}`} position={[bx, panelH / 2 + 0.011, bz]} castShadow>
+            <cylinderGeometry args={[0.012, 0.012, 0.008, 12]} />
+            <meshStandardMaterial color={BRAND.chromeDk} metalness={0.95} roughness={0.25} />
+          </mesh>
+        ))}
+
+        {/* ----- BUTTON CLUSTER MOUNT PLATE -----
+            A horizontal brushed-chrome strip under both buttons. Holds
+            them together as a "P1 button bank" and visually balances
+            the joystick plate on the left side. */}
+        <mesh position={[W * 0.26, panelH / 2 + 0.0075, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+          <planeGeometry args={[0.50, 0.32]} />
+          <meshStandardMaterial
+            color={BRAND.chrome}
+            metalness={0.85}
+            roughness={0.32}
+          />
+        </mesh>
+        {/* Mount plate bolts */}
+        {[[W * 0.26 - 0.22,  0.12], [W * 0.26 + 0.22,  0.12],
+          [W * 0.26 - 0.22, -0.12], [W * 0.26 + 0.22, -0.12]].map(([bx, bz], i) => (
+          <mesh key={`bbolt-${i}`} position={[bx, panelH / 2 + 0.011, bz]} castShadow>
+            <cylinderGeometry args={[0.012, 0.012, 0.008, 12]} />
+            <meshStandardMaterial color={BRAND.chromeDk} metalness={0.95} roughness={0.25} />
+          </mesh>
+        ))}
+
+        {/* ----- FRONT-LIP T-MOLDING -----
+            A glossy navy bar running along the deck's leading edge —
+            this is the rubber/chrome T-molding strip that wraps the
+            front of every real arcade control panel. Sells the
+            "laminated deck" look from the player's eye-line. */}
+        <mesh
+          position={[0, 0, panelProj * 0.5 + 0.004]}
+          rotation={[0, 0, Math.PI / 2]}
+        >
+          <cylinderGeometry args={[0.024, 0.024, W - 0.04, 18]} />
+          <meshStandardMaterial
+            color={BRAND.brandDark}
+            emissive={BRAND.brand}
+            emissiveIntensity={0.35}
+            metalness={0.7}
+            roughness={0.28}
+          />
+        </mesh>
+
+        {/* ----- CONTROL PANEL SIDE PIPING (chrome) -----
+            With the deck now navy and the CPO printed inboard, we only
+            need slim chrome rails on the LEFT and RIGHT edges of the
+            deck — they read as the T-molding wrapping the side edges
+            of the laminated CPO. Front edge already has its own
+            T-molding bar; back edge is hidden against the body. */}
+        {(() => {
+          const yTrim = panelH / 2 + 0.008;
+          const zFront = panelProj * 0.5;
+          const zBack  = -panelProj * 0.5 - 0.08;
           const xHalf  = (W - 0.04) / 2;
-          const trimR  = 0.013;
+          const trimR  = 0.010;
           const trimMat = (
             <meshStandardMaterial
-              color={BRAND.paint}
-              emissive={BRAND.brandDark}
-              emissiveIntensity={0.3}
-              metalness={0.55}
-              roughness={0.35}
+              color={BRAND.chrome}
+              emissive={BRAND.brandLite}
+              emissiveIntensity={0.25}
+              metalness={0.9}
+              roughness={0.28}
             />
           );
           return (
             <>
-              {/* FRONT trim (along the leading edge of the deck) */}
               <mesh
-                position={[0, yTrim, zFront - 0.006]}
-                rotation={[0, 0, Math.PI / 2]}
-              >
-                <cylinderGeometry args={[trimR, trimR, W - 0.04, 14]} />
-                {trimMat}
-              </mesh>
-              {/* BACK trim (along the deck's back edge against the screen housing) */}
-              <mesh
-                position={[0, yTrim, zBack + 0.006]}
-                rotation={[0, 0, Math.PI / 2]}
-              >
-                <cylinderGeometry args={[trimR, trimR, W - 0.04, 14]} />
-                {trimMat}
-              </mesh>
-              {/* LEFT trim (along the deck's left side) */}
-              <mesh
-                position={[-xHalf + 0.006, yTrim, (zFront + zBack) / 2]}
+                position={[-xHalf + 0.008, yTrim, (zFront + zBack) / 2]}
                 rotation={[Math.PI / 2, 0, 0]}
               >
-                <cylinderGeometry args={[trimR, trimR, zFront - zBack, 14]} />
+                <cylinderGeometry args={[trimR, trimR, zFront - zBack, 12]} />
                 {trimMat}
               </mesh>
-              {/* RIGHT trim (along the deck's right side) */}
               <mesh
-                position={[ xHalf - 0.006, yTrim, (zFront + zBack) / 2]}
+                position={[ xHalf - 0.008, yTrim, (zFront + zBack) / 2]}
                 rotation={[Math.PI / 2, 0, 0]}
               >
-                <cylinderGeometry args={[trimR, trimR, zFront - zBack, 14]} />
+                <cylinderGeometry args={[trimR, trimR, zFront - zBack, 12]} />
                 {trimMat}
               </mesh>
-              {/* Corner caps so the four trim cylinders read as one
-                  continuous picture-frame rather than four separate sticks. */}
-              {[
-                [-xHalf + 0.006, zFront - 0.006],
-                [ xHalf - 0.006, zFront - 0.006],
-                [-xHalf + 0.006, zBack + 0.006],
-                [ xHalf - 0.006, zBack + 0.006],
-              ].map(([cx, cz], i) => (
-                <mesh key={`cp-trim-cap-${i}`} position={[cx, yTrim, cz]}>
-                  <sphereGeometry args={[trimR, 12, 10]} />
-                  {trimMat}
-                </mesh>
-              ))}
             </>
           );
         })()}
@@ -1412,10 +1745,25 @@ function Cabinet({ children, onButton }) {
         />
       </mesh>
 
-      {/* ===================== FLOOR PLATE ===================== */}
-      <mesh position={[0, yOffset + 0.002, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-        <planeGeometry args={[W * 2.4, depth * 2.6]} />
-        <meshStandardMaterial color="#04060f" roughness={0.95} metalness={0.0} />
+      {/* ===================== FLOOR PLATE =====================
+          Polished dark floor with soft reflectivity — gives the
+          cabinet something to "stand on" with subtle bounce light.
+          The metalness boost + lower roughness make floor highlights
+          pick up the brand colors from the marquee. */}
+      <mesh position={[0, yOffset - DIM.plinthH + 0.002, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+        <planeGeometry args={[W * 3.0, depth * 3.5]} />
+        <meshStandardMaterial
+          color="#0a0d1a"
+          roughness={0.55}
+          metalness={0.35}
+          envMapIntensity={0.6}
+        />
+      </mesh>
+      {/* Soft floor halo — a slightly lit ring under the cabinet that
+          fakes a gentle ground bounce from the marquee light. */}
+      <mesh position={[0, yOffset - DIM.plinthH + 0.004, depth * 0.3]} rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[W * 1.4, depth * 1.0]} />
+        <meshBasicMaterial color={BRAND.brand} transparent opacity={0.06} depthWrite={false} />
       </mesh>
     </group>
   );
@@ -1599,31 +1947,49 @@ export default function ArcadeCabinet({ children }) {
               - the protruding control deck is fully visible at the bottom */}
         <CameraRig />
 
-        {/* Lighting rig — key light from above-left, brand fill from
-            the right, cornflower rim lights from the back. */}
-        <ambientLight intensity={0.45} />
+        {/* Lighting rig:
+              - Soft ambient so shadows never go totally black
+              - Warm key light from above-left (studio softbox feel)
+              - Cool brand-tone fill from the right
+              - Brand-blue point lights low to either side give the
+                cabinet that arcade-floor glow
+              - A strong rim light from behind picks out the silhouette
+              - Marquee glow point light below the hood makes the
+                marquee actually feel backlit (light spills onto the
+                bezel + speakers below). */}
+        <ambientLight intensity={0.55} />
         <directionalLight
           position={[-4, 7, 4]}
-          intensity={1.35}
+          intensity={1.25}
           color="#ffe8cc"
           castShadow
-          shadow-mapSize-width={1024}
-          shadow-mapSize-height={1024}
+          shadow-mapSize-width={2048}
+          shadow-mapSize-height={2048}
+          shadow-bias={-0.0005}
         />
-        <directionalLight position={[5, 4, 2]} intensity={0.45} color={BRAND.brand} />
+        <directionalLight position={[5, 4, 2]} intensity={0.55} color={BRAND.brand} />
+        {/* Strong cool RIM LIGHT from behind to separate cabinet from
+            background and add the classic arcade neon-rim aesthetic. */}
+        <directionalLight position={[0, 3, -6]} intensity={0.65} color={BRAND.brandLite} />
         <pointLight position={[-2.5, 0.6, 2.5]} intensity={1.0} color={BRAND.brand}     distance={6} />
         <pointLight position={[ 2.5, 0.6, 2.5]} intensity={0.9} color={BRAND.brandLite} distance={6} />
         {/* Top-of-marquee accent — emphasizes the overhang */}
-        <pointLight position={[ 0,   3.0, 1.4]} intensity={0.65} color={BRAND.brandLite} distance={5} />
+        <pointLight position={[ 0,   3.0, 1.4]} intensity={0.75} color={BRAND.brandLite} distance={5} />
+        {/* Marquee underglow — sells the backlit marquee by lighting
+            the speakers and bezel from above. */}
+        <pointLight position={[0, 1.6, 1.0]} intensity={0.6} color={BRAND.brandLite} distance={3.5} />
+        {/* Floor bounce — subtle warm uplight under the cabinet so the
+            underside doesn't sink into pure black. */}
+        <pointLight position={[0, -2.0, 1.6]} intensity={0.35} color="#ffb888" distance={3} />
 
         <Suspense fallback={null}>
           <Cabinet onButton={handleButton}>{children}</Cabinet>
           <ContactShadows
-            position={[0, -2.48, 0]}
-            opacity={0.6}
-            scale={9}
-            blur={3.0}
-            far={3.5}
+            position={[0, -2.58, 0]}
+            opacity={0.7}
+            scale={11}
+            blur={2.6}
+            far={4}
           />
           <Environment preset="warehouse" />
         </Suspense>
