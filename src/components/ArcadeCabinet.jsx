@@ -67,14 +67,18 @@ const DIM = {
   // ---- Control panel: now an INTEGRATED slim slab built into the
   //      cabinet body. It barely protrudes forward, with only a very
   //      gentle slope — like the reference image. ----
-  panelProj:   0.75,  // BIG forward projection so the deck juts out toward the player
+  panelProj:   0.92,  // BIG forward projection so the deck juts out toward the player
+                      // — MUST exceed marqueeOH (0.26) so deck visibly protrudes
+                      // further than the marquee hood.
   panelH:      0.30,  // slab thickness (chunkier so it reads as a real deck)
-  // Deck slopes DOWN toward the player. With rotation [panelTilt, 0, 0]
-  // a positive tilt rotates the front edge of the deck downward
-  // (around the X axis: +Y rotates toward +Z, so a +Z point moves
-  // toward -Y). This matches the gentle downward angle visible in
-  // the apex cabinet reference.
-  panelTilt:   0.20,  // slightly more pronounced downward slope
+  // Deck slopes DOWN toward the player. The deck profile is part of the
+  // unified cabinet body extrude, so we can't rotate the deck mesh on
+  // its own — instead we directly drop the FRONT of the deck below its
+  // BACK by `deckSlope` in the profile so the deck top surface tilts
+  // forward-down naturally. (Was previously a rotation that never got
+  // applied because the deck mesh is fused into the body.)
+  deckSlope:   0.14,  // how much LOWER the deck's front edge sits vs its back
+  panelTilt:   0.20,  // (kept for legacy reference but no longer applied to mesh)
   panelDrop:   0.0,   // panel sits flush against the screen housing seam
   // Screen tilts back slightly — kept gentle so the now-larger screen
   // reads cleanly without dramatic angle. With screenH bumped to 1.95
@@ -883,9 +887,14 @@ function Cabinet({ children, onButton }) {
     //   zDeckFront — how far forward the deck projects
     //   zDeckRoot  — where the deck meets the screen housing (curved)
     const deckProj   = DIM.panelProj;          // forward projection of deck
-    const deckTopY   = yOffset + baseH + DIM.panelH * 0.5;   // deck top surface height
-    const deckBotY   = deckTopY - DIM.panelH;                // deck bottom (front lip)
+    const deckTopY   = yOffset + baseH + DIM.panelH * 0.5;   // deck top surface height (BACK)
+    const deckBotY   = deckTopY - DIM.panelH;                // deck bottom (BACK)
     const zDeckFront = zFrontBody + deckProj;                // front of the deck
+    // Slope: front edge of the deck sits LOWER than the back so the deck
+    // surface tilts down toward the player (the classic arcade ergonomic).
+    const deckSlope    = DIM.deckSlope;
+    const deckTopFY    = deckTopY - deckSlope;               // deck top FRONT (lowered)
+    const deckBotFY    = deckBotY - deckSlope;               // deck bottom FRONT (lowered)
     // Curve radius for the under-deck → body transition.
     const deckCurveR = 0.16;
     // Curve radius for the back of the deck top into the screen housing.
@@ -915,13 +924,18 @@ function Cabinet({ children, onButton }) {
         s.lineTo(z, y);
       }
     }
-    // Run forward along the deck's underside to its leading edge
-    s.lineTo(zDeckFront - 0.04, deckBotY);
-    // Tiny rounded leading edge — front bullnose
-    s.lineTo(zDeckFront,         deckBotY + 0.04);
-    s.lineTo(zDeckFront,         deckTopY - 0.04);
-    s.lineTo(zDeckFront - 0.04,  deckTopY);
-    // ----- Deck TOP surface, running back toward the screen housing -----
+    // Run forward along the deck's underside to its leading edge — the
+    // front edge sits LOWER than the back edge so the deck slopes
+    // downward toward the player.
+    s.lineTo(zDeckFront - 0.04, deckBotFY);
+    // Tiny rounded leading edge — front bullnose (at the lowered front Y)
+    s.lineTo(zDeckFront,         deckBotFY + 0.04);
+    s.lineTo(zDeckFront,         deckTopFY - 0.04);
+    s.lineTo(zDeckFront - 0.04,  deckTopFY);
+    // ----- Deck TOP surface, running back toward the screen housing.
+    //       This line rises from the lowered front (deckTopFY) up to
+    //       the deck-back curve start at the original (un-lowered)
+    //       deckTopY, giving the deck top its forward-down slope. -----
     s.lineTo(zFrontBody + deckBackR, deckTopY);
     // ----- Curved sweep from deck top UP into the screen housing front face -----
     for (let i = 1; i <= deckSamples; i++) {
@@ -1024,6 +1038,9 @@ function Cabinet({ children, onButton }) {
     const deckTopY   = yOffset + baseH + DIM.panelH * 0.5;
     const deckBotY   = deckTopY - DIM.panelH;
     const zDeckFront = zFrontBody + deckProj;
+    const deckSlope  = DIM.deckSlope;
+    const deckTopFY  = deckTopY - deckSlope;     // lowered FRONT top
+    const deckBotFY  = deckBotY - deckSlope;     // lowered FRONT bottom
     const deckCurveR = 0.16;
     const deckBackR  = 0.18;
     const deckSamples = 10;
@@ -1044,10 +1061,10 @@ function Cabinet({ children, onButton }) {
         pts.push(new THREE.Vector2(z, y));
       }
     }
-    pts.push(new THREE.Vector2(zDeckFront - 0.04, deckBotY));
-    pts.push(new THREE.Vector2(zDeckFront,         deckBotY + 0.04));
-    pts.push(new THREE.Vector2(zDeckFront,         deckTopY - 0.04));
-    pts.push(new THREE.Vector2(zDeckFront - 0.04,  deckTopY));
+    pts.push(new THREE.Vector2(zDeckFront - 0.04, deckBotFY));
+    pts.push(new THREE.Vector2(zDeckFront,         deckBotFY + 0.04));
+    pts.push(new THREE.Vector2(zDeckFront,         deckTopFY - 0.04));
+    pts.push(new THREE.Vector2(zDeckFront - 0.04,  deckTopFY));
     pts.push(new THREE.Vector2(zFrontBody + deckBackR, deckTopY));
     // Deck-back sweep up into the screen housing front
     {
@@ -1089,18 +1106,19 @@ function Cabinet({ children, onButton }) {
   }, [depth, yOffset, baseH, screenH, totalH]);
 
   // Build closed 3D curves at left and right side X coordinates for
-  // the silhouette highlight tubes. CatmullRomCurve3 with closed=true
-  // and tension 0 produces a tight loop that follows the profile.
+  // the silhouette highlight tubes. The cabinet body has a bevel of
+  // 0.07, so the visible side surface extends to x = ±(W/2 + 0.07).
+  // We park the cream tubes a hair OUTSIDE that bevel rim so they sit
+  // proud of the cabinet and remain visible from every angle.
+  const sideRimX = W / 2 + 0.078;
   const leftEdgeCurve = useMemo(() => {
-    const xCoord = -W / 2 - 0.005;
-    const pts = edgePoints.map((p) => new THREE.Vector3(xCoord, p.y, p.x));
+    const pts = edgePoints.map((p) => new THREE.Vector3(-sideRimX, p.y, p.x));
     return new THREE.CatmullRomCurve3(pts, true, 'catmullrom', 0.0);
-  }, [edgePoints, W]);
+  }, [edgePoints, sideRimX]);
   const rightEdgeCurve = useMemo(() => {
-    const xCoord = W / 2 + 0.005;
-    const pts = edgePoints.map((p) => new THREE.Vector3(xCoord, p.y, p.x));
+    const pts = edgePoints.map((p) => new THREE.Vector3(sideRimX, p.y, p.x));
     return new THREE.CatmullRomCurve3(pts, true, 'catmullrom', 0.0);
-  }, [edgePoints, W]);
+  }, [edgePoints, sideRimX]);
 
   return (
     <group ref={ref}>
@@ -1149,13 +1167,14 @@ function Cabinet({ children, onButton }) {
               />
             </mesh>
             {/* Thin chrome shoe-line cap on top edge of the plinth where
-                it meets the cabinet body — sells the molded join. */}
+                it meets the cabinet body — sells the molded join with a
+                quiet metallic accent (no LED noise). */}
             <mesh position={[0, yOffset - 0.008, depth / 2 + DIM.plinthOver - 0.002]}>
               <boxGeometry args={[plinthW + 0.002, 0.012, 0.012]} />
               <meshStandardMaterial
                 color={BRAND.chrome}
                 emissive={BRAND.brandDeep}
-                emissiveIntensity={0.4}
+                emissiveIntensity={0.3}
                 metalness={0.92}
                 roughness={0.3}
               />
@@ -1173,24 +1192,35 @@ function Cabinet({ children, onButton }) {
           in one connected line. Slightly emissive so the cream line
           stays visible even on the shaded side facing away from the
           key light. */}
+      {/* Single thin cream T-mold-style line wrapping the LEFT and RIGHT
+          silhouettes of the cabinet — like the LED rope / T-molding on
+          a real retro arcade cabinet. The curve walks the full body
+          profile (floor → up the front of the base → under the deck →
+          around the deck's leading bullnose → up the deck's back curve
+          → up the screen housing → around the hood → up the marquee
+          front → across the marquee top → down the back → back to the
+          floor), so the line traces EVERY curve in the cabinet's
+          silhouette in one continuous loop. */}
       <mesh castShadow={false} receiveShadow={false}>
-        <tubeGeometry args={[leftEdgeCurve, 96, 0.020, 10, true]} />
+        <tubeGeometry args={[leftEdgeCurve, 220, 0.017, 12, true]} />
         <meshStandardMaterial
           color={BRAND.brandLite}
           emissive={BRAND.brandLite}
-          emissiveIntensity={0.70}
-          metalness={0.5}
-          roughness={0.32}
+          emissiveIntensity={2.2}
+          metalness={0.05}
+          roughness={0.4}
+          toneMapped={false}
         />
       </mesh>
       <mesh castShadow={false} receiveShadow={false}>
-        <tubeGeometry args={[rightEdgeCurve, 96, 0.020, 10, true]} />
+        <tubeGeometry args={[rightEdgeCurve, 220, 0.017, 12, true]} />
         <meshStandardMaterial
           color={BRAND.brandLite}
           emissive={BRAND.brandLite}
-          emissiveIntensity={0.70}
-          metalness={0.5}
-          roughness={0.32}
+          emissiveIntensity={2.2}
+          metalness={0.05}
+          roughness={0.4}
+          toneMapped={false}
         />
       </mesh>
 
@@ -1199,149 +1229,65 @@ function Cabinet({ children, onButton }) {
           marquee, hood-step lip, bottom of base). With these added,
           the cream highlight reads as one continuous cage wrapping
           the whole cabinet rather than two disconnected loops. */}
+      {/* Cream cross-connectors that close the LED ring on the FRONT
+          of the cabinet — one along every horizontal curve so the loop
+          reads as a single continuous outline wrapping the silhouette.
+          Each is a slim cream cylinder spanning the full cabinet
+          width, parked just outboard of the body bevel. */}
       {(() => {
         const oh = DIM.marqueeOH;
         const yBottom = yOffset;
         const yBodyTop = yOffset + baseH + screenH;
         const yTop    = yOffset + totalH;
         const r = Math.min(DIM.hoodCurveR, oh, (yTop - yBodyTop) * 0.5);
-        // NOTE: dropped the front-bottom cross-connector — the plinth's
-        // chrome shoe-line now covers that horizontal line, and the old
-        // bar was clipping THROUGH the protruding control panel deck.
-        const connectors = [
-          // Start of hood curve on body front (just below the curve)
-          { y: yBodyTop - r, z: depth / 2 },
-          // End of hood curve on marquee underside (just inboard of marquee front)
-          { y: yBodyTop, z: depth / 2 + r },
-          // Marquee top front
-          { y: yTop, z: depth / 2 + oh },
-          // Marquee top back
-          { y: yTop, z: -depth / 2 },
-          // Bottom back (safely behind the cabinet, no deck interference)
-          { y: yBottom + 0.01, z: -depth / 2 },
+        const deckTopY   = yOffset + baseH + DIM.panelH * 0.5;
+        const deckBotY   = deckTopY - DIM.panelH;
+        const deckTopFY  = deckTopY - DIM.deckSlope;
+        const deckBotFY  = deckBotY - DIM.deckSlope;
+        const zDeckFront = depth / 2 + DIM.panelProj;
+        const lineR = 0.017;
+        const lineLen = W + 0.10;  // sit just outboard of the body bevel rim
+        const lineMat = (
+          <meshStandardMaterial
+            color={BRAND.brandLite}
+            emissive={BRAND.brandLite}
+            emissiveIntensity={2.2}
+            metalness={0.05}
+            roughness={0.4}
+            toneMapped={false}
+          />
+        );
+        // Every horizontal landmark on the cabinet silhouette — top to
+        // bottom — so the outline traces every curve.
+        const bars = [
+          { y: yTop,                z: depth / 2 + oh },          // marquee top FRONT
+          { y: yTop,                z: -depth / 2 },              // marquee top BACK
+          { y: yBodyTop,            z: depth / 2 + oh },          // marquee front-bottom (hood lip)
+          { y: yBodyTop - r,        z: depth / 2 },               // hood-curve start on body front
+          { y: deckTopY,            z: depth / 2 + 0.005 },       // top of body front (deck-back seam)
+          { y: deckTopFY,           z: zDeckFront - 0.04 },       // deck TOP-FRONT (lowered)
+          { y: deckBotFY + 0.04,    z: zDeckFront },              // deck FRONT bullnose center
+          { y: deckBotFY,           z: zDeckFront - 0.04 },       // deck BOTTOM-FRONT (lowered)
+          { y: deckBotY,            z: depth / 2 + 0.16 + 0.005 },// deck underside meets body curve
+          { y: yBottom + 0.005,     z: depth / 2 },               // body front BOTTOM
+          { y: yBottom + 0.005,     z: -depth / 2 },              // body BACK bottom
         ];
-        return connectors.map((c, i) => (
+        return bars.map((b, i) => (
           <mesh
-            key={`edge-conn-${i}`}
-            position={[0, c.y, c.z]}
+            key={`outline-bar-${i}`}
+            position={[0, b.y, b.z]}
             rotation={[0, 0, Math.PI / 2]}
           >
-            <cylinderGeometry args={[0.014, 0.014, W + 0.02, 10]} />
-            <meshStandardMaterial
-              color={BRAND.brandLite}
-              emissive={BRAND.brandLite}
-              emissiveIntensity={0.65}
-              metalness={0.45}
-              roughness={0.35}
-            />
+            <cylinderGeometry args={[lineR, lineR, lineLen, 12]} />
+            {lineMat}
           </mesh>
         ));
       })()}
 
-      {/* ===================== FRONT-FACE CREAM TRIM =====================
-          Cream piping wrapping the front-facing rectangles of the
-          cabinet:
-            - Marquee front: top, bottom (edges of the lit area), left, right
-            - Screen housing front: top (under hood), bottom (above deck), left, right
-          These read as decorative trim moldings on the front face,
-          matching the cream highlight pattern already wrapping the
-          side silhouette. Slightly emissive so they catch even from
-          oblique angles. */}
-      {(() => {
-        const oh = DIM.marqueeOH;
-        const yBottom = yOffset;
-        const yBodyTop = yOffset + baseH + screenH;
-        const yTop    = yOffset + totalH;
-        const r = Math.min(DIM.hoodCurveR, oh, (yTop - yBodyTop) * 0.5);
-        const trimR = 0.012;
-        const trimMat = (
-          <meshStandardMaterial
-            color={BRAND.brandLite}
-            emissive={BRAND.brandLite}
-            emissiveIntensity={0.55}
-            metalness={0.5}
-            roughness={0.32}
-          />
-        );
-
-        // Z-planes of the front face
-        const zScreenFront = depth / 2 + 0.003;        // body front face, just proud of the paint
-        const zMarqueeFront = depth / 2 + oh + 0.003;  // marquee front face, just proud of the paint
-
-        // Vertical bars frame the body's front rectangle from base bottom up
-        // to the start of the hood curve — BUT they must stop ABOVE the
-        // control panel deck so they don't visibly clip through the
-        // cream slab. The deck top sits at roughly:
-        //   yDeckTop ≈ baseY + baseH/2 + panelH/2  (slab top)
-        // We push the bars to start just above the deck and end at the
-        // hood curve, so they read as a slim vertical accent between
-        // the deck and the marquee instead of running floor-to-ceiling.
-        const yDeckTop  = yOffset + baseH + DIM.panelH / 2 + 0.04;
-        const yBarStart = yDeckTop;
-        const yBarEnd   = yBodyTop - r;
-        const bodyVertCenterY = (yBarStart + yBarEnd) / 2;
-        const bodyVertLen     = Math.max(0.1, yBarEnd - yBarStart);
-
-        // Vertical bars on the marquee front face (above the hood curve).
-        const marqVertCenterY = (yBodyTop + yTop) / 2;
-        const marqVertLen     = yTop - yBodyTop;
-
-        const xHalf = W / 2 - 0.04;  // inset slightly from the cabinet's outer side
-
-        return (
-          <>
-            {/* --- BODY FRONT FACE: vertical cream bars on left & right --- */}
-            <mesh position={[-xHalf, bodyVertCenterY, zScreenFront]}>
-              <cylinderGeometry args={[trimR, trimR, bodyVertLen, 12]} />
-              {trimMat}
-            </mesh>
-            <mesh position={[ xHalf, bodyVertCenterY, zScreenFront]}>
-              <cylinderGeometry args={[trimR, trimR, bodyVertLen, 12]} />
-              {trimMat}
-            </mesh>
-            {/* --- BODY FRONT FACE: horizontal bar just above the deck,
-                  visually capping the bottom of the screen-housing front
-                  rectangle. This replaces the old floor-level bar (which
-                  the plinth now covers) and ties the two vertical bars
-                  into a clean upper frame around the screen well. --- */}
-            <mesh
-              position={[0, yBarStart, zScreenFront]}
-              rotation={[0, 0, Math.PI / 2]}
-            >
-              <cylinderGeometry args={[trimR, trimR, (W - 0.08), 12]} />
-              {trimMat}
-            </mesh>
-
-            {/* --- MARQUEE FRONT FACE: vertical cream bars on left & right --- */}
-            <mesh position={[-xHalf, marqVertCenterY, zMarqueeFront]}>
-              <cylinderGeometry args={[trimR, trimR, marqVertLen, 12]} />
-              {trimMat}
-            </mesh>
-            <mesh position={[ xHalf, marqVertCenterY, zMarqueeFront]}>
-              <cylinderGeometry args={[trimR, trimR, marqVertLen, 12]} />
-              {trimMat}
-            </mesh>
-            {/* --- MARQUEE FRONT FACE: horizontal bar at the very TOP --- */}
-            <mesh
-              position={[0, yTop - trimR, zMarqueeFront]}
-              rotation={[0, 0, Math.PI / 2]}
-            >
-              <cylinderGeometry args={[trimR, trimR, (W - 0.08), 12]} />
-              {trimMat}
-            </mesh>
-            {/* --- MARQUEE FRONT FACE: horizontal bar at the BOTTOM
-                  (along the marquee's underside lip, where the hood
-                  meets the curve) --- */}
-            <mesh
-              position={[0, yBodyTop + trimR + 0.002, zMarqueeFront]}
-              rotation={[0, 0, Math.PI / 2]}
-            >
-              <cylinderGeometry args={[trimR, trimR, (W - 0.08), 12]} />
-              {trimMat}
-            </mesh>
-          </>
-        );
-      })()}
+      {/* (FRONT-FACE CREAM TRIM removed — the single thin cream T-mold
+          line above already traces the cabinet silhouette. Adding
+          extra vertical/horizontal bars on the front face cluttered
+          the look; one clean line is more retro-arcade authentic.) */}
 
       {/* Painted-finish highlight strip along the top of the base */}
       <mesh position={[0, baseY + baseH * 0.48, depth / 2 + 0.0008]}>
@@ -1796,10 +1742,17 @@ function Cabinet({ children, onButton }) {
           ABOVE the raw profile's deckTopY. We add that bevel offset
           to the group's Y so the controls sit on the actual visible
           surface, not 7cm below it. */}
+      {/* Deck-controls group: parked at the CENTER of the visible deck
+          top (halfway between deckTopY-back and deckTopY-front) plus
+          the body extrude's bevel offset. Then rotated forward by the
+          deck's slope angle so the local XZ plane is COPLANAR with the
+          visible sloped deck surface. Art at local y > 0 then floats
+          a tiny bit above the deck everywhere, evenly. */}
       <group
         position={[0,
-          yOffset + baseH + DIM.panelH * 0.5 + 0.07,
+          yOffset + baseH + DIM.panelH * 0.5 + 0.07 - DIM.deckSlope * 0.5,
           depth / 2 + panelProj * 0.5]}
+        rotation={[Math.atan2(DIM.deckSlope, panelProj), 0, 0]}
       >
 
         {/* ----- PRINTED CPO (Control Panel Overlay) -----
@@ -1811,7 +1764,9 @@ function Cabinet({ children, onButton }) {
         {(() => {
           const cpoW = W - 0.18;
           const cpoD = panelProj * 0.86;
-          const yTop = 0.003;
+          // CPO sits a hair higher than the bevel rim so it's reliably
+          // visible even at the deck's front-most corner.
+          const yTop = 0.012;
           return (
             <group position={[0, yTop, 0]}>
               {/* Main printed overlay — brand mid-blue */}
@@ -1909,39 +1864,20 @@ function Cabinet({ children, onButton }) {
             chrome accent that visually separates the printed CPO art
             (set back) from the rounded front bullnose (part of body).
             Gives the deck top a finished, framed look. */}
+        {/* Chrome trim bar capping the deck's TOP-FRONT edge — slim
+            polished metal accent (not a cream LED). The cream outline
+            is reserved for the cabinet's silhouette T-mold only. */}
         <mesh
           position={[0, 0.012, panelProj * 0.5 - 0.045]}
           rotation={[0, 0, Math.PI / 2]}
         >
-          <cylinderGeometry args={[0.010, 0.010, W - 0.20, 14]} />
+          <cylinderGeometry args={[0.009, 0.009, W - 0.20, 14]} />
           <meshStandardMaterial
             color={BRAND.chrome}
-            emissive={BRAND.brandLite}
-            emissiveIntensity={0.3}
             metalness={0.92}
             roughness={0.26}
           />
         </mesh>
-
-        {/* CREAM piping along the SIDE EDGES of the deck top — runs
-            from the back-curve start to the front bullnose, framing
-            the CPO art on both sides like real T-molding. */}
-        {[-1, 1].map((side) => (
-          <mesh
-            key={`deck-side-piping-${side}`}
-            position={[side * (W / 2 - 0.04), 0.010, 0]}
-            rotation={[Math.PI / 2, 0, 0]}
-          >
-            <cylinderGeometry args={[0.010, 0.010, panelProj * 0.88, 12]} />
-            <meshStandardMaterial
-              color={BRAND.brandLite}
-              emissive={BRAND.brandLite}
-              emissiveIntensity={0.5}
-              metalness={0.5}
-              roughness={0.32}
-            />
-          </mesh>
-        ))}
 
         {/* PLAYER 1 / PLAYER 2 micro-plates above the joystick and the
             button bank — small cream rectangles with engraved navy
