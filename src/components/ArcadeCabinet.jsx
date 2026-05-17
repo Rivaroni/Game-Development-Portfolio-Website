@@ -34,8 +34,8 @@ import { getCabinetTextures, C as BRAND } from './cabinetArt.js';
    control panel only just peeks out at the bottom of the website
    viewport.                                                          */
 const DIM = {
-  W:           2.4,   // cabinet width
-  screenW:     2.40,  // screen housing matches body width
+  W:           3.05,  // cabinet width — WIDER so the screen reads bigger
+  screenW:     3.05,  // screen housing matches body width
   baseH:       1.45,  // lower body height (under control panel)
   screenH:     1.95,  // screen housing height — taller so the screen is BIG
   marqueeH:    0.60,  // marquee panel height
@@ -43,12 +43,23 @@ const DIM = {
   marqueeOH:   0.22,  // forward projection of the marquee hood
   marqueeUp:   0.0,   // marquee sits flush on top of the screen housing
   screenRecess: 0.22, // how far the screen sits back from the front face
+  // The hood transition curve between the screen housing top and the
+  // forward-projected marquee. With curveR > 0 we round the corner
+  // with a quarter-circle of interpolated points in the cabinet
+  // silhouette so the marquee "flows" out of the screen housing
+  // instead of stepping forward in a hard right angle.
+  hoodCurveR:  0.16,
   // ---- Control panel: now an INTEGRATED slim slab built into the
   //      cabinet body. It barely protrudes forward, with only a very
   //      gentle slope — like the reference image. ----
-  panelProj:   0.18,  // very slight forward projection from the body face
+  panelProj:   0.20,  // slight forward projection from the body face
   panelH:      0.22,  // slab thickness (still readable as a deck)
-  panelTilt:   0.10,  // GENTLE slope — was 0.32; reference shows a near-flat deck
+  // Deck slopes DOWN toward the player. With rotation [panelTilt, 0, 0]
+  // a positive tilt rotates the front edge of the deck downward
+  // (around the X axis: +Y rotates toward +Z, so a +Z point moves
+  // toward -Y). This matches the gentle downward angle visible in
+  // the apex cabinet reference.
+  panelTilt:   0.20,  // slightly more pronounced downward slope
   panelDrop:   0.0,   // panel sits flush against the screen housing seam
   // Screen tilts back slightly — kept gentle so the now-larger screen
   // reads cleanly without dramatic angle. With screenH bumped to 1.95
@@ -744,11 +755,39 @@ function Cabinet({ children, onButton }) {
     const yBodyTop = yOffset + baseH + screenH;  // top of screen housing / bottom of marquee
     const yTop    = yOffset + totalH;             // top of marquee
 
+    // HOOD CURVE: a quarter-circle sweep replacing the right-angle
+    // step where the screen housing's top meets the marquee's forward
+    // overhang. Instead of stepping zFrontBody → zFrontMarquee at a
+    // single Y, we walk an arc from (zFrontBody, yBodyTop - r) up and
+    // out to (zFrontMarquee, yBodyTop + r), giving the marquee a
+    // smooth, sculpted transition out of the screen housing.
+    // We clamp the radius so it never exceeds half the marquee height
+    // or half the overhang depth.
+    const r = Math.min(DIM.hoodCurveR, oh, (yTop - yBodyTop) * 0.5);
+    const arcSamples = 14;
+
     // Trace the profile clockwise starting from the bottom-front corner.
     const s = new THREE.Shape();
-    s.moveTo(zFrontBody, yBottom);              // bottom-front corner of body
-    s.lineTo(zFrontBody, yBodyTop);             // up the front of the body
-    s.lineTo(zFrontMarquee, yBodyTop);          // step forward into the marquee hood
+    s.moveTo(zFrontBody, yBottom);                // bottom-front corner of body
+    s.lineTo(zFrontBody, yBodyTop - r);           // up the front of the body, stopping below the curve
+    // Sweep a quarter-circle from (zFrontBody, yBodyTop - r) to
+    // (zFrontBody + r, yBodyTop) — the BOTTOM curve of the hood lip
+    // (under the marquee's forward overhang). Center of this arc is at
+    // (zFrontBody + r, yBodyTop - r).
+    for (let i = 1; i <= arcSamples; i++) {
+      const t  = i / arcSamples;
+      const a  = (Math.PI / 2) * t;             // 0 → π/2
+      const cz = zFrontBody + r;
+      const cy = yBodyTop - r;
+      const z  = cz - Math.cos(a) * r;          // sweeps inward
+      const y  = cy + Math.sin(a) * r;          // sweeps upward
+      s.lineTo(z, y);
+    }
+    // Now we're at (zFrontBody + r, yBodyTop) — the inside corner of
+    // the hood underside. From here we run forward along the underside
+    // of the marquee to the front of the hood overhang, then up to
+    // marquee top.
+    s.lineTo(zFrontMarquee, yBodyTop);          // forward along the hood underside
     s.lineTo(zFrontMarquee, yTop);              // up the front of the marquee
     s.lineTo(zBack, yTop);                      // across the top of the marquee
     s.lineTo(zBack, yBottom);                   // down the back of the cabinet
@@ -794,15 +833,29 @@ function Cabinet({ children, onButton }) {
     const yBottom = yOffset;
     const yBodyTop = yOffset + baseH + screenH;
     const yTop    = yOffset + totalH;
-    // Points along the side profile in (z, y), closed loop.
-    return [
+    // Match the curved hood transition that the cabinet body uses.
+    const r = Math.min(DIM.hoodCurveR, oh, (yTop - yBodyTop) * 0.5);
+    const arcSamples = 8;
+    const pts = [
       new THREE.Vector2(zFrontBody, yBottom),
-      new THREE.Vector2(zFrontBody, yBodyTop),
-      new THREE.Vector2(zFrontMarquee, yBodyTop),
-      new THREE.Vector2(zFrontMarquee, yTop),
-      new THREE.Vector2(zBack, yTop),
-      new THREE.Vector2(zBack, yBottom),
+      new THREE.Vector2(zFrontBody, yBodyTop - r),
     ];
+    // Quarter-circle sweep matching cabinetShape — from
+    // (zFrontBody, yBodyTop - r) up to (zFrontBody + r, yBodyTop).
+    for (let i = 1; i <= arcSamples; i++) {
+      const t  = i / arcSamples;
+      const a  = (Math.PI / 2) * t;
+      const cz = zFrontBody + r;
+      const cy = yBodyTop - r;
+      const z  = cz - Math.cos(a) * r;
+      const y  = cy + Math.sin(a) * r;
+      pts.push(new THREE.Vector2(z, y));
+    }
+    pts.push(new THREE.Vector2(zFrontMarquee, yBodyTop));
+    pts.push(new THREE.Vector2(zFrontMarquee, yTop));
+    pts.push(new THREE.Vector2(zBack, yTop));
+    pts.push(new THREE.Vector2(zBack, yBottom));
+    return pts;
   }, [depth, yOffset, baseH, screenH, totalH]);
 
   // Build closed 3D curves at left and right side X coordinates for
@@ -884,13 +937,14 @@ function Cabinet({ children, onButton }) {
         const yBottom = yOffset;
         const yBodyTop = yOffset + baseH + screenH;
         const yTop    = yOffset + totalH;
+        const r = Math.min(DIM.hoodCurveR, oh, (yTop - yBodyTop) * 0.5);
         const connectors = [
           // Front-bottom (base, body front)
           { y: yBottom + 0.01, z: depth / 2 },
-          // Hood step (top of screen housing, front of body)
-          { y: yBodyTop, z: depth / 2 },
-          // Hood step (bottom of marquee, marquee front)
-          { y: yBodyTop, z: depth / 2 + oh },
+          // Start of hood curve on body front (just below the curve)
+          { y: yBodyTop - r, z: depth / 2 },
+          // End of hood curve on marquee underside (just inboard of marquee front)
+          { y: yBodyTop, z: depth / 2 + r },
           // Marquee top front
           { y: yTop, z: depth / 2 + oh },
           // Marquee top back
