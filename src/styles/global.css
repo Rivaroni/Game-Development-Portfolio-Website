@@ -1267,6 +1267,112 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
 .mute-toggle:hover { color: var(--accent-yellow); border-color: var(--accent-yellow); }
 
 /* =========================================================
+   Fullscreen toggle — sits just LEFT of the SFX toggle so the
+   two pixel-pill buttons share the same row in the top-right.
+   ========================================================= */
+.fullscreen-toggle {
+  position: fixed;
+  top: 12px;
+  /* SFX toggle is ~62–80px wide depending on label state; offset
+     the fullscreen pill a hair further left with a healthy gap so
+     they never collide as text widths change. */
+  right: 96px;
+  z-index: 50;
+  font-family: var(--font-pixel);
+  font-size: 10px;
+  color: var(--text-dim);
+  border: 2px solid var(--panel-border);
+  padding: 6px 8px;
+  background: var(--bg-1);
+  cursor: pointer;
+}
+.fullscreen-toggle:hover { color: var(--accent-yellow); border-color: var(--accent-yellow); }
+/* When already fullscreen, brighten the pill so the "exit" affordance is obvious */
+body.cabinet-fullscreen .fullscreen-toggle {
+  color: var(--accent-yellow);
+  border-color: var(--accent-yellow);
+  z-index: 1001; /* above the fullscreen host so we can still click it */
+}
+
+/* =========================================================
+   Fullscreen CRT takeover
+   App.jsx renders the scenes inside a body-level
+   .cabinet-fullscreen-overlay div when fullscreen is on. The
+   cabinet itself stays mounted (so the camera dolly keeps
+   animating) but its embedded CRTScreen children are skipped
+   while fullscreen is true. This avoids fighting drei's
+   <Html transform> wrapper chain (which establishes a
+   transformed containing block and traps position: fixed
+   descendants).
+   ========================================================= */
+.cabinet-screen-host {
+  /* Smooth transition between embedded and fullscreen modes. */
+  transition:
+    border-radius 600ms cubic-bezier(.4, .0, .2, 1),
+    box-shadow    600ms cubic-bezier(.4, .0, .2, 1);
+}
+
+/* Body-level overlay that hosts the scenes while in fullscreen.
+   Lives outside the R3F canvas / drei Html chain so position:
+   fixed and 100vw/100vh resolve against the viewport correctly.
+
+   App.jsx mounts this node immediately when fullscreen toggles ON,
+   but holds it invisible (no .is-visible class) until the camera
+   dolly has docked at the screen. On exit, .is-visible is dropped
+   FIRST so the scenes fade out, then the camera dolly retreats and
+   the node finally unmounts. */
+.cabinet-fullscreen-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 320ms ease;
+}
+.cabinet-fullscreen-overlay.is-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.cabinet-fullscreen-overlay > .cabinet-screen-host.is-fullscreen {
+  position: absolute;
+  inset: 0;
+  width: 100vw !important;
+  height: 100vh !important;
+  border-radius: 0 !important;
+  box-shadow:
+    inset 0 0 120px rgba(0, 0, 0, 0.45),
+    inset 0 0 10px rgba(255, 255, 255, 0.04) !important;
+  overflow: hidden;
+}
+
+/* When embedded inside drei's <Html transform> the host fills
+   the wrapper. We keep this for the non-fullscreen path. */
+.cabinet-screen-host.is-fullscreen {
+  width: 100% !important;
+  height: 100% !important;
+  border-radius: 0 !important;
+}
+
+/* Fade the underlying R3F canvas out as the body-level overlay fades in.
+   Timing is coordinated with App.jsx's FS_ZOOM_MS (~750ms): the canvas
+   stays fully visible while the camera dollies into the screen, then
+   fades out over ~320ms as the overlay simultaneously fades in. On
+   exit, the canvas fades back IN immediately (while the overlay is
+   still fading out), so the cabinet is already visible by the time the
+   camera dollies back to its base pose. */
+body.cabinet-fullscreen canvas {
+  opacity: 0;
+  transition: opacity 320ms ease 750ms;
+  pointer-events: none;
+}
+body:not(.cabinet-fullscreen) canvas {
+  opacity: 1;
+  transition: opacity 320ms ease 0ms;
+}
+
+/* =========================================================
    NEW ARCADE ANIMATIONS  ✦  v3
    ========================================================= */
 
@@ -1730,6 +1836,7 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
 
   /* Mute toggle — smaller so it doesn't crowd HUD */
   .mute-toggle { top: 6px; right: 6px; font-size: 8px; padding: 4px 6px; }
+  .fullscreen-toggle { top: 6px; right: 70px; font-size: 8px; padding: 4px 6px; }
 }
 
 /* =========================================================

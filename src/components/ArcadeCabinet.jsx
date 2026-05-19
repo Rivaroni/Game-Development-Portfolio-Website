@@ -776,7 +776,7 @@ function RoundButton({ position, rotation = [0, 0, 0], color, onPress, triggerKe
 }
 
 /* ---------- CRT screen surface with embedded React DOM ---------- */
-function CRTScreen({ width, height, position, children }) {
+function CRTScreen({ width, height, position, children, fullscreen = false }) {
   const scaleX = width  / DIM.screenPx.w;
   const scaleY = height / DIM.screenPx.h;
 
@@ -807,6 +807,14 @@ function CRTScreen({ width, height, position, children }) {
         zIndexRange={[10, 10]}
       >
         <div className="cabinet-screen-host">
+          {/* App owns the swap between embedded-in-cabinet and
+              body-level-overlay rendering. While the camera dollies
+              toward the screen, App keeps passing the scenes here so
+              the user actually SEES content getting closer; once the
+              overlay becomes visible (after the dolly arrives), App
+              swaps these children for an empty <div /> and the
+              overlay takes over. No opacity fade needed here — the
+              body-level overlay covers the canvas when it's visible. */}
           {children}
           <div className="glass-sheen" />
         </div>
@@ -1020,7 +1028,7 @@ function MarqueeAssembly({ width, height, depth, textures, yPos }) {
 }
 
 /* ---------- Cabinet geometry ---------- */
-function Cabinet({ children, onButton }) {
+function Cabinet({ children, onButton, fullscreen = false }) {
   const ref = useRef();
   const textures = useMemo(() => getCabinetTextures(), []);
 
@@ -2122,6 +2130,7 @@ function Cabinet({ children, onButton }) {
             width={screenW  - 0.58}
             height={screenH - 0.76}
             position={[0, 0, depth / 2 - screenRecess + 0.140]}
+            fullscreen={fullscreen}
           >
             {children}
           </CRTScreen>
@@ -2651,7 +2660,7 @@ function Cabinet({ children, onButton }) {
      marquee stays at top and controls at bottom regardless of aspect.
      A resize listener keeps it accurate as the user resizes the window.
    ---------------------------------------------------------------------- */
-function CameraRig() {
+function CameraRig({ fullscreen = false }) {
   const { camera, size } = useThree();
 
   // Refs declared up-front so the responsive useEffect can reset the
@@ -2659,6 +2668,19 @@ function CameraRig() {
   const mouse  = useRef({ x: 0, y: 0 });
   const base   = useRef(null);
   const target = useRef(new THREE.Vector3(0, 0, 0));
+
+  // ---- FULLSCREEN ZOOM-IN STATE ----
+  // We smoothly interpolate the camera between its "base" framing
+  // (cabinet centered in viewport) and a "zoomed into the screen"
+  // pose where the camera is pushed forward to sit just in front of
+  // the CRT plane and its FOV narrows. Progress (0 → 1) is animated
+  // with critical damping in the frame loop. fovBase is the FOV that
+  // the responsive sizing useEffect last chose; we save it so we can
+  // lerp from it on every change.
+  const fsProgress = useRef(0);
+  const fsTarget   = useRef(0);
+  const fovBase    = useRef(38);
+  useEffect(() => { fsTarget.current = fullscreen ? 1 : 0; }, [fullscreen]);
 
   // The cabinet is stacked centered on the world origin, so the
   // total stack runs from y = -totalH/2  up to  y = +totalH/2.
@@ -2709,6 +2731,7 @@ function CameraRig() {
     widthSpan   *= (1 + (aspect < 0.85 ? 0.06 : 0.08));
 
     camera.fov = fov;
+    fovBase.current = fov;
     const vFov = (fov * Math.PI) / 180;
 
     // Distance needed so the visible vertical span fits the frame
@@ -2746,40 +2769,89 @@ function CameraRig() {
     return () => window.removeEventListener('mousemove', onMove);
   }, []);
 
-  useFrame(() => {
+  useFrame((_, dt) => {
     if (!base.current) return;
     const m = mouse.current;
     const aspect = size.width / Math.max(1, size.height);
 
-    // Horizontal mouse parallax now ORBITS the camera around the
-    // cabinet's vertical axis so you can actually peek at the SIDES
-    // of the cabinet by moving the mouse left/right. We blend this
-    // with the original baseline radius so the camera always returns
-    // to a clean front-on shot when the mouse is centered.
+    // ---- Fullscreen zoom progress (eased) ----
+    // Approach the 0/1 target with an exponential smoother. Tuned so
+    // the full zoom takes ~700–900ms — slow enough to read as a
+    // deliberate dolly, fast enough not to feel sluggish.
+    const k = 1 - Math.exp(-Math.min(dt, 1 / 30) * 4.0);
+    fsProgress.current += (fsTarget.current - fsProgress.current) * k;
+    // Snap when close enough so we don't burn frames on micro-lerps.
+    if (Math.abs(fsTarget.current - fsProgress.current) < 0.001) {
+      fsProgress.current = fsTarget.current;
+    }
+    // Smoothstep ease so the dolly is gentle at both ends.
+    const t  = fsProgress.current;
+    const ft = t * t * (3 - 2 * t);
+
+    // ---- BASE POSE (cabinet framing + mouse parallax orbit) ----
     const baseRadius = Math.hypot(base.current.x, base.current.z);
     // Max orbit angle — bigger on desktop so the side art is reachable,
-    // smaller on mobile where the framing is tighter.
-    const maxAz = aspect < 0.85 ? 0.18 : 0.55;   // radians (~10° / ~31°)
+    // smaller on mobile where the framing is tighter. Damped to zero
+    // as we zoom into fullscreen so the orbit doesn't fight the dolly.
+    const maxAz = (aspect < 0.85 ? 0.18 : 0.55) * (1 - ft);
     const az    = m.x * maxAz;
 
-    const desiredX = Math.sin(az) * baseRadius;
-    const desiredZ = Math.cos(az) * baseRadius;
+    const baseX = Math.sin(az) * baseRadius;
+    const baseZ = Math.cos(az) * baseRadius;
+    const vScale = (aspect < 0.85 ? 0.10 : 0.18) * (1 - ft);
+    const baseY = base.current.y + (-m.y * vScale);
 
-    // Vertical drift stays small so we don't lose marquee/control framing.
-    const vScale = aspect < 0.85 ? 0.10 : 0.18;
-    const desiredY = base.current.y + (-m.y * vScale);
+    // ---- FULLSCREEN POSE ----
+    // Pushed forward so the camera sits a hair in front of the CRT
+    // plane (the screen front face is at roughly +DIM.depth/2 in
+    // cabinet-local coords, and the cabinet group is centered, so
+    // world z ≈ DIM.depth/2 ≈ 0.62). Camera at z just larger so the
+    // CRT fills the viewport. We aim straight at the screen center.
+    const screenWorldY = (DIM.baseH + DIM.screenH + DIM.marqueeH) * -0.5
+                       + DIM.baseH + DIM.screenH * 0.52;
+    const screenWorldZ = DIM.depth / 2 + 0.05;
+    // Distance in front of the screen needed to JUST fit it vertically
+    // at a tight FOV. screenH (minus bezel) ≈ DIM.screenH - 0.76.
+    const fsFov  = 26;
+    const vFovFs = (fsFov * Math.PI) / 180;
+    const fsVisibleH = DIM.screenH - 0.76;
+    const fsDist = (fsVisibleH / 2) / Math.tan(vFovFs / 2) + 0.05;
+    const fsX = 0;
+    const fsY = screenWorldY;
+    const fsZ = screenWorldZ + fsDist;
 
-    camera.position.x += (desiredX - camera.position.x) * 0.08;
-    camera.position.y += (desiredY - camera.position.y) * 0.08;
-    camera.position.z += (desiredZ - camera.position.z) * 0.08;
-    camera.lookAt(target.current);
+    // Lerp camera position between base and fullscreen pose.
+    const desiredX = baseX * (1 - ft) + fsX * ft;
+    const desiredY = baseY * (1 - ft) + fsY * ft;
+    const desiredZ = baseZ * (1 - ft) + fsZ * ft;
+
+    // Lerp the look target between cabinet midpoint and screen center.
+    const baseTargetY = target.current.y; // last set by responsive sizing
+    const lookY = baseTargetY * (1 - ft) + screenWorldY * ft;
+
+    // Lerp FOV between base and fullscreen so the dolly is real (not
+    // a fake zoom). Eased on the same progress.
+    camera.fov = fovBase.current * (1 - ft) + fsFov * ft;
+    camera.updateProjectionMatrix();
+
+    // Cap the per-frame interpolation. The base pose still uses 0.08
+    // smoothing for the mouse parallax; the fullscreen pose is already
+    // eased above, so we just write the lerped target directly.
+    if (ft < 0.999) {
+      camera.position.x += (desiredX - camera.position.x) * 0.08;
+      camera.position.y += (desiredY - camera.position.y) * 0.08;
+      camera.position.z += (desiredZ - camera.position.z) * 0.08;
+    } else {
+      camera.position.set(desiredX, desiredY, desiredZ);
+    }
+    camera.lookAt(0, lookY, screenWorldZ * ft);
   });
 
   return null;
 }
 
 /* ---------- Top-level R3F scene ---------- */
-export default function ArcadeCabinet({ children }) {
+export default function ArcadeCabinet({ children, fullscreen = false }) {
   const handleButton = (which) => {
     switch (which) {
       case 'up':    return fireKey('ArrowUp');
@@ -2806,7 +2878,7 @@ export default function ArcadeCabinet({ children }) {
               - the overhanging marquee reads at the top of frame
               - the screen takes the visual center
               - the protruding control deck is fully visible at the bottom */}
-        <CameraRig />
+        <CameraRig fullscreen={fullscreen} />
 
         {/* Lighting rig:
               - Soft ambient so shadows never go totally black
@@ -2844,7 +2916,7 @@ export default function ArcadeCabinet({ children }) {
         <pointLight position={[0, -2.0, 1.6]} intensity={0.35} color="#ffb888" distance={3} />
 
         <Suspense fallback={null}>
-          <Cabinet onButton={handleButton}>{children}</Cabinet>
+          <Cabinet onButton={handleButton} fullscreen={fullscreen}>{children}</Cabinet>
           <ContactShadows
             position={[0, -2.58, 0]}
             opacity={0.7}
