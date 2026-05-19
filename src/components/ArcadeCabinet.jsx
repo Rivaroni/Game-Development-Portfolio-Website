@@ -589,12 +589,24 @@ function RoundButton({ position, rotation = [0, 0, 0], color, onPress, triggerKe
     if (!capRef.current) return;
     const s = yRef.current;
     const target = pressed ? PRESSED : REST;
-    const stiffness = pressed ? 1500 : 420;
-    const damping   = pressed ? 60   : 18;
+    // Critically-to-overdamped on press so the cap snaps down to the
+    // base and STAYS there — no underdamped bounce past PRESSED (which
+    // previously made the cap visibly dip below the housing). On
+    // release the spring is softer and lightly damped (still a hint of
+    // overshoot back up toward REST, which feels tactile).
+    const stiffness = pressed ? 1800 : 420;
+    const damping   = pressed ? 110  : 18;
     const dtClamped = Math.min(dt, 1 / 30);
     const accel     = (target - s.y) * stiffness - s.vy * damping;
     s.vy += accel * dtClamped;
     s.y  += s.vy  * dtClamped;
+    // Hard clamp: never let the cap travel BELOW the pressed depth.
+    // The cap face should bottom out flush with the housing collar,
+    // not punch through it. Symmetric clamp on top so the release
+    // overshoot can't shoot the cap up out of the housing either.
+    if (s.y < PRESSED) { s.y = PRESSED; if (s.vy < 0) s.vy = 0; }
+    const REST_CEILING = REST + 0.004; // tiny pop allowed on release
+    if (s.y > REST_CEILING) { s.y = REST_CEILING; if (s.vy > 0) s.vy = 0; }
     capRef.current.position.y = s.y;
 
     // Subtle vertical compression on the cap at the moment of press,
@@ -2219,21 +2231,9 @@ function Cabinet({ children, onButton }) {
                 <planeGeometry args={[cpoW, 0.006]} />
                 <meshStandardMaterial color={BRAND.brandDark} roughness={0.6} />
               </mesh>
-              {/* RIVARONI center badge plate (cream rectangle) */}
-              <mesh position={[-W * 0.05, 0.0025, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-                <planeGeometry args={[W * 0.16, cpoD * 0.42]} />
-                <meshStandardMaterial
-                  color={BRAND.brandLite}
-                  emissive={BRAND.brandLite}
-                  emissiveIntensity={0.15}
-                  roughness={0.42}
-                />
-              </mesh>
-              {/* Badge inner border */}
-              <mesh position={[-W * 0.05, 0.003, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-                <ringGeometry args={[W * 0.075, W * 0.082, 24]} />
-                <meshStandardMaterial color={BRAND.brandDark} roughness={0.5} />
-              </mesh>
+              {/* (Center RIVARONI badge plate + ring removed — left a
+                  visible cream square with a dark ring around it on top
+                  of the chrome CPO; now the deck reads cleanly.) */}
             </group>
           );
         })()}
@@ -2351,7 +2351,7 @@ function Cabinet({ children, onButton }) {
           triggerOnUiClick         /* also animate when any selectable UI element on the CRT is clicked */
         />
         <RoundButton
-          position={[ W * 0.3, 0.010,  panelProj * 0.08]}
+          position={[ W * 0.33, 0.010,  panelProj * 0.08]}
           rotation={[-Math.atan2(DIM.deckSlope, DIM.panelProj), 0, 0]}
           color="#1d3f9a"          /* solid arcade-button navy */
           onPress={() => onButton('blue')}   /* "blue" maps to Escape — used here for BACK */
