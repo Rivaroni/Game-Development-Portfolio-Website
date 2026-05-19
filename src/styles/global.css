@@ -266,10 +266,19 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
    ========================================================= */
 .game-scene {
   flex-direction: column;
-  align-items: stretch;
-  justify-content: stretch;
+  align-items: center;
+  justify-content: flex-start;
   padding: clamp(12px, 2vw, 28px);
-  gap: 12px;
+  gap: 14px;
+}
+
+/* All direct game-scene children share the same max-width so the
+   HUD, tab bar, and panel form one perfectly centered column. */
+.game-scene > * {
+  width: 100%;
+  max-width: 1180px;
+  margin-left: auto;
+  margin-right: auto;
 }
 
 .hud {
@@ -279,17 +288,24 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
   font-family: var(--font-pixel);
   font-size: clamp(10px, 1.3vw, 13px);
   color: var(--accent-yellow);
-  padding: 0 4px;
+  padding: 0 8px;
   letter-spacing: 1px;
 }
-.hud .hud-left  { display: flex; align-items: center; gap: 10px; }
+.hud .hud-left  { display: flex; align-items: center; gap: 10px; flex: 1; }
 .hud .hud-mark  { color: var(--brand-bright); }
-.hud .hud-right { color: var(--brand); }
+.hud .hud-right { color: var(--brand); flex: 1; text-align: right; }
+.hud > div { min-width: 0; }
 
 .tab-bar {
   display: flex;
-  gap: 6px;
+  gap: 8px;
   flex-wrap: wrap;
+  justify-content: center;
+}
+.tab-bar button {
+  flex: 1 1 0;
+  min-width: 140px;
+  text-align: center;
 }
 .tab-bar button {
   font-family: var(--font-pixel);
@@ -332,6 +348,13 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
   overflow-y: auto;
 }
 
+/* Tab panel inner content gets a centered max-width column so wide
+   screens don't leave content stranded along the left edge. */
+.tab-panel > .tab-enter {
+  max-width: 1100px;
+  margin: 0 auto;
+}
+
 /* Tab panel typography — larger, calmer, more readable */
 .tab-panel h2 {
   font-family: var(--font-pixel);
@@ -340,6 +363,7 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
   margin-bottom: 8px;
   text-shadow: 2px 2px 0 var(--bg-0), 0 0 12px rgba(180,208,240,0.4);
   letter-spacing: 2px;
+  text-align: center;
 }
 .tab-panel .subhead {
   font-family: var(--font-pixel);
@@ -347,6 +371,7 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
   color: var(--text-dim);
   letter-spacing: 3px;
   margin-bottom: 24px;
+  text-align: center;
 }
 .tab-panel h3 {
   font-family: var(--font-pixel);
@@ -354,6 +379,7 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
   color: var(--brand);
   margin: 24px 0 12px;
   letter-spacing: 2px;
+  text-align: center;
 }
 .tab-panel p,
 .tab-panel li {
@@ -372,8 +398,9 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
 .projects-intro {
   font-size: clamp(18px, 1.7vw, 22px);
   color: var(--text-dim);
-  margin-bottom: 20px;
+  margin: 0 auto 20px;
   max-width: 70ch;
+  text-align: center;
 }
 
 .project-hero {
@@ -383,7 +410,8 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
   border: 3px solid var(--brand);
   background: var(--bg-2);
   padding: 18px;
-  margin-bottom: 24px;
+  margin: 0 auto 24px;
+  max-width: 1000px;
   box-shadow: 0 0 24px rgba(130,166,214,0.18);
 }
 .project-hero .shot {
@@ -415,7 +443,7 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
   font-size: clamp(20px, 1.8vw, 24px);
 }
 .project-hero .tech { color: var(--text-dim); font-size: clamp(17px, 1.5vw, 20px); }
-.project-hero .links { display: flex; gap: 14px; margin-top: 6px; }
+.project-hero .links { display: flex; gap: 14px; margin-top: 6px; flex-wrap: wrap; }
 .project-hero .links a {
   font-family: var(--font-pixel);
   font-size: 11px;
@@ -429,6 +457,8 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
   gap: 16px;
+  justify-content: center;
+  justify-items: stretch;
 }
 .project-card {
   border: 2px solid var(--panel-border);
@@ -483,6 +513,7 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
   grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
   gap: 16px;
   margin-top: 8px;
+  justify-content: center;
 }
 .skill-cat {
   border: 2px solid var(--panel-border);
@@ -519,14 +550,16 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
   font-size: clamp(20px, 1.9vw, 26px);
   color: var(--text);
   max-width: 70ch;
-  margin-bottom: 24px;
+  margin: 0 auto 24px;
+  text-align: center;
 }
 .timeline {
   list-style: none;
   padding-left: 0;
-  margin: 0;
+  margin: 0 auto;
   border-left: 2px solid var(--panel-border);
-  margin-left: 6px;
+  max-width: 70ch;
+  padding-left: 4px;
 }
 .timeline li {
   position: relative;
@@ -555,7 +588,9 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
   border: 2px solid var(--brand);
   background: var(--bg-2);
   padding: 18px 20px;
-  margin-top: 20px;
+  margin: 20px auto 0;
+  max-width: 70ch;
+  text-align: center;
 }
 .callout .label {
   font-family: var(--font-pixel);
@@ -571,13 +606,15 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
 .contact-lede {
   font-size: clamp(20px, 1.9vw, 26px);
   max-width: 70ch;
-  margin-bottom: 24px;
+  margin: 0 auto 24px;
+  text-align: center;
 }
 .contact-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
   gap: 14px;
   margin-bottom: 24px;
+  justify-content: center;
 }
 .contact-card {
   display: flex;
@@ -611,6 +648,9 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
   border: 2px dashed var(--brand);
   padding: 16px 20px;
   background: rgba(130,166,214,0.06);
+  max-width: 80ch;
+  margin: 0 auto;
+  text-align: center;
 }
 .recruiter-note .label {
   font-family: var(--font-pixel);
@@ -624,7 +664,13 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
    STAGE SELECT (Projects)
    ========================================================= */
 .stage-select { display: flex; flex-direction: column; gap: 16px; height: 100%; }
-.stage-select-head { display: flex; align-items: baseline; gap: 16px; }
+.stage-select-head {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
 .stage-select-head .subhead { margin: 0; }
 
 .stage-select-grid {
@@ -633,6 +679,9 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
   gap: 16px;
   flex: 1;
   min-height: 0;
+  max-width: 1100px;
+  width: 100%;
+  margin: 0 auto;
 }
 
 /* Left: stage list */
@@ -713,7 +762,7 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
   border: 3px solid var(--brand);
   background: var(--bg-2);
   box-shadow: 0 0 24px rgba(130,166,214,0.18);
-  padding: 20px;
+  padding: 14px;
   overflow: hidden;
   display: flex;
 }
@@ -756,9 +805,10 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
 }
 
 .stage-display {
-  display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-  gap: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
   width: 100%;
   animation: stage-enter 420ms cubic-bezier(0.2,0.7,0.2,1) both;
 }
@@ -771,7 +821,9 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
   background: var(--bg-0);
   border: 2px solid var(--panel-border);
   overflow: hidden;
-  align-self: start;
+  align-self: center;
+  width: 100%;
+  max-width: 460px;
 }
 .stage-screen img {
   display: block;
@@ -803,28 +855,47 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
   padding: 4px 8px;
 }
 
-.stage-info { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-.stage-info h3 {
-  font-family: var(--font-pixel);
-  font-size: clamp(13px, 1.5vw, 16px);
-  color: var(--brand-bright);
-  letter-spacing: 1.5px;
-  line-height: 1.3;
-  margin: 0;
-}
-.stage-tagline {
-  color: var(--accent-yellow);
-  font-size: clamp(18px, 1.6vw, 22px);
-}
-.stage-stats {
+.stage-info {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  border: 1px dashed var(--panel-border);
-  padding: 10px 12px;
-  background: rgba(130,166,214,0.05);
+  min-width: 0;
+  align-items: center;
+  text-align: center;
+  width: 100%;
+  max-width: 720px;
 }
-.stage-stats .stat { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.stage-info h3 {
+  font-family: var(--font-pixel);
+  font-size: clamp(12px, 1.3vw, 15px);
+  color: var(--brand-bright);
+  letter-spacing: 1.5px;
+  line-height: 1.25;
+  margin: 0;
+  text-align: center;
+}
+.stage-tagline {
+  color: var(--accent-yellow);
+  font-size: clamp(15px, 1.3vw, 18px);
+  margin: 0;
+}
+.stage-stats {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  border: 1px dashed var(--panel-border);
+  padding: 8px 14px;
+  background: rgba(130,166,214,0.05);
+  width: 100%;
+  max-width: 680px;
+  margin: 0 auto;
+  text-align: left;
+  justify-content: center;
+  align-items: center;
+}
+.stage-stats .stat { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; justify-content: center; }
+.stage-stats .stat-label { min-width: 0 !important; }
 .stage-stats .stat-label {
   font-family: var(--font-pixel);
   font-size: 9px;
@@ -854,7 +925,7 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
   font-size: clamp(17px, 1.5vw, 21px) !important;
   color: var(--text) !important;
 }
-.stage-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
+.stage-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 4px; justify-content: center; }
 .stage-btn {
   display: inline-flex;
   align-items: center;
@@ -882,20 +953,36 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
 /* =========================================================
    CHARACTER SHEET (Skills)
    ========================================================= */
-.stat-sheet { display: flex; flex-direction: column; gap: 18px; }
+.stat-sheet { display: flex; flex-direction: column; gap: 18px; align-items: center; }
+/* Player card centered on top, stat bars stacked underneath. */
 .stat-sheet-top {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
-  gap: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  max-width: 760px;
+  width: 100%;
+  margin: 0 auto;
+}
+.stat-sheet-top > .player-card {
+  width: 100%;
+  max-width: 520px;
+  justify-content: center;
+}
+.stat-sheet-top > .stat-bars {
+  width: 100%;
 }
 .player-card {
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 16px;
+  justify-content: center;
+  gap: 18px;
+  padding: 18px 22px;
   border: 2px solid var(--brand);
   background: var(--bg-2);
 }
+.player-card .player-meta { text-align: center; align-items: center; }
+.player-card .player-tags { justify-content: center; }
 .player-avatar {
   width: 96px; height: 96px;
   image-rendering: pixelated;
@@ -975,11 +1062,16 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
   color: var(--brand);
   letter-spacing: 3px;
   margin-top: 8px;
+  text-align: center;
 }
 .ability-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  justify-content: center;
+  max-width: 900px;
+  width: 100%;
+  margin: 0 auto;
 }
 .ability-tree {
   border: 2px solid var(--panel-border);
@@ -1038,7 +1130,9 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
 .world-map {
   position: relative;
   padding: 20px 0;
-  margin: 12px 0;
+  margin: 12px auto;
+  max-width: 880px;
+  width: 100%;
 }
 .world-path {
   position: absolute;
@@ -1124,7 +1218,9 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
   border: 2px solid var(--accent-yellow);
   background: linear-gradient(180deg, rgba(249,214,90,0.08), transparent);
   padding: 18px 20px;
-  margin-top: 16px;
+  margin: 16px auto 0;
+  max-width: 80ch;
+  text-align: center;
 }
 .quest-callout .quest-label {
   display: inline-flex;
@@ -1141,7 +1237,13 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
    COMMS PANEL (Contact)
    ========================================================= */
 .comms-panel { display: flex; flex-direction: column; gap: 8px; }
-.comms-head { display: flex; align-items: baseline; gap: 16px; }
+.comms-head {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
 .comms-head .subhead {
   display: inline-flex; align-items: center; gap: 8px;
   color: var(--accent-green);
@@ -1160,9 +1262,17 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
 
 .comms-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: 12px;
-  margin: 16px 0 20px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin: 16px auto 20px;
+  justify-content: center;
+  max-width: 1100px;
+  width: 100%;
+}
+
+/* Tablet — drop to 2 columns when 3 would be too cramped */
+@media (max-width: 1024px) {
+  .comms-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 .comms-card {
   position: relative;

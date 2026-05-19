@@ -253,12 +253,6 @@ export default function ProjectsTab() {
             </div>
 
             <div className="stage-info">
-              {/* Big stage-number marquee */}
-              <div className="stage-marquee" aria-hidden="true">
-                <span className="big-num">{String(idx + 1).padStart(2, '0')}</span>
-                <span>NOW PLAYING</span>
-              </div>
-
               <h3>{stage.title}</h3>
               <p className="stage-tagline">{stage.tagline}</p>
 
