@@ -97,12 +97,35 @@ function fireKey(key) {
      - Square gate plate (recessed into the deck)
      - Chrome shaft rising at a slight tilt while in use
      - Black ball-top knob with subtle gloss
-     - Click-to-direction interaction. Hold + drag for steering.
+     - GRAB-AND-DRAG interaction: press the ball, drag your mouse
+       in any direction, and the stick visibly leans that way.
+       Direction events fire when the drag crosses a threshold.
 */
 function Joystick({ position, rotation = [0, 0, 0], onDirection }) {
   const shaftRef = useRef();
   const tilt = useRef({ x: 0, z: 0, tx: 0, tz: 0 });
   const [hover, setHover] = useState(false);
+  // Drag state.
+  //   active     — pointer is currently held down on the ball
+  //   startX/Y   — clientX/Y at the moment of mousedown
+  //   pointerId  — captured pointer so we keep getting moves outside the ball
+  //   latched    — { left, right, up, down } booleans, set true once each
+  //                direction has been emitted this drag (so we only fire
+  //                each direction once per grab, like pressing a key).
+  const dragRef = useRef({
+    active: false,
+    startX: 0,
+    startY: 0,
+    pointerId: null,
+    latched: { left: false, right: false, up: false, down: false },
+    // Auto-repeat state for vertical drag: while the user holds the
+    // stick past the up or down threshold, we fire that direction on a
+    // repeating interval (like holding the arrow key on a list). Set to
+    // the current direction ('up' or 'down') or null when not repeating,
+    // and the interval id we'll need to clear on release/threshold-exit.
+    repeatDir: null,
+    repeatTimer: null,
+  });
 
   // Build the ravioli base shape once. Crimped (scalloped) perimeter
   // gives the pillow a pasta-like silhouette without paying any per-
@@ -165,6 +188,124 @@ function Joystick({ position, rotation = [0, 0, 0], onDirection }) {
     // spring back
     setTimeout(() => { tilt.current.tx = 0; tilt.current.tz = 0; }, 160);
   };
+
+  // ------- DRAG HANDLERS -------
+  // While the ball is grabbed, the user's mouse motion drives the
+  // stick's tilt continuously. We map screen-space pixel deltas onto
+  // local (dx, dz) tilt targets (no axis inversion — drag the ball in
+  // the direction you want it to go). Each cardinal direction is
+  // "latched" the first time the drag crosses a threshold so the
+  // matching event only fires once per grab, like pressing a button —
+  // not a stream every frame.
+  const DRAG_PX_FULL_TILT = 70;   // px of drag = full lean
+  const EMIT_THRESHOLD    = 0.45; // tilt magnitude that fires the direction
+
+  const onBallPointerDown = (e) => {
+    e.stopPropagation();
+    const ne = e.nativeEvent || e;
+    dragRef.current.active = true;
+    dragRef.current.startX = ne.clientX ?? 0;
+    dragRef.current.startY = ne.clientY ?? 0;
+    dragRef.current.pointerId = ne.pointerId ?? null;
+    dragRef.current.latched = { left: false, right: false, up: false, down: false };
+    document.body.style.cursor = 'grabbing';
+    // Capture so we keep receiving move events even when the cursor
+    // leaves the ball's hit volume.
+    if (e.target && e.target.setPointerCapture && ne.pointerId != null) {
+      try { e.target.setPointerCapture(ne.pointerId); } catch (_) { /* noop */ }
+    }
+  };
+
+  useEffect(() => {
+    const onMove = (e) => {
+      if (!dragRef.current.active) return;
+      // INVERTED MAPPING.
+      // Empirically the camera/joystick orientation made the stick lean
+      // OPPOSITE to the mouse drag (drag right → stick leans left).
+      // We negate both axes so the ball visibly follows the cursor:
+      //   drag → right makes the stick lean → right and emit 'right'
+      //   drag ↓ down  makes the stick lean ↓ down  and emit 'down'
+      const dxPx = -(e.clientX - dragRef.current.startX);
+      const dyPx = -(e.clientY - dragRef.current.startY);
+      // Clamp tilt magnitudes to a unit circle so diagonals don't
+      // exceed 1 on either axis.
+      let tx = dxPx / DRAG_PX_FULL_TILT;
+      let tz = dyPx / DRAG_PX_FULL_TILT;
+      const mag = Math.hypot(tx, tz);
+      if (mag > 1) { tx /= mag; tz /= mag; }
+      tilt.current.tx = tx;
+      tilt.current.tz = tz;
+
+      // Direction emission.
+      //   - LEFT / RIGHT  → single-shot per grab (one fire per latch).
+      //     Horizontal moves usually mean "next/prev tab"; spamming on
+      //     hold would feel runaway.
+      //   - UP / DOWN     → auto-repeat while held past the threshold.
+      //     Same feel as holding ↑/↓ to scroll through a long list.
+      //
+      // With the axis inversion above, the SIGN of tx/tz no longer
+      // matches raw screen-space drag, so we re-derive direction from
+      // the raw drag delta so the event names line up with what the
+      // user actually did with their mouse.
+      const rawDx = e.clientX - dragRef.current.startX;
+      const rawDy = e.clientY - dragRef.current.startY;
+      const rTx = rawDx / DRAG_PX_FULL_TILT;
+      const rTz = rawDy / DRAG_PX_FULL_TILT;
+      const L = dragRef.current.latched;
+      if (!L.right && rTx >  EMIT_THRESHOLD) { L.right = true; onDirection?.('right'); }
+      if (!L.left  && rTx < -EMIT_THRESHOLD) { L.left  = true; onDirection?.('left');  }
+
+      // -------- vertical auto-repeat --------
+      const wantsDown = rTz >  EMIT_THRESHOLD;
+      const wantsUp   = rTz < -EMIT_THRESHOLD;
+      const wantsDir  = wantsDown ? 'down' : wantsUp ? 'up' : null;
+      if (wantsDir !== dragRef.current.repeatDir) {
+        // direction changed (or we dropped below threshold) — stop any
+        // existing interval and re-evaluate.
+        if (dragRef.current.repeatTimer != null) {
+          clearInterval(dragRef.current.repeatTimer);
+          dragRef.current.repeatTimer = null;
+        }
+        dragRef.current.repeatDir = wantsDir;
+        if (wantsDir) {
+          // Immediate first emit so the response is instant.
+          onDirection?.(wantsDir);
+          // Then repeat on a tick. 140ms ≈ a brisk scroll rate that
+          // feels like holding an arrow key.
+          dragRef.current.repeatTimer = setInterval(() => {
+            // Re-check in case state changed between ticks.
+            if (!dragRef.current.active || dragRef.current.repeatDir !== wantsDir) {
+              return;
+            }
+            onDirection?.(wantsDir);
+          }, 140);
+        }
+      }
+    };
+    const onUp = () => {
+      if (!dragRef.current.active) return;
+      dragRef.current.active = false;
+      dragRef.current.pointerId = null;
+      // Spring the stick back to center.
+      tilt.current.tx = 0;
+      tilt.current.tz = 0;
+      document.body.style.cursor = '';
+      // Stop any vertical auto-repeat.
+      if (dragRef.current.repeatTimer != null) {
+        clearInterval(dragRef.current.repeatTimer);
+        dragRef.current.repeatTimer = null;
+      }
+      dragRef.current.repeatDir = null;
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+    return () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+    };
+  }, [onDirection]);
 
   // ARROW KEYS → tilt the joystick visibly in the matching direction.
   // Directions are INVERTED on purpose: pressing → makes the stick
@@ -236,19 +377,17 @@ function Joystick({ position, rotation = [0, 0, 0], onDirection }) {
         <mesh
           position={[0, 0.12, 0]}
           castShadow
-          onPointerOver={(e) => { e.stopPropagation(); setHover(true); document.body.style.cursor = 'grab'; }}
-          onPointerOut={()  => { setHover(false); document.body.style.cursor = ''; }}
-          onPointerDown={(e) => {
+          onPointerOver={(e) => {
             e.stopPropagation();
-            // Decide direction from where on the ball was clicked (local point)
-            const p = e.point.clone();
-            // project local-ish offset
-            const dx = p.x - position[0];
-            const dz = p.z - position[2];
-            const ax = Math.abs(dx), az = Math.abs(dz);
-            if (ax > az) pushDir(dx > 0 ? 1 : -1, 0);
-            else         pushDir(0, dz > 0 ? 1 : -1);
+            setHover(true);
+            // Only show 'grab' when not already mid-drag (drag uses 'grabbing').
+            if (!dragRef.current.active) document.body.style.cursor = 'grab';
           }}
+          onPointerOut={()  => {
+            setHover(false);
+            if (!dragRef.current.active) document.body.style.cursor = '';
+          }}
+          onPointerDown={onBallPointerDown}
         >
           <sphereGeometry args={[0.055, 28, 22]} />
           <meshStandardMaterial
@@ -301,7 +440,7 @@ function darken(hex, amount = 0.25) {
    assembly, slightly slower spring back. ~3.5cm of travel — clearly
    visible without being cartoony.
    ---------------------------------------------------------------------- */
-function RoundButton({ position, rotation = [0, 0, 0], color, onPress }) {
+function RoundButton({ position, rotation = [0, 0, 0], color, onPress, triggerKey, triggerOnUiClick = false }) {
   const capRef  = useRef();
   const domeRef = useRef();
   const [pressed, setPressed] = useState(false);
@@ -389,6 +528,62 @@ function RoundButton({ position, rotation = [0, 0, 0], color, onPress }) {
     window.addEventListener('pointerup', release);
     return () => window.removeEventListener('pointerup', release);
   }, []);
+
+  // ---- KEY-TRIGGERED ANIMATION ----
+  // When a matching key fires (Enter for the SELECT button, Escape for
+  // the BACK button), the cap physically depresses then springs back —
+  // so the user gets the same satisfying tactile feedback whether they
+  // clicked the dome or pressed the keyboard. We listen for BOTH
+  // trusted keypresses (real keyboard) AND synthetic ones (the cabinet's
+  // own fireKey calls also bubble through window.dispatchEvent), so the
+  // visible button animates regardless of source. We don't re-invoke
+  // onPress on key triggers — that would loop with the keypress that
+  // started the animation.
+  useEffect(() => {
+    if (!triggerKey) return;
+    const onKey = (e) => {
+      if (e.key !== triggerKey) return;
+      setPressed(true);
+      // Auto-release after a short hold — same feel as a real button tap.
+      setTimeout(() => setPressed(false), 120);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [triggerKey]);
+
+  // ---- UI-CLICK-TRIGGERED ANIMATION (SELECT button) ----
+  // When the user clicks anywhere on the emulated screen — a button,
+  // a tab, a link, OR a scene background that itself acts as an
+  // "advance" target (boot scene, title scene) — the physical SELECT
+  // cap should depress, like they pressed it on the cabinet
+  // themselves. Effectively, every left-click inside the CRT is
+  // "selecting" something in this app, so we animate on any
+  // left-click landing inside .cabinet-screen-host. We ignore clicks
+  // that land on form controls in mid-edit (text input/textarea/
+  // contenteditable) so typing doesn't constantly fire the cap.
+  useEffect(() => {
+    if (!triggerOnUiClick) return;
+    const onDown = (e) => {
+      // Left button only.
+      if (e.button !== 0) return;
+      const target = e.target;
+      if (!target || !(target instanceof Element)) return;
+      // Must originate inside the CRT screen — clicks on the desktop
+      // around the cabinet shouldn't animate the cap.
+      const insideScreen = target.closest('.cabinet-screen-host');
+      if (!insideScreen) return;
+      // Ignore clicks into text-editing surfaces — typing into a form
+      // shouldn't make SELECT pulse on every keystroke / focus click.
+      const editable = target.closest(
+        'input:not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="checkbox"]):not([type="radio"]), textarea, [contenteditable="true"]',
+      );
+      if (editable) return;
+      setPressed(true);
+      setTimeout(() => setPressed(false), 120);
+    };
+    window.addEventListener('pointerdown', onDown, true);
+    return () => window.removeEventListener('pointerdown', onDown, true);
+  }, [triggerOnUiClick]);
 
   useFrame((_, dt) => {
     if (!capRef.current) return;
@@ -1623,6 +1818,29 @@ function Cabinet({ children, onButton }) {
                kind of routed wood lip that real cabinets had around
                the monitor cutout.                                   */}
       <group position={[0, screenY + 0.10, 0]}>
+        {/* --- OUTER WOOD FRAME (chunky stepped band) ---
+            A wider, slightly recessed navy band that sits BEHIND the
+            cream molding. Gives the bezel area visible stepped depth
+            instead of a single flat ring. */}
+        {(() => {
+          const wellW = screenW - 0.32;
+          const wellH = screenH - 0.50;
+          return (
+            <RoundedBox
+              args={[wellW + 0.34, wellH + 0.30, 0.018]}
+              radius={0.08}
+              smoothness={6}
+              position={[0, 0, depth / 2 + 0.003]}
+            >
+              <meshStandardMaterial
+                color={BRAND.brandDeep}
+                metalness={0.35}
+                roughness={0.55}
+              />
+            </RoundedBox>
+          );
+        })()}
+
         {/* --- RECESSED WELL FRAME (cream routed molding) ---
             A flat rounded rectangle ring sitting just proud of the
             housing front face. Frames the carved opening with a
@@ -1647,6 +1865,149 @@ function Cabinet({ children, onButton }) {
                 roughness={0.35}
               />
             </RoundedBox>
+          );
+        })()}
+
+        {/* --- CHUNKY CORNER BRACKETS ---
+            Four metal "L-bracket" corner pieces hugging the screen-well
+            molding — like the steel corner armor on a Mortal Kombat or
+            NBA Jam cabinet. Each bracket is two thin chrome bars
+            forming an L, screwed into the wood with a rivet at the
+            inner corner. */}
+        {(() => {
+          const wellW = screenW - 0.32;
+          const wellH = screenH - 0.50;
+          const halfW = (wellW + 0.30) / 2;
+          const halfH = (wellH + 0.26) / 2;
+          const barT  = 0.022; // bar thickness (depth out from frame)
+          const barW  = 0.018; // bar narrow dim
+          const barL  = 0.32;  // bar long dim
+          const z     = depth / 2 + 0.016;
+          const corners = [
+            { x:  halfW, y:  halfH, sx: -1, sy: -1 },
+            { x: -halfW, y:  halfH, sx:  1, sy: -1 },
+            { x:  halfW, y: -halfH, sx: -1, sy:  1 },
+            { x: -halfW, y: -halfH, sx:  1, sy:  1 },
+          ];
+          return corners.map((c, i) => (
+            <group key={`corner-bracket-${i}`} position={[c.x, c.y, z]}>
+              {/* horizontal bar of the L */}
+              <mesh position={[c.sx * barL / 2, 0, 0]} castShadow>
+                <boxGeometry args={[barL, barW, barT]} />
+                <meshStandardMaterial
+                  color={BRAND.chrome}
+                  metalness={0.92}
+                  roughness={0.28}
+                />
+              </mesh>
+              {/* vertical bar of the L */}
+              <mesh position={[0, c.sy * barL / 2, 0]} castShadow>
+                <boxGeometry args={[barW, barL, barT]} />
+                <meshStandardMaterial
+                  color={BRAND.chrome}
+                  metalness={0.92}
+                  roughness={0.28}
+                />
+              </mesh>
+              {/* rivet at the inner corner */}
+              <Rivet position={[0, 0, barT / 2 + 0.004]} />
+              {/* rivet at the end of horizontal bar */}
+              <Rivet position={[c.sx * (barL - 0.02), 0, barT / 2 + 0.004]} />
+              {/* rivet at the end of vertical bar */}
+              <Rivet position={[0, c.sy * (barL - 0.02), barT / 2 + 0.004]} />
+            </group>
+          ));
+        })()}
+
+        {/* --- INSTRUCTION CARD STRIP (under-bezel labels) ---
+            A long, slim recessed label strip below the screen well —
+            the kind of printed instruction strip ("1P START / 2P START
+            / COIN") below the monitor on real cabs. Two black plates
+            with chrome rivets on each side. */}
+        {(() => {
+          const wellH = screenH - 0.50;
+          const stripY = -(wellH + 0.26) / 2 - 0.10;
+          const stripW = screenW - 0.50;
+          const stripH = 0.075;
+          const z = depth / 2 + 0.014;
+          return (
+            <group position={[0, stripY, z]}>
+              {/* backing plate */}
+              <RoundedBox
+                args={[stripW, stripH, 0.010]}
+                radius={0.012}
+                smoothness={4}
+              >
+                <meshStandardMaterial
+                  color="#0a1028"
+                  metalness={0.3}
+                  roughness={0.7}
+                />
+              </RoundedBox>
+              {/* glowing inner ink layer */}
+              <mesh position={[0, 0, 0.007]}>
+                <planeGeometry args={[stripW * 0.94, stripH * 0.55]} />
+                <meshStandardMaterial
+                  color={BRAND.brandDark}
+                  emissive={BRAND.brandLite}
+                  emissiveIntensity={0.55}
+                  metalness={0.35}
+                  roughness={0.5}
+                />
+              </mesh>
+              {/* divider ticks */}
+              {[-0.32, -0.10, 0.12, 0.34].map((tx, i) => (
+                <mesh key={`tick-${i}`} position={[tx * stripW, 0, 0.009]}>
+                  <boxGeometry args={[0.005, stripH * 0.5, 0.004]} />
+                  <meshStandardMaterial
+                    color={BRAND.brandLite}
+                    emissive={BRAND.brandLite}
+                    emissiveIntensity={0.8}
+                  />
+                </mesh>
+              ))}
+              {/* end rivets */}
+              <Rivet position={[-stripW / 2 + 0.018, 0, 0.010]} />
+              <Rivet position={[ stripW / 2 - 0.018, 0, 0.010]} />
+            </group>
+          );
+        })()}
+
+        {/* --- GLOWING ACCENT STRIPS (top + bottom of well) ---
+            Thin lit-line accents hugging the inside of the cream
+            molding, top and bottom. Like the neon-piping that premium
+            late-80s cabinets added under their monitor bezels. */}
+        {(() => {
+          const wellW = screenW - 0.32;
+          const wellH = screenH - 0.50;
+          const stripLen = wellW + 0.08;
+          const stripH   = 0.012;
+          const z = depth / 2 + 0.018;
+          const yTop =  (wellH + 0.12) / 2 + 0.002;
+          const yBot = -(wellH + 0.12) / 2 - 0.002;
+          return (
+            <>
+              <mesh position={[0, yTop, z]}>
+                <boxGeometry args={[stripLen, stripH, 0.006]} />
+                <meshStandardMaterial
+                  color={BRAND.brandLite}
+                  emissive={BRAND.brandLite}
+                  emissiveIntensity={1.6}
+                  metalness={0.2}
+                  roughness={0.3}
+                />
+              </mesh>
+              <mesh position={[0, yBot, z]}>
+                <boxGeometry args={[stripLen, stripH, 0.006]} />
+                <meshStandardMaterial
+                  color={BRAND.brandLite}
+                  emissive={BRAND.brandLite}
+                  emissiveIntensity={1.6}
+                  metalness={0.2}
+                  roughness={0.3}
+                />
+              </mesh>
+            </>
           );
         })()}
 
@@ -1972,25 +2333,261 @@ function Cabinet({ children, onButton }) {
           onDirection={(dir) => onButton(dir)}
         />
 
-        {/* RIGHT: two flat-top arcade buttons.
-              - NAVY  = BACK   (Escape)
-              - WHITE = SELECT (Enter)
-            Same back-rotation trick: tilt the buttons back so their
-            cylinders point straight up in world space, while their
+        {/* RIGHT: two flat-top arcade buttons, diagonally offset.
+              - WHITE = SELECT (Enter) — inner / screen-side
+              - NAVY  = BACK   (Escape) — outer / front-edge-side
+            White sits closer to the screen (further BACK on the deck,
+            negative z) and slightly inward; Navy sits closer to the
+            cabinet's front edge (further FORWARD, positive z) and
+            slightly outward. Same back-rotation trick so the
+            cylinders point straight up in world space while their
             retaining rings rest flush against the slanted deck. */}
         <RoundButton
-          position={[ W * 0.18, 0.010, 0]}
-          rotation={[-Math.atan2(DIM.deckSlope, DIM.panelProj), 0, 0]}
-          color="#1d3f9a"          /* solid arcade-button navy */
-          onPress={() => onButton('blue')}   /* "blue" maps to Escape — used here for BACK */
-        />
-        <RoundButton
-          position={[ W * 0.34, 0.010, 0]}
+          position={[ W * 0.2, 0.010, -panelProj * 0.08]}
           rotation={[-Math.atan2(DIM.deckSlope, DIM.panelProj), 0, 0]}
           color="#f5f6fa"          /* solid arcade-button white */
           onPress={() => onButton('red')}    /* "red" maps to Enter — used here for SELECT */
+          triggerKey="Enter"       /* animate this button whenever Enter fires anywhere */
+          triggerOnUiClick         /* also animate when any selectable UI element on the CRT is clicked */
+        />
+        <RoundButton
+          position={[ W * 0.3, 0.010,  panelProj * 0.08]}
+          rotation={[-Math.atan2(DIM.deckSlope, DIM.panelProj), 0, 0]}
+          color="#1d3f9a"          /* solid arcade-button navy */
+          onPress={() => onButton('blue')}   /* "blue" maps to Escape — used here for BACK */
+          triggerKey="Escape"      /* animate this button whenever Escape fires anywhere */
         />
       </group>
+
+      {/* ===================== SIDE VENT LOUVERS =====================
+          A row of chunky horizontal louver slats on the upper portion
+          of each side panel — the kind of cooling vent stamped into
+          the side of a real CRT cabinet to dump monitor heat. Sits
+          high on the body so it never collides with the side art. */}
+      {[1, -1].map((side) => {
+        const x = side * (W / 2 + 0.04);
+        const yRot = side > 0 ? -Math.PI / 2 : Math.PI / 2;
+        const ventCenterY = yOffset + baseH + screenH * 0.78;
+        const slatCount = 7;
+        const slatLen   = depth * 0.42;
+        const slatThk   = 0.018;
+        const slatGap   = 0.032;
+        return (
+          <group
+            key={`side-vent-${side}`}
+            position={[x, ventCenterY, -depth * 0.05]}
+            rotation={[0, yRot, 0]}
+          >
+            {/* recessed dark backing pocket so the slats read as cut
+                INTO the cabinet, not stuck on top */}
+            <mesh position={[0, 0, -0.004]}>
+              <boxGeometry args={[slatLen + 0.06, slatGap * slatCount + 0.05, 0.008]} />
+              <meshStandardMaterial color="#04050d" roughness={0.95} metalness={0.0} />
+            </mesh>
+            {Array.from({ length: slatCount }).map((_, i) => {
+              const slatY = (i - (slatCount - 1) / 2) * slatGap;
+              return (
+                <mesh key={`slat-${side}-${i}`} position={[0, slatY, 0.002]}>
+                  <boxGeometry args={[slatLen, slatThk, 0.010]} />
+                  <meshStandardMaterial
+                    color={BRAND.brandDeep}
+                    metalness={0.5}
+                    roughness={0.45}
+                  />
+                </mesh>
+              );
+            })}
+          </group>
+        );
+      })}
+
+      {/* ===================== HORIZONTAL ACCENT STRIPE =====================
+          A glowing brand-blue trim line wrapping the cabinet around
+          the seam between the base and the screen housing. Reads as
+          a backlit acrylic stripe — purely decorative, but it ties
+          the silhouette together visually. */}
+      {(() => {
+        const stripeY = yOffset + baseH - 0.012;
+        return (
+          <>
+            {/* front face stripe */}
+            <mesh position={[0, stripeY, depth / 2 + 0.012]}>
+              <boxGeometry args={[W - 0.08, 0.022, 0.010]} />
+              <meshStandardMaterial
+                color={BRAND.brandLite}
+                emissive={BRAND.brandLite}
+                emissiveIntensity={1.8}
+                metalness={0.3}
+                roughness={0.25}
+              />
+            </mesh>
+            {/* left side stripe */}
+            <mesh
+              position={[-W / 2 - 0.012, stripeY, 0]}
+              rotation={[0, Math.PI / 2, 0]}
+            >
+              <boxGeometry args={[depth - 0.08, 0.022, 0.010]} />
+              <meshStandardMaterial
+                color={BRAND.brandLite}
+                emissive={BRAND.brandLite}
+                emissiveIntensity={1.8}
+                metalness={0.3}
+                roughness={0.25}
+              />
+            </mesh>
+            {/* right side stripe */}
+            <mesh
+              position={[W / 2 + 0.012, stripeY, 0]}
+              rotation={[0, -Math.PI / 2, 0]}
+            >
+              <boxGeometry args={[depth - 0.08, 0.022, 0.010]} />
+              <meshStandardMaterial
+                color={BRAND.brandLite}
+                emissive={BRAND.brandLite}
+                emissiveIntensity={1.8}
+                metalness={0.3}
+                roughness={0.25}
+              />
+            </mesh>
+          </>
+        );
+      })()}
+
+      {/* ===================== COIN DOOR ASSEMBLY =====================
+          A small recessed coin door on the front of the base — slot,
+          reject button, and two chrome screws. This is one of the
+          most iconic arcade-cabinet features and totally absent
+          before. Sits low and center on the base. */}
+      {(() => {
+        const doorY = yOffset + baseH * 0.45;
+        const doorZ = depth / 2 + 0.006;
+        const doorW = 0.45;
+        const doorH = 0.32;
+        return (
+          <group position={[0, doorY, doorZ]}>
+            {/* recessed dark pocket */}
+            <RoundedBox
+              args={[doorW + 0.04, doorH + 0.04, 0.010]}
+              radius={0.016}
+              smoothness={4}
+              position={[0, 0, -0.002]}
+            >
+              <meshStandardMaterial color="#040614" roughness={0.95} metalness={0.0} />
+            </RoundedBox>
+            {/* main door plate (chrome) */}
+            <RoundedBox
+              args={[doorW, doorH, 0.014]}
+              radius={0.012}
+              smoothness={4}
+              position={[0, 0, 0.008]}
+            >
+              <meshStandardMaterial
+                color={BRAND.chrome}
+                metalness={0.92}
+                roughness={0.30}
+              />
+            </RoundedBox>
+            {/* coin slot (vertical bar) */}
+            <mesh position={[0, doorH * 0.18, 0.018]}>
+              <boxGeometry args={[doorW * 0.18, 0.030, 0.008]} />
+              <meshStandardMaterial
+                color="#020308"
+                roughness={0.95}
+                metalness={0.0}
+              />
+            </mesh>
+            {/* slot inset bezel */}
+            <mesh position={[0, doorH * 0.18, 0.012]}>
+              <boxGeometry args={[doorW * 0.28, 0.060, 0.006]} />
+              <meshStandardMaterial
+                color={BRAND.chromeDk}
+                metalness={0.85}
+                roughness={0.4}
+              />
+            </mesh>
+            {/* "INSERT COIN" label area below the slot */}
+            <mesh position={[0, -doorH * 0.05, 0.018]}>
+              <planeGeometry args={[doorW * 0.7, doorH * 0.18]} />
+              <meshStandardMaterial
+                color={BRAND.brandDark}
+                emissive={BRAND.yellow}
+                emissiveIntensity={0.6}
+                metalness={0.3}
+                roughness={0.5}
+              />
+            </mesh>
+            {/* reject button (small chrome disc) */}
+            <mesh position={[0, -doorH * 0.30, 0.020]}>
+              <cylinderGeometry args={[0.028, 0.028, 0.012, 16]} />
+              <meshStandardMaterial
+                color={BRAND.chrome}
+                metalness={0.95}
+                roughness={0.22}
+              />
+            </mesh>
+            <mesh position={[0, -doorH * 0.30, 0.027]}>
+              <cylinderGeometry args={[0.018, 0.018, 0.006, 16]} />
+              <meshStandardMaterial
+                color={'#f9d65a'}
+                emissive={'#f9d65a'}
+                emissiveIntensity={0.6}
+                metalness={0.4}
+                roughness={0.35}
+              />
+            </mesh>
+            {/* four corner screws on the door */}
+            {[
+              [-doorW / 2 + 0.025,  doorH / 2 - 0.025],
+              [ doorW / 2 - 0.025,  doorH / 2 - 0.025],
+              [-doorW / 2 + 0.025, -doorH / 2 + 0.025],
+              [ doorW / 2 - 0.025, -doorH / 2 + 0.025],
+            ].map(([x, y], i) => (
+              <Rivet key={`coin-screw-${i}`} position={[x, y, 0.016]} />
+            ))}
+          </group>
+        );
+      })()}
+
+      {/* ===================== BASE RIVET ROWS =====================
+          Two horizontal rows of small rivets along the base front face,
+          flanking the coin door — like the bolt rows on real arcade
+          cabs where the front-access panel is screwed down. */}
+      {(() => {
+        const rivetY1 = yOffset + baseH * 0.78;
+        const rivetY2 = yOffset + baseH * 0.12;
+        const z = depth / 2 + 0.012;
+        const xs = [-0.95, -0.60, 0.60, 0.95];
+        return (
+          <>
+            {xs.map((x, i) => (
+              <Rivet key={`base-rivet-top-${i}`} position={[x, rivetY1, z]} />
+            ))}
+            {xs.map((x, i) => (
+              <Rivet key={`base-rivet-bot-${i}`} position={[x, rivetY2, z]} />
+            ))}
+          </>
+        );
+      })()}
+
+      {/* ===================== PLINTH KICK-LIGHT =====================
+          A thin glowing brand-blue strip along the front face of the
+          plinth — like LED footlights on a modern arcade cabinet.
+          Adds a soft accent under the coin door. */}
+      {(() => {
+        const kickY = yOffset - DIM.plinthH * 0.4;
+        return (
+          <mesh position={[0, kickY, depth / 2 + DIM.plinthOver + 0.008]}>
+            <boxGeometry args={[W - 0.15, 0.018, 0.008]} />
+            <meshStandardMaterial
+              color={BRAND.brandLite}
+              emissive={BRAND.brandLite}
+              emissiveIntensity={2.2}
+              metalness={0.25}
+              roughness={0.3}
+            />
+          </mesh>
+        );
+      })()}
 
       {/* ===================== MARQUEE (overhead, overhanging) ===================== */}
       <MarqueeAssembly
@@ -2181,17 +2778,6 @@ function CameraRig() {
   return null;
 }
 
-/* ---------- Floating control legend ---------- */
-function ControlsHint() {
-  return (
-    <div className="controls-hint" aria-hidden="true">
-      <div><span className="key">JOYSTICK</span> MOVE / CYCLE</div>
-      <div><span className="key navy">●</span> BACK</div>
-      <div><span className="key white">●</span> SELECT</div>
-    </div>
-  );
-}
-
 /* ---------- Top-level R3F scene ---------- */
 export default function ArcadeCabinet({ children }) {
   const handleButton = (which) => {
@@ -2269,8 +2855,6 @@ export default function ArcadeCabinet({ children }) {
           <Environment preset="warehouse" />
         </Suspense>
       </Canvas>
-
-      <ControlsHint />
     </>
   );
 }
