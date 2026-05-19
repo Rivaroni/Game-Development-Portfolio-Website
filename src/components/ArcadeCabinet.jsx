@@ -2817,8 +2817,8 @@ function CameraRig({ fullscreen = false }) {
     const fsVisibleH = DIM.screenH - 0.76;
     const fsDist = (fsVisibleH / 2) / Math.tan(vFovFs / 2) + 0.05;
     const fsX = 0;
-    const fsY = screenWorldY;
-    const fsZ = screenWorldZ + fsDist;
+    const fsY = screenWorldY - .5;
+    const fsZ = screenWorldZ + fsDist - .4;
 
     // Lerp camera position between base and fullscreen pose.
     const desiredX = baseX * (1 - ft) + fsX * ft;
