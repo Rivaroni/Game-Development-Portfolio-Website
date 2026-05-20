@@ -15,30 +15,60 @@
 }
 
 :root {
-  /* Brand palette — Rivaroni cornflower blue */
-  --bg-0:        #07091a;  /* deepest background */
-  --bg-1:        #0e1430;  /* primary panel */
-  --bg-2:        #161e44;  /* nested panel / cards */
-  --bg-3:        #1f2a5c;  /* hover */
-  --panel-border:#324380;  /* pixel-frame border */
-  --panel-edge:  #4a63a8;  /* highlight edge */
+  /* =========================================================
+     PICO-8 16-color palette (fantasy console exact values)
+     ========================================================= */
+  --p8-black:        #000000;
+  --p8-dark-blue:    #1D2B53;
+  --p8-dark-purple:  #7E2553;
+  --p8-dark-green:   #008751;
+  --p8-brown:        #AB5236;
+  --p8-dark-gray:    #5F574F;
+  --p8-light-gray:   #C2C3C7;
+  --p8-white:        #FFF1E8;
+  --p8-red:          #FF004D;
+  --p8-orange:       #FFA300;
+  --p8-yellow:       #FFEC27;
+  --p8-green:        #00E436;
+  --p8-blue:         #29ADFF;
+  --p8-indigo:       #83769C;
+  --p8-pink:         #FF77A8;
+  --p8-peach:        #FFCCAA;
 
-  --brand:       #82A6D6;  /* Rivaroni cornflower blue */
-  --brand-bright:#B4D0F0;  /* highlight */
-  --brand-deep:  #5B7FB0;  /* shadow */
+  /* Rivaroni brand — cornflower blue, woven into the PICO-8 vibe */
+  --brand-bright:    #B4D0F0;  /* lightest brand */
+  --brand:           #82A6D6;  /* primary brand */
+  --brand-deep:      #5B7FB0;  /* deep brand */
 
-  --accent-yellow: #f9d65a; /* PRESS START / active tab */
-  --accent-green:  #7fdb8b; /* boot text */
-  --accent-pink:   #ff6a9a; /* tiny markers only */
+  /* Mapped roles — keep the dark vibrant arcade canvas, but use the
+     brand blue as the structural accent everywhere (panel borders,
+     active tab, hovers). PICO-8 yellow/pink/red/green pop on top.    */
+  --bg-0:        var(--p8-black);       /* deepest backdrop */
+  --bg-1:        var(--p8-dark-blue);   /* primary panel */
+  --bg-2:        #0f1a3a;               /* nested card surface (slightly deeper) */
+  --bg-3:        #2a3a6e;               /* hover surface */
+  --panel-border:var(--brand);          /* primary pixel-frame border (cornflower) */
+  --panel-edge:  var(--brand-bright);   /* highlight edge */
 
-  --text:        #eaf0ff;
-  --text-dim:    #95a4d4;
+  --accent-yellow: var(--p8-yellow);    /* PRESS START / active tab */
+  --accent-orange: var(--p8-orange);    /* secondary action */
+  --accent-green:  var(--p8-green);     /* boot text / OK */
+  --accent-pink:   var(--p8-pink);      /* tiny markers */
+  --accent-red:    var(--p8-red);       /* hot accents */
+
+  /* Title-scene checker tiles — white & light gray as requested */
+  --checker-a:     var(--p8-white);     /* #FFF1E8 */
+  --checker-b:     var(--p8-light-gray);/* #C2C3C7 */
+
+  --text:        var(--p8-white);
+  --text-dim:    var(--p8-light-gray);
 
   --font-pixel:    'Press Start 2P', monospace;
   --font-mono:     'Monogram Extended', 'VT323', monospace;
   --font-terminal: 'VT323', monospace;
 
-  --scanline-opacity: 0.14;
+  --scanline-opacity: 0.16;
+  --pixel: 4px;  /* base pixel unit for chunky borders */
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -125,12 +155,16 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
 .blink { animation: blink 1s steps(2, start) infinite; }
 @keyframes blink { to { visibility: hidden; } }
 
-.color-cycle { animation: color-cycle 6s linear infinite; }
+/* Stepped, PICO-8 style 5-stop color cycle. No soft glow — just chunky
+   pixel outline shadows in pure palette colors. */
+.color-cycle { animation: color-cycle 1.6s steps(5, end) infinite; }
 @keyframes color-cycle {
-  0%   { color: var(--brand);        text-shadow: 0 0 14px rgba(130,166,214,0.65), 3px 3px 0 var(--bg-0); }
-  33%  { color: var(--brand-bright); text-shadow: 0 0 14px rgba(180,208,240,0.65), 3px 3px 0 var(--bg-0); }
-  66%  { color: var(--accent-yellow);text-shadow: 0 0 14px rgba(249,214, 90,0.55), 3px 3px 0 var(--bg-0); }
-  100% { color: var(--brand);        text-shadow: 0 0 14px rgba(130,166,214,0.65), 3px 3px 0 var(--bg-0); }
+  0%   { color: var(--p8-yellow); }
+  20%  { color: var(--p8-orange); }
+  40%  { color: var(--p8-red); }
+  60%  { color: var(--p8-pink); }
+  80%  { color: var(--brand-bright); }
+  100% { color: var(--p8-yellow); }
 }
 
 /* Scene transition wrapper */
@@ -184,81 +218,275 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
 .boot .skip-hint { position: absolute; bottom: 16px; right: 24px; font-family: var(--font-pixel); font-size: 10px; color: var(--text-dim); }
 
 /* =========================================================
-   Title / main menu
+   Title / main menu — PICO-8 vibrant pixel-art style
+   White & gray checkered floor, brand-blue framed border,
+   chunky multi-direction text outlines, vibrant accents.
    ========================================================= */
 .title-scene {
+  /* Inherits position:absolute + inset:0 + display:flex from .screen,
+     so the checker background fills the entire 1280x800 CRT host.
+     Just override the centering padding so checker tiles extend to
+     the edges without a dark border letterbox.                        */
+  padding: 0 !important;
   flex-direction: column;
-  gap: clamp(14px, 3.5vh, 36px);
+  gap: clamp(10px, 2.5vh, 28px);
   text-align: center;
-}
-.title-scene .logo {
-  width: clamp(96px, 13vw, 160px);
-  height: clamp(96px, 13vw, 160px);
-  filter: drop-shadow(0 0 18px rgba(130,166,214,0.55));
+  /* White / light-gray axis-aligned PICO-8 checker tiles.
+     Two layered linear-gradients at half-tile offsets give a perfectly
+     square grid that fills every pixel.                               */
+  background-color: var(--checker-a);
+  background-image:
+    linear-gradient(45deg, var(--checker-b) 25%, transparent 25%, transparent 75%, var(--checker-b) 75%),
+    linear-gradient(45deg, var(--checker-b) 25%, transparent 25%, transparent 75%, var(--checker-b) 75%);
+  background-size: 56px 56px;
+  background-position: 0 0, 28px 28px;
   image-rendering: pixelated;
-  animation: logo-bob 3s ease-in-out infinite;
+  overflow: hidden;
+}
+
+/* Brand-blue triple-pixel fence around the play area, like a PICO-8
+   tile-map border. Cornflower + deep brand layers + black.            */
+.title-scene::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  box-shadow:
+    inset 0 0 0 4px var(--p8-black),
+    inset 0 0 0 8px var(--brand),
+    inset 0 0 0 12px var(--p8-black);
+  z-index: 1;
+}
+
+/* All real content sits above the decorative sprite layer */
+.title-scene > * { position: relative; z-index: 3; }
+
+.title-scene .logo {
+  width: clamp(80px, 11vw, 132px);
+  height: clamp(80px, 11vw, 132px);
+  filter:
+    drop-shadow(3px 3px 0 var(--p8-black))
+    drop-shadow(-3px -3px 0 var(--brand));
+  image-rendering: pixelated;
+  animation: logo-bob 1.2s steps(2, end) infinite;
 }
 .title-scene .studio-mark {
   font-family: var(--font-pixel);
   font-size: clamp(10px, 1.4vw, 14px);
-  color: var(--brand-bright);
+  color: var(--p8-dark-blue);
+  background: var(--brand-bright);
+  padding: 6px 14px;
   letter-spacing: 6px;
-  margin-top: -8px;
+  /* Chunky pixel-button frame */
+  box-shadow:
+    0 -3px 0 0 var(--p8-black),
+    0  3px 0 0 var(--p8-black),
+   -3px 0 0 0 var(--p8-black),
+    3px 0 0 0 var(--p8-black),
+    0 6px 0 0 var(--brand),
+    0 9px 0 0 var(--p8-black);
+  margin-top: 8px;
+  margin-bottom: 6px;
 }
 @keyframes logo-bob {
   0%, 100% { transform: translateY(0); }
   50%      { transform: translateY(-6px); }
 }
+
 .title-scene .nameplate {
   font-family: var(--font-pixel);
   font-size: clamp(28px, 7vw, 80px);
   line-height: 1.1;
+  /* Chunky 4-direction black outline + brand-blue offset shadow.
+     Color is animated by .color-cycle. No soft glow — pure PICO-8. */
+  text-shadow:
+    4px 0 0 var(--p8-black),
+   -4px 0 0 var(--p8-black),
+    0 4px 0 var(--p8-black),
+    0 -4px 0 var(--p8-black),
+    4px 4px 0 var(--brand-deep),
+    8px 8px 0 var(--p8-black);
 }
 .title-scene .tagline {
   font-family: var(--font-pixel);
   font-size: clamp(10px, 1.5vw, 15px);
-  color: var(--brand);
+  color: var(--p8-pink);
   letter-spacing: 4px;
+  text-shadow:
+    2px 0 0 var(--p8-black),
+   -2px 0 0 var(--p8-black),
+    0 2px 0 var(--p8-black),
+    0 -2px 0 var(--p8-black),
+    2px 2px 0 var(--p8-dark-purple);
 }
+
 .title-scene .skill-strip {
   display: flex;
-  gap: 12px;
+  gap: 10px;
   flex-wrap: wrap;
   justify-content: center;
   font-family: var(--font-pixel);
   font-size: clamp(8px, 1.1vw, 11px);
-  color: var(--text-dim);
 }
-.title-scene .skill-strip span { padding: 6px 10px; border: 2px solid var(--panel-border); }
+/* Each chip is a tiny PICO-8 pixel button. Colors cycle through the
+   brand + vibrant accents so it reads as a rainbow inventory strip. */
+.title-scene .skill-strip span {
+  padding: 8px 12px;
+  background: var(--p8-dark-blue);
+  color: var(--p8-white);
+  border: none;
+  box-shadow:
+    0 -3px 0 0 var(--p8-black),
+    0  3px 0 0 var(--p8-black),
+   -3px 0 0 0 var(--p8-black),
+    3px 0 0 0 var(--p8-black),
+    0 3px 0 3px var(--brand-deep);
+}
+.title-scene .skill-strip span:nth-child(1) { background: var(--brand); }
+.title-scene .skill-strip span:nth-child(2) { background: var(--p8-yellow); color: var(--p8-black); }
+.title-scene .skill-strip span:nth-child(3) { background: var(--p8-pink); color: var(--p8-black); }
+.title-scene .skill-strip span:nth-child(4) { background: var(--p8-green); color: var(--p8-black); }
+.title-scene .skill-strip span:nth-child(5) { background: var(--p8-orange); color: var(--p8-black); }
+.title-scene .skill-strip span:nth-child(6) { background: var(--brand-bright); color: var(--p8-dark-blue); }
+.title-scene .skill-strip span:nth-child(7) { background: var(--p8-red); color: var(--p8-white); }
+
 .title-scene .press-start {
   margin-top: 18px;
   font-family: var(--font-pixel);
   font-size: clamp(14px, 2.2vw, 22px);
-  color: var(--accent-yellow);
-  text-shadow: 0 0 10px rgba(249,214,90,0.6);
-  padding: 12px 24px;
-  border: 3px solid var(--accent-yellow);
+  color: var(--p8-black);
+  background: var(--p8-yellow);
+  text-shadow: none;
+  padding: 14px 28px;
+  border: none;
+  /* PICO-8 outset block: black outline + brand-blue undershadow */
+  box-shadow:
+    0 -4px 0 0 var(--p8-black),
+    0  4px 0 0 var(--p8-black),
+   -4px 0 0 0 var(--p8-black),
+    4px 0 0 0 var(--p8-black),
+    0 8px 0 0 var(--brand),
+    0 12px 0 0 var(--p8-black);
+  transform: translateY(0);
+  transition: transform 80ms steps(2, end), background 80ms;
+  animation: press-start-pulse 0.9s steps(2, end) infinite;
 }
-.title-scene .hint { font-family: var(--font-pixel); font-size: 10px; color: var(--text-dim); }
+@keyframes press-start-pulse {
+  0%, 100% { background: var(--p8-yellow); }
+  50%      { background: var(--p8-orange); }
+}
+.title-scene .press-start:hover {
+  transform: translateY(2px);
+  box-shadow:
+    0 -4px 0 0 var(--p8-black),
+    0  4px 0 0 var(--p8-black),
+   -4px 0 0 0 var(--p8-black),
+    4px 0 0 0 var(--p8-black),
+    0 6px 0 0 var(--brand),
+    0 10px 0 0 var(--p8-black);
+}
+.title-scene .press-start:active {
+  transform: translateY(8px);
+  box-shadow:
+    0 -4px 0 0 var(--p8-black),
+    0  4px 0 0 var(--p8-black),
+   -4px 0 0 0 var(--p8-black),
+    4px 0 0 0 var(--p8-black);
+}
+.title-scene .hint {
+  font-family: var(--font-pixel);
+  font-size: 10px;
+  color: var(--p8-dark-blue);
+  text-shadow: 2px 2px 0 var(--p8-white);
+  background: var(--brand-bright);
+  padding: 6px 10px;
+  box-shadow:
+    0 -2px 0 0 var(--p8-black),
+    0  2px 0 0 var(--p8-black),
+   -2px 0 0 0 var(--p8-black),
+    2px 0 0 0 var(--p8-black);
+}
 
-.sprite-field { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+/* =========================================================
+   Sprite field — pixel-art RAVIOLI scattered across the lower
+   half of the title screen. Each ravioli is a true pixel-art
+   sprite drawn as an inline SVG: scalloped/crimped fork-pressed
+   edge, two-tone pasta dough, a darker filling oval visible in
+   the center, and a white shine pixel in the upper-left. They
+   wobble, tumble, jiggle, and spin around the field.
+   ========================================================= */
+.sprite-field { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 2; }
+
 .sprite-field span {
   position: absolute;
-  width: 6px; height: 6px;
-  background: var(--brand);
-  box-shadow: 0 0 6px var(--brand);
-  animation: drift 14s linear infinite;
-  opacity: 0.6;
+  width: 32px; height: 32px;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
+  filter: drop-shadow(2px 2px 0 rgba(0,0,0,0.55));
+  animation: ravioli-wobble 1.6s steps(4, end) infinite;
+  transform-origin: center;
+  /* Default: classic golden pasta-dough ravioli — pillow shape with
+     scalloped/crimped edges, a clear filling bump in the center, and
+     a tiny shine highlight. Drawn at 16x16 px — every visible pixel
+     is intentional pixel art. Construction order: black silhouette,
+     then dough body, then filling, then shine, then black scallop
+     notches on the perimeter to read as fork crimps.                 */
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'><rect x='3' y='2' width='10' height='12' fill='%23000000'/><rect x='2' y='3' width='12' height='10' fill='%23000000'/><rect x='1' y='5' width='14' height='6' fill='%23000000'/><rect x='4' y='3' width='8' height='10' fill='%23FFCC4D'/><rect x='3' y='4' width='10' height='8' fill='%23FFCC4D'/><rect x='2' y='6' width='12' height='4' fill='%23FFCC4D'/><rect x='4' y='4' width='8' height='1' fill='%23FFEC27'/><rect x='3' y='5' width='10' height='1' fill='%23FFEC27'/><rect x='2' y='7' width='1' height='2' fill='%23FFEC27'/><rect x='5' y='6' width='6' height='4' fill='%23FF6B35'/><rect x='6' y='5' width='4' height='6' fill='%23FF6B35'/><rect x='6' y='6' width='4' height='4' fill='%23FF004D'/><rect x='6' y='6' width='1' height='1' fill='%23FFF1E8'/><rect x='3' y='2' width='1' height='1' fill='%23FFCC4D'/><rect x='5' y='2' width='1' height='1' fill='%23FFCC4D'/><rect x='7' y='2' width='1' height='1' fill='%23FFCC4D'/><rect x='9' y='2' width='1' height='1' fill='%23FFCC4D'/><rect x='11' y='2' width='1' height='1' fill='%23FFCC4D'/><rect x='3' y='13' width='1' height='1' fill='%23FFCC4D'/><rect x='5' y='13' width='1' height='1' fill='%23FFCC4D'/><rect x='7' y='13' width='1' height='1' fill='%23FFCC4D'/><rect x='9' y='13' width='1' height='1' fill='%23FFCC4D'/><rect x='11' y='13' width='1' height='1' fill='%23FFCC4D'/><rect x='1' y='6' width='1' height='1' fill='%23000000'/><rect x='1' y='8' width='1' height='1' fill='%23000000'/><rect x='1' y='10' width='1' height='1' fill='%23000000'/><rect x='14' y='6' width='1' height='1' fill='%23000000'/><rect x='14' y='8' width='1' height='1' fill='%23000000'/><rect x='14' y='10' width='1' height='1' fill='%23000000'/></svg>");
 }
-.sprite-field span:nth-child(odd)  { background: var(--brand-bright); box-shadow: 0 0 6px var(--brand-bright); }
-.sprite-field span:nth-child(3n)   { background: var(--accent-yellow); box-shadow: 0 0 6px var(--accent-yellow); animation-duration: 20s; }
-.sprite-field span:nth-child(5n)   { background: var(--brand-deep); box-shadow: 0 0 6px var(--brand-deep); }
-.sprite-field span:nth-child(4n+1) { animation-duration: 24s; }
-@keyframes drift {
-  0%   { transform: translate(0, 0); opacity: 0; }
-  10%  { opacity: 0.6; }
-  90%  { opacity: 0.6; }
-  100% { transform: translate(40vw, -30vh); opacity: 0; }
+
+/* Color variants — each variant uses a tinted SVG. The shape, crimp
+   pattern, shine, and outline stay identical so they read as the
+   same kind of pasta in different flavors.                            */
+.sprite-field span:nth-child(3n) {
+  /* Spinach/green ravioli — dough tinted with herbs, red filling */
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'><rect x='3' y='2' width='10' height='12' fill='%23000000'/><rect x='2' y='3' width='12' height='10' fill='%23000000'/><rect x='1' y='5' width='14' height='6' fill='%23000000'/><rect x='4' y='3' width='8' height='10' fill='%2300E436'/><rect x='3' y='4' width='10' height='8' fill='%2300E436'/><rect x='2' y='6' width='12' height='4' fill='%2300E436'/><rect x='4' y='4' width='8' height='1' fill='%2329ADFF'/><rect x='3' y='5' width='10' height='1' fill='%2329ADFF'/><rect x='2' y='7' width='1' height='2' fill='%2329ADFF'/><rect x='5' y='6' width='6' height='4' fill='%23FF6B35'/><rect x='6' y='5' width='4' height='6' fill='%23FF6B35'/><rect x='6' y='6' width='4' height='4' fill='%23FF004D'/><rect x='6' y='6' width='1' height='1' fill='%23FFF1E8'/><rect x='3' y='2' width='1' height='1' fill='%2300E436'/><rect x='5' y='2' width='1' height='1' fill='%2300E436'/><rect x='7' y='2' width='1' height='1' fill='%2300E436'/><rect x='9' y='2' width='1' height='1' fill='%2300E436'/><rect x='11' y='2' width='1' height='1' fill='%2300E436'/><rect x='3' y='13' width='1' height='1' fill='%2300E436'/><rect x='5' y='13' width='1' height='1' fill='%2300E436'/><rect x='7' y='13' width='1' height='1' fill='%2300E436'/><rect x='9' y='13' width='1' height='1' fill='%2300E436'/><rect x='11' y='13' width='1' height='1' fill='%2300E436'/><rect x='1' y='6' width='1' height='1' fill='%23000000'/><rect x='1' y='8' width='1' height='1' fill='%23000000'/><rect x='1' y='10' width='1' height='1' fill='%23000000'/><rect x='14' y='6' width='1' height='1' fill='%23000000'/><rect x='14' y='8' width='1' height='1' fill='%23000000'/><rect x='14' y='10' width='1' height='1' fill='%23000000'/></svg>");
+}
+.sprite-field span:nth-child(5n) {
+  /* Beet/pink ravioli — magenta dough, yellow cheese filling */
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'><rect x='3' y='2' width='10' height='12' fill='%23000000'/><rect x='2' y='3' width='12' height='10' fill='%23000000'/><rect x='1' y='5' width='14' height='6' fill='%23000000'/><rect x='4' y='3' width='8' height='10' fill='%23FF77A8'/><rect x='3' y='4' width='10' height='8' fill='%23FF77A8'/><rect x='2' y='6' width='12' height='4' fill='%23FF77A8'/><rect x='4' y='4' width='8' height='1' fill='%23FFCCAA'/><rect x='3' y='5' width='10' height='1' fill='%23FFCCAA'/><rect x='2' y='7' width='1' height='2' fill='%23FFCCAA'/><rect x='5' y='6' width='6' height='4' fill='%23FFA300'/><rect x='6' y='5' width='4' height='6' fill='%23FFA300'/><rect x='6' y='6' width='4' height='4' fill='%23FFEC27'/><rect x='6' y='6' width='1' height='1' fill='%23FFF1E8'/><rect x='3' y='2' width='1' height='1' fill='%23FF77A8'/><rect x='5' y='2' width='1' height='1' fill='%23FF77A8'/><rect x='7' y='2' width='1' height='1' fill='%23FF77A8'/><rect x='9' y='2' width='1' height='1' fill='%23FF77A8'/><rect x='11' y='2' width='1' height='1' fill='%23FF77A8'/><rect x='3' y='13' width='1' height='1' fill='%23FF77A8'/><rect x='5' y='13' width='1' height='1' fill='%23FF77A8'/><rect x='7' y='13' width='1' height='1' fill='%23FF77A8'/><rect x='9' y='13' width='1' height='1' fill='%23FF77A8'/><rect x='11' y='13' width='1' height='1' fill='%23FF77A8'/><rect x='1' y='6' width='1' height='1' fill='%23000000'/><rect x='1' y='8' width='1' height='1' fill='%23000000'/><rect x='1' y='10' width='1' height='1' fill='%23000000'/><rect x='14' y='6' width='1' height='1' fill='%23000000'/><rect x='14' y='8' width='1' height='1' fill='%23000000'/><rect x='14' y='10' width='1' height='1' fill='%23000000'/></svg>");
+}
+.sprite-field span:nth-child(4n+1) {
+  /* Cornflower blue ravioli — brand-themed, deep-blue filling */
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'><rect x='3' y='2' width='10' height='12' fill='%23000000'/><rect x='2' y='3' width='12' height='10' fill='%23000000'/><rect x='1' y='5' width='14' height='6' fill='%23000000'/><rect x='4' y='3' width='8' height='10' fill='%23B4D0F0'/><rect x='3' y='4' width='10' height='8' fill='%23B4D0F0'/><rect x='2' y='6' width='12' height='4' fill='%23B4D0F0'/><rect x='4' y='4' width='8' height='1' fill='%23FFF1E8'/><rect x='3' y='5' width='10' height='1' fill='%23FFF1E8'/><rect x='2' y='7' width='1' height='2' fill='%23FFF1E8'/><rect x='5' y='6' width='6' height='4' fill='%2382A6D6'/><rect x='6' y='5' width='4' height='6' fill='%2382A6D6'/><rect x='6' y='6' width='4' height='4' fill='%235B7FB0'/><rect x='6' y='6' width='1' height='1' fill='%23FFF1E8'/><rect x='3' y='2' width='1' height='1' fill='%23B4D0F0'/><rect x='5' y='2' width='1' height='1' fill='%23B4D0F0'/><rect x='7' y='2' width='1' height='1' fill='%23B4D0F0'/><rect x='9' y='2' width='1' height='1' fill='%23B4D0F0'/><rect x='11' y='2' width='1' height='1' fill='%23B4D0F0'/><rect x='3' y='13' width='1' height='1' fill='%23B4D0F0'/><rect x='5' y='13' width='1' height='1' fill='%23B4D0F0'/><rect x='7' y='13' width='1' height='1' fill='%23B4D0F0'/><rect x='9' y='13' width='1' height='1' fill='%23B4D0F0'/><rect x='11' y='13' width='1' height='1' fill='%23B4D0F0'/><rect x='1' y='6' width='1' height='1' fill='%23000000'/><rect x='1' y='8' width='1' height='1' fill='%23000000'/><rect x='1' y='10' width='1' height='1' fill='%23000000'/><rect x='14' y='6' width='1' height='1' fill='%23000000'/><rect x='14' y='8' width='1' height='1' fill='%23000000'/><rect x='14' y='10' width='1' height='1' fill='%23000000'/></svg>");
+}
+
+/* Animation variety — different children get different motion styles
+   so the whole field feels alive without looking synchronized.        */
+.sprite-field span:nth-child(2n)   { animation: ravioli-tumble 2.2s steps(8, end) infinite; }
+.sprite-field span:nth-child(3n)   { animation: ravioli-jiggle 1.4s steps(6, end) infinite; }
+.sprite-field span:nth-child(5n+1) { animation: ravioli-spin   2.8s steps(8, end) infinite; }
+
+/* Wobble: rocks left/right gently, like a pasta floating in broth */
+@keyframes ravioli-wobble {
+  0%   { transform: translateY(0)    rotate(-8deg); }
+  25%  { transform: translateY(-3px) rotate( 4deg); }
+  50%  { transform: translateY(-1px) rotate( 8deg); }
+  75%  { transform: translateY(-3px) rotate(-4deg); }
+  100% { transform: translateY(0)    rotate(-8deg); }
+}
+/* Tumble: full rotation with little hops */
+@keyframes ravioli-tumble {
+  0%   { transform: translateY(0)    rotate(  0deg); }
+  25%  { transform: translateY(-5px) rotate( 90deg); }
+  50%  { transform: translateY(0)    rotate(180deg); }
+  75%  { transform: translateY(-5px) rotate(270deg); }
+  100% { transform: translateY(0)    rotate(360deg); }
+}
+/* Jiggle: tight back-and-forth shake */
+@keyframes ravioli-jiggle {
+  0%, 100% { transform: translate(0, 0)    rotate(  0deg); }
+  20%      { transform: translate(-2px, 0) rotate( -6deg); }
+  40%      { transform: translate( 2px, -1px) rotate( 6deg); }
+  60%      { transform: translate(-2px, -2px) rotate(-4deg); }
+  80%      { transform: translate( 2px, -1px) rotate( 4deg); }
+}
+/* Spin: continuous rotation */
+@keyframes ravioli-spin {
+  0%   { transform: rotate(  0deg); }
+  100% { transform: rotate(360deg); }
 }
 
 /* =========================================================
@@ -287,20 +515,29 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
   align-items: center;
   font-family: var(--font-pixel);
   font-size: clamp(10px, 1.3vw, 13px);
-  color: var(--accent-yellow);
-  padding: 0 8px;
+  color: var(--p8-yellow);
+  padding: 8px 12px;
   letter-spacing: 1px;
+  background: var(--p8-dark-blue);
+  /* Chunky PICO-8 pixel frame: black > brand > black */
+  box-shadow:
+    0 0 0 3px var(--p8-black),
+    0 0 0 6px var(--brand),
+    0 0 0 9px var(--p8-black);
+  text-shadow: 2px 2px 0 var(--p8-black);
+  margin: 6px 0;
 }
 .hud .hud-left  { display: flex; align-items: center; gap: 10px; flex: 1; }
-.hud .hud-mark  { color: var(--brand-bright); }
-.hud .hud-right { color: var(--brand); flex: 1; text-align: right; }
+.hud .hud-mark  { color: var(--p8-pink); }
+.hud .hud-right { color: var(--brand-bright); flex: 1; text-align: right; }
 .hud > div { min-width: 0; }
 
 .tab-bar {
   display: flex;
-  gap: 8px;
+  gap: 12px;
   flex-wrap: wrap;
   justify-content: center;
+  padding: 4px 0;
 }
 .tab-bar button {
   flex: 1 1 0;
@@ -310,42 +547,60 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
 .tab-bar button {
   font-family: var(--font-pixel);
   font-size: clamp(10px, 1.3vw, 13px);
-  padding: 12px 16px;
-  color: var(--text-dim);
-  border: 2px solid var(--panel-border);
-  background: var(--bg-1);
+  padding: 14px 16px;
+  color: var(--p8-white);
+  border: none;
+  background: var(--brand-deep);
   letter-spacing: 1.5px;
-  transition: transform 80ms, color 120ms, border-color 120ms, background 120ms;
+  text-shadow: 2px 2px 0 var(--p8-black);
+  /* Chunky PICO-8 pixel-button frame: black outline + brand undershadow */
+  box-shadow:
+    0 -4px 0 0 var(--p8-black),
+    0  4px 0 0 var(--p8-black),
+   -4px 0 0 0 var(--p8-black),
+    4px 0 0 0 var(--p8-black),
+    0 4px 0 4px var(--brand);
+  transition: transform 80ms steps(2, end), background 120ms, color 120ms;
 }
 .tab-bar button:hover {
-  color: var(--brand-bright);
-  border-color: var(--brand);
-  background: var(--bg-2);
+  color: var(--p8-black);
+  background: var(--brand-bright);
+  text-shadow: 1px 1px 0 var(--p8-white);
   transform: translateY(-2px);
-  box-shadow: 0 4px 0 var(--brand-deep), 0 0 12px rgba(130,166,214,0.3);
 }
-.tab-bar button:active { transform: translateY(0); box-shadow: none; }
+.tab-bar button:active { transform: translateY(2px); }
 .tab-bar button.active {
-  color: var(--bg-0);
-  background: var(--accent-yellow);
-  border-color: var(--accent-yellow);
+  color: var(--p8-black);
+  background: var(--p8-yellow);
   text-shadow: none;
-  animation: tab-active-pulse 1.8s ease-in-out infinite;
+  box-shadow:
+    0 -4px 0 0 var(--p8-black),
+    0  4px 0 0 var(--p8-black),
+   -4px 0 0 0 var(--p8-black),
+    4px 0 0 0 var(--p8-black),
+    0 4px 0 4px var(--p8-orange),
+    0 8px 0 4px var(--p8-black);
+  animation: tab-active-blink 1.4s steps(2, end) infinite;
 }
-@keyframes tab-active-pulse {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(249,214,90,0.0); }
-  50%      { box-shadow: 0 0 16px 2px rgba(249,214,90,0.55); }
+@keyframes tab-active-blink {
+  0%, 100% { background: var(--p8-yellow); }
+  50%      { background: var(--p8-orange); }
 }
-.tab-bar button .marker { color: var(--accent-pink); margin-right: 8px; }
-.tab-bar button.active .marker { color: var(--bg-0); }
+.tab-bar button .marker { color: var(--p8-pink); margin-right: 8px; }
+.tab-bar button.active .marker { color: var(--p8-red); }
 
 .tab-panel {
   flex: 1;
-  background: var(--bg-1);
-  border: 4px solid var(--panel-border);
-  box-shadow: 0 0 0 4px var(--bg-0), 0 0 32px rgba(130,166,214,0.12);
+  background: var(--p8-dark-blue);
+  border: none;
+  /* PICO-8 triple-pixel frame: black > brand > black */
+  box-shadow:
+    0 0 0 4px var(--p8-black),
+    0 0 0 8px var(--brand),
+    0 0 0 12px var(--p8-black);
   padding: clamp(20px, 3vw, 40px);
   overflow-y: auto;
+  margin: 12px;
 }
 
 /* Tab panel inner content gets a centered max-width column so wide
@@ -355,31 +610,38 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
   margin: 0 auto;
 }
 
-/* Tab panel typography — larger, calmer, more readable */
+/* Tab panel typography — vibrant PICO-8 outlines, no soft glow */
 .tab-panel h2 {
   font-family: var(--font-pixel);
   font-size: clamp(14px, 1.8vw, 20px);
-  color: var(--brand-bright);
+  color: var(--p8-yellow);
   margin-bottom: 8px;
-  text-shadow: 2px 2px 0 var(--bg-0), 0 0 12px rgba(180,208,240,0.4);
+  text-shadow:
+    2px 0 0 var(--p8-black),
+   -2px 0 0 var(--p8-black),
+    0 2px 0 var(--p8-black),
+    0 -2px 0 var(--p8-black),
+    2px 2px 0 var(--brand-deep);
   letter-spacing: 2px;
   text-align: center;
 }
 .tab-panel .subhead {
   font-family: var(--font-pixel);
   font-size: clamp(9px, 1vw, 11px);
-  color: var(--text-dim);
+  color: var(--p8-pink);
   letter-spacing: 3px;
   margin-bottom: 24px;
   text-align: center;
+  text-shadow: 2px 2px 0 var(--p8-black);
 }
 .tab-panel h3 {
   font-family: var(--font-pixel);
   font-size: clamp(11px, 1.3vw, 13px);
-  color: var(--brand);
+  color: var(--brand-bright);
   margin: 24px 0 12px;
   letter-spacing: 2px;
   text-align: center;
+  text-shadow: 2px 2px 0 var(--p8-black);
 }
 .tab-panel p,
 .tab-panel li {
@@ -407,12 +669,17 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
   display: grid;
   grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
   gap: 20px;
-  border: 3px solid var(--brand);
-  background: var(--bg-2);
+  border: none;
+  background: var(--p8-dark-blue);
   padding: 18px;
-  margin: 0 auto 24px;
+  margin: 12px auto 28px;
   max-width: 1000px;
-  box-shadow: 0 0 24px rgba(130,166,214,0.18);
+  /* Chunky PICO-8 outer frame: black > yellow > brand > black */
+  box-shadow:
+    0 0 0 3px var(--p8-black),
+    0 0 0 6px var(--p8-yellow),
+    0 0 0 9px var(--brand),
+    0 0 0 12px var(--p8-black);
 }
 .project-hero .shot {
   display: block;
@@ -461,15 +728,28 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
   justify-items: stretch;
 }
 .project-card {
-  border: 2px solid var(--panel-border);
-  background: var(--bg-2);
+  border: none;
+  background: var(--p8-dark-blue);
   padding: 12px;
   display: flex;
   flex-direction: column;
   gap: 10px;
-  transition: transform 120ms, border-color 120ms;
+  /* Chunky pixel frame: black > brand > black */
+  box-shadow:
+    0 0 0 3px var(--p8-black),
+    0 0 0 6px var(--brand),
+    0 0 0 9px var(--p8-black);
+  margin: 8px;
+  transition: transform 120ms steps(2, end), box-shadow 120ms;
 }
-.project-card:hover { transform: translate(-2px, -2px); border-color: var(--brand); }
+.project-card:hover {
+  transform: translate(-2px, -2px);
+  /* On hover: black > yellow > black (pop) */
+  box-shadow:
+    0 0 0 3px var(--p8-black),
+    0 0 0 6px var(--p8-yellow),
+    0 0 0 9px var(--p8-black);
+}
 .project-card .shot {
   display: block;
   width: 100%;
@@ -516,9 +796,15 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
   justify-content: center;
 }
 .skill-cat {
-  border: 2px solid var(--panel-border);
-  background: var(--bg-2);
+  border: none;
+  background: var(--p8-dark-blue);
   padding: 18px 20px;
+  /* Chunky pixel frame: black > brand > black */
+  box-shadow:
+    0 0 0 3px var(--p8-black),
+    0 0 0 6px var(--brand),
+    0 0 0 9px var(--p8-black);
+  margin: 8px;
 }
 .skill-cat .cat-head {
   display: flex;
@@ -585,12 +871,18 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
   box-shadow: 0 0 8px var(--brand);
 }
 .callout {
-  border: 2px solid var(--brand);
-  background: var(--bg-2);
+  border: none;
+  background: var(--p8-dark-blue);
   padding: 18px 20px;
-  margin: 20px auto 0;
+  margin: 28px auto 12px;
   max-width: 70ch;
   text-align: center;
+  /* Chunky pixel frame: black > pink > brand > black */
+  box-shadow:
+    0 0 0 3px var(--p8-black),
+    0 0 0 6px var(--p8-pink),
+    0 0 0 9px var(--brand),
+    0 0 0 12px var(--p8-black);
 }
 .callout .label {
   font-family: var(--font-pixel);
@@ -621,17 +913,25 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
   flex-direction: column;
   gap: 6px;
   padding: 18px 20px;
-  border: 2px solid var(--panel-border);
-  background: var(--bg-2);
+  border: none;
+  background: var(--p8-dark-blue);
   color: var(--text);
-  border-bottom: 2px solid var(--panel-border);
-  transition: transform 120ms, border-color 120ms, background 120ms;
+  /* Chunky pixel frame: black > brand > black */
+  box-shadow:
+    0 0 0 3px var(--p8-black),
+    0 0 0 6px var(--brand),
+    0 0 0 9px var(--p8-black);
+  margin: 8px;
+  transition: transform 120ms steps(2, end), background 120ms, box-shadow 120ms;
 }
 .contact-card:hover {
-  border-color: var(--brand);
   background: var(--bg-3);
   color: var(--text);
   transform: translate(-2px, -2px);
+  box-shadow:
+    0 0 0 3px var(--p8-black),
+    0 0 0 6px var(--p8-pink),
+    0 0 0 9px var(--p8-black);
 }
 .contact-card .label {
   font-family: var(--font-pixel);
@@ -645,12 +945,16 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
   word-break: break-all;
 }
 .recruiter-note {
-  border: 2px dashed var(--brand);
+  border: 3px dashed var(--p8-yellow);
   padding: 16px 20px;
-  background: rgba(130,166,214,0.06);
+  background: var(--p8-dark-blue);
   max-width: 80ch;
-  margin: 0 auto;
+  margin: 12px auto;
   text-align: center;
+  box-shadow:
+    0 0 0 3px var(--p8-black),
+    0 0 0 6px var(--brand),
+    0 0 0 9px var(--p8-black);
 }
 .recruiter-note .label {
   font-family: var(--font-pixel);

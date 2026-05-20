@@ -1,26 +1,14 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect } from 'react';
 
 /**
  * Title / main menu scene.
  *   - Big nameplate with rotating neon color cycle.
  *   - Tagline + skill chips strip.
  *   - Blinking PRESS START prompt.
- *   - Decorative floating sprite field.
  *
  * Visitor advances to the GameScene with Enter, Space, or click.
  */
 export default function TitleScene({ onStart }) {
-  // Memoize sprite positions so they don't re-randomize on re-render
-  const sprites = useMemo(
-    () =>
-      Array.from({ length: 18 }, (_, i) => ({
-        left: `${Math.random() * 100}%`,
-        top: `${60 + Math.random() * 40}%`,
-        delay: `${(i * 0.6).toFixed(2)}s`,
-      })),
-    [],
-  );
-
   useEffect(() => {
     const onKey = (e) => {
       if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') {
@@ -39,12 +27,6 @@ export default function TitleScene({ onStart }) {
       aria-label="Main menu"
       onClick={onStart}
     >
-      <div className="sprite-field" aria-hidden="true">
-        {sprites.map((s, i) => (
-          <span key={i} style={{ left: s.left, top: s.top, animationDelay: s.delay }} />
-        ))}
-      </div>
-
       <img src="/rivaroni-pixelLogo.svg" alt="" className="logo" aria-hidden="true" />
       <div className="studio-mark">RIVARONI STUDIOS</div>
 
