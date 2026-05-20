@@ -663,15 +663,17 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
 /* =========================================================
    STAGE SELECT (Projects)
    ========================================================= */
-.stage-select { display: flex; flex-direction: column; gap: 16px; height: 100%; }
+.stage-select { display: flex; flex-direction: column; gap: 10px; height: 100%; }
 .stage-select-head {
   display: flex;
   align-items: baseline;
   gap: 16px;
   justify-content: center;
   flex-wrap: wrap;
+  margin-bottom: 0;
 }
 .stage-select-head .subhead { margin: 0; }
+.stage-select-head h2 { margin-bottom: 0 !important; }
 
 .stage-select-grid {
   display: grid;
@@ -898,10 +900,10 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
 .stage-stats .stat-label { min-width: 0 !important; }
 .stage-stats .stat-label {
   font-family: var(--font-pixel);
-  font-size: 9px;
+  font-size: 8px;
   color: var(--brand);
-  letter-spacing: 2px;
-  min-width: 70px;
+  letter-spacing: 1.5px;
+  min-width: 0;
 }
 .stage-stats .stat-value { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .stage-stars { display: inline-flex; gap: 2px; }
@@ -922,21 +924,24 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
   padding: 2px 6px;
 }
 .stage-blurb {
-  font-size: clamp(17px, 1.5vw, 21px) !important;
+  font-size: clamp(13px, 1.15vw, 16px) !important;
   color: var(--text) !important;
+  line-height: 1.35 !important;
+  max-width: 60ch;
+  margin: 0 auto !important;
 }
-.stage-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 4px; justify-content: center; }
+.stage-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 2px; justify-content: center; }
 .stage-btn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   font-family: var(--font-pixel);
-  font-size: 11px;
+  font-size: 10px;
   letter-spacing: 1.5px;
-  padding: 10px 14px;
+  padding: 8px 12px;
   color: var(--brand-bright);
   border: 2px solid var(--brand);
-  border-bottom: 4px solid var(--brand-deep);
+  border-bottom: 3px solid var(--brand-deep);
   background: var(--bg-1);
   transition: transform 80ms, background 120ms, color 120ms;
 }
@@ -1775,15 +1780,15 @@ body:not(.cabinet-fullscreen) canvas {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
+  gap: 8px;
   font-family: var(--font-pixel);
-  font-size: clamp(13px, 1.6vw, 18px);
-  letter-spacing: 3px;
-  padding: 14px 22px;
+  font-size: clamp(11px, 1.3vw, 14px);
+  letter-spacing: 2.5px;
+  padding: 10px 18px;
   color: var(--bg-0);
   background: var(--accent-yellow);
   border: 3px solid var(--accent-yellow);
-  border-bottom: 6px solid #b89a26;
+  border-bottom: 5px solid #b89a26;
   box-shadow: 0 0 20px rgba(249,214,90,0.55);
   cursor: pointer;
   overflow: hidden;
