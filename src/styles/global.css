@@ -168,23 +168,94 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
 }
 
 /* Scene transition wrapper */
-.scene-enter, .scene-exit {
+/* =========================================================
+   Ravioli iris-wipe scene transition
+   ---------------------------------------------------------
+   .scene-stage     — positioning host for the scene + overlay
+   .ravioli-iris    — solid black <div> covering the full CRT,
+                       with a CSS mask built from two layers:
+                         (1) a full-bleed solid layer (visible)
+                         (2) the ravioli PNG (subtracted = hole)
+                       So the PNG's opaque pixels become a
+                       ravioli-shaped CUTOUT in the black overlay.
+                       The hole's size is driven by mask-size on
+                       the PNG layer; we animate that to grow or
+                       shrink the iris.
+   Phases:
+     .is-idle      — overlay hidden, no compositing cost
+     .is-closing   — cutout shrinks huge → 0 (cover old scene)
+     .is-opening   — cutout grows 0 → huge (reveal new scene)
+   ========================================================= */
+.ravioli-iris {
   position: absolute;
   inset: 0;
-  transform-origin: center;
+  pointer-events: none;
+  z-index: 9;
+  background: #000;
+
+  /* Two stacked mask layers, composited so the PNG SUBTRACTS from
+     the solid layer — the PNG's opaque ravioli becomes a hole.
+     Both -webkit- and standard properties are set because Safari
+     still needs the prefix for mask-composite.                   */
+  -webkit-mask-image:
+    linear-gradient(#000, #000),
+    url('/rivaroni-raviolipixelLogo.png');
+          mask-image:
+    linear-gradient(#000, #000),
+    url('/rivaroni-raviolipixelLogo.png');
+  -webkit-mask-repeat: no-repeat, no-repeat;
+          mask-repeat: no-repeat, no-repeat;
+  -webkit-mask-position: center, center;
+          mask-position: center, center;
+  /* Layer 1 always covers the whole div; layer 2 (the ravioli PNG)
+     starts at 600% — much larger than the CRT — so initially the
+     hole covers everything and the overlay is fully transparent. */
+  -webkit-mask-size: 100% 100%, var(--iris-size, 600%);
+          mask-size: 100% 100%, var(--iris-size, 600%);
+  /* PNG is rendered at low source resolution — keep its pixel
+     edges crisp when scaled up.                                  */
+  image-rendering: pixelated;
+  /* Composite: subtract the ravioli (layer 2) FROM the solid
+     gradient (layer 1). Webkit's `destination-out` keeps the
+     destination (layer 1) where the source (layer 2) is absent,
+     i.e. solid everywhere EXCEPT inside the ravioli — that's
+     exactly the cutout. Standard `mask-composite: exclude` gives
+     the same visual result here because the gradient is fully
+     opaque everywhere and the ravioli is the only "subtractor". */
+  -webkit-mask-composite: destination-out;
+          mask-composite: exclude;
+  will-change: mask-size;
 }
-.scene-enter { animation: scene-enter 380ms cubic-bezier(0.2,0.7,0.2,1) both; }
-.scene-exit  { animation: scene-exit  280ms cubic-bezier(0.7,0.2,0.9,0.4) both; }
-@keyframes scene-enter {
-  0%   { opacity: 0; transform: scaleY(0.02); filter: blur(2px) brightness(2); }
-  50%  { opacity: 1; transform: scaleY(0.02); }
-  60%  { transform: scaleY(1.02); }
-  100% { opacity: 1; transform: scaleY(1); filter: blur(0) brightness(1); }
+.ravioli-iris.is-idle { display: none; }
+
+/* ----- HOLD (between exit and enter): screen stays fully black ----
+   The cutout is fully shrunk (0%), so the solid black overlay covers
+   the entire CRT for the hold beat. No animation — just a static
+   freeze-frame between the closing and opening wipes.            */
+.ravioli-iris.is-held {
+  -webkit-mask-size: 100% 100%, 0%;
+          mask-size: 100% 100%, 0%;
 }
-@keyframes scene-exit {
-  0%   { opacity: 1; transform: scaleY(1); filter: blur(0); }
-  60%  { transform: scaleY(1.02); }
-  100% { opacity: 0; transform: scaleY(0.01); filter: blur(2px) brightness(2); }
+
+/* ----- CLOSING (exit): cutout shrinks, covering the old scene -----
+   The PNG mask layer shrinks from 600% → 0%, so the ravioli hole
+   in the black overlay closes down to nothing. Stepped timing
+   keeps the motion chunky pixel-art rather than smooth.         */
+.ravioli-iris.is-closing {
+  animation: iris-close 600ms steps(12, end) forwards;
+}
+@keyframes iris-close {
+  0%   { -webkit-mask-size: 100% 100%, 600%; mask-size: 100% 100%, 600%; }
+  100% { -webkit-mask-size: 100% 100%, 0%;   mask-size: 100% 100%, 0%;   }
+}
+
+/* ----- OPENING (enter): cutout grows back, revealing new scene ---- */
+.ravioli-iris.is-opening {
+  animation: iris-open 600ms steps(12, end) forwards;
+}
+@keyframes iris-open {
+  0%   { -webkit-mask-size: 100% 100%, 0%;   mask-size: 100% 100%, 0%;   }
+  100% { -webkit-mask-size: 100% 100%, 600%; mask-size: 100% 100%, 600%; }
 }
 
 .tab-enter { animation: tab-enter 220ms ease-out both; }
@@ -194,28 +265,42 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
 }
 
 /* =========================================================
-   Boot
+   Boot — full-screen frame-by-frame intro animation.
+   PNG frames live in /public/Rivaroni-Pixel-Animation. We pin
+   one <img> in the center of the CRT and swap its src each
+   frame. A black overlay fades off on mount so the intro
+   eases out of darkness instead of slamming on.
    ========================================================= */
-.boot {
+.boot.boot-anim {
   flex-direction: column;
-  align-items: flex-start;
-  justify-content: flex-start;
-  padding: clamp(16px, 4vw, 48px);
-  color: var(--accent-green);
-  font-family: var(--font-terminal);
-  font-size: clamp(18px, 2.2vw, 26px);
-  background: var(--bg-0);
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  background: #000;
+  overflow: hidden;
 }
-.boot pre { font-family: var(--font-terminal); white-space: pre-wrap; text-shadow: 0 0 6px rgba(57,255,20,0.4); }
-.boot .insert-coin {
-  margin-top: 24px;
-  font-family: var(--font-pixel);
-  font-size: clamp(14px, 2vw, 20px);
-  color: var(--accent-yellow);
-  text-shadow: 0 0 8px rgba(249,214,90,0.6);
+.boot-anim-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;
+  user-select: none;
+  pointer-events: none;
 }
-.boot .cursor { display: inline-block; width: 0.6ch; background: var(--accent-green); animation: blink 1s steps(2) infinite; }
-.boot .skip-hint { position: absolute; bottom: 16px; right: 24px; font-family: var(--font-pixel); font-size: 10px; color: var(--text-dim); }
+.boot-anim-fade {
+  position: absolute;
+  inset: 0;
+  background: #000;
+  opacity: 1;                  /* default = covering the screen */
+  transition: opacity 350ms ease-in-out;
+  pointer-events: none;
+}
+/* Toggled on after the first frame is loaded → fade-up reveals the
+   animation. Toggled off again at the end → fade-out wipes back to
+   pure black before the SceneTransition iris-wipes to the title. */
+.boot-anim-fade.is-faded { opacity: 0; }
 
 /* =========================================================
    Title / main menu — PICO-8 vibrant pixel-art style
@@ -350,48 +435,120 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
 .title-scene .skill-strip span:nth-child(6) { background: var(--brand-bright); color: var(--p8-dark-blue); }
 .title-scene .skill-strip span:nth-child(7) { background: var(--p8-red); color: var(--p8-white); }
 
+/* ====== PRESS START — chunky, beggin'-to-be-clicked arcade button ======
+   Layered to feel like a real physical arcade key:
+     • Top face: yellow→orange→pink rotating fill, white inset highlight
+       (top-edge gradient via background-image) so the cap looks rounded.
+     • Sides: 12px brand-blue "skirt" under the cap (looks like the
+       button's depth), capped with a chunky black outline on all sides
+       AND on the bottom of the skirt → the whole thing reads as a 3D
+       prop hovering above the screen.
+     • Glow ring: a slow expanding/contracting outline pulse around the
+       button (see ::after) so it visibly says "interact with me".
+     • Hover: lifts 2px, skirt shortens, slight cursor highlight.
+     • Active: SLAMS down 10px into the skirt with a fast steps() snap,
+       cap shifts to brighter color, brief flash animation kicks in.
+     • Focus-visible: same lift as hover so keyboard users get feedback. */
 .title-scene .press-start {
-  margin-top: 18px;
+  position: relative;
+  margin-top: 24px;
   font-family: var(--font-pixel);
-  font-size: clamp(14px, 2.2vw, 22px);
+  font-size: clamp(16px, 2.4vw, 24px);
+  letter-spacing: 2px;
   color: var(--p8-black);
-  background: var(--p8-yellow);
-  text-shadow: none;
-  padding: 14px 28px;
+  background-color: var(--p8-yellow);
+  /* Linear gradient overlay: light highlight on the top 35%, subtle
+     darken on the bottom 30%. Reads as a rounded plastic cap. */
+  background-image: linear-gradient(
+    to bottom,
+    rgba(255, 255, 255, 0.55) 0%,
+    rgba(255, 255, 255, 0.20) 32%,
+    rgba(0,   0,   0,   0)   55%,
+    rgba(0,   0,   0,   0.18) 100%
+  );
+  text-shadow:
+    1px 1px 0 var(--p8-white),
+    2px 2px 0 rgba(0, 0, 0, 0.35);
+  padding: 16px 34px;
   border: none;
-  /* PICO-8 outset block: black outline + brand-blue undershadow */
+  cursor: pointer;
+  user-select: none;
+  /* PICO-8 outset block: thick black outline + brand-blue skirt
+     + final black underline that suggests the button's base. */
   box-shadow:
     0 -4px 0 0 var(--p8-black),
     0  4px 0 0 var(--p8-black),
    -4px 0 0 0 var(--p8-black),
     4px 0 0 0 var(--p8-black),
-    0 8px 0 0 var(--brand),
-    0 12px 0 0 var(--p8-black);
+    0 10px 0 0 var(--brand),
+    0 14px 0 0 var(--p8-black);
   transform: translateY(0);
-  transition: transform 80ms steps(2, end), background 80ms;
-  animation: press-start-pulse 0.9s steps(2, end) infinite;
+  transition:
+    transform 60ms steps(2, end),
+    box-shadow 60ms steps(2, end),
+    background-color 100ms;
+  animation: press-start-pulse 1.2s steps(3, end) infinite;
 }
+/* Top-face color cycle — three palette stops so it reads as a
+   marquee bulb cycling, not just yellow→orange flicker. */
 @keyframes press-start-pulse {
-  0%, 100% { background: var(--p8-yellow); }
-  50%      { background: var(--p8-orange); }
+  0%, 100% { background-color: var(--p8-yellow); }
+  33%      { background-color: var(--p8-orange); }
+  66%      { background-color: var(--p8-pink);   }
 }
-.title-scene .press-start:hover {
-  transform: translateY(2px);
+
+/* Outer "begging to be clicked" glow ring — a black outline sitting
+   3px outside the button that grows/shrinks in chunky steps so the
+   eye is drawn to it. Pointer-events none so it never blocks clicks. */
+.title-scene .press-start::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border: 3px solid var(--p8-black);
+  box-shadow: 0 0 0 0 var(--brand-bright);
+  pointer-events: none;
+  animation: press-start-ring 1.4s steps(4, end) infinite;
+}
+@keyframes press-start-ring {
+  0%   { box-shadow: 0 0 0 0  var(--brand-bright); opacity: 0.9; }
+  50%  { box-shadow: 0 0 0 6px var(--brand-bright); opacity: 0.0; }
+  100% { box-shadow: 0 0 0 0  var(--brand-bright); opacity: 0.9; }
+}
+
+/* HOVER — cap lifts 2px, skirt shortens 2px (matches), cursor changes. */
+.title-scene .press-start:hover,
+.title-scene .press-start:focus-visible {
+  outline: none;
+  transform: translateY(-2px);
   box-shadow:
     0 -4px 0 0 var(--p8-black),
     0  4px 0 0 var(--p8-black),
    -4px 0 0 0 var(--p8-black),
     4px 0 0 0 var(--p8-black),
-    0 6px 0 0 var(--brand),
-    0 10px 0 0 var(--p8-black);
+    0 12px 0 0 var(--brand),
+    0 16px 0 0 var(--p8-black);
 }
+
+/* ACTIVE — full slam into the skirt. Cap drops 10px so it visually
+   "lands" against the brand-blue base. Color jumps to bright accent
+   and a brief flash animation pings on top. */
 .title-scene .press-start:active {
-  transform: translateY(8px);
+  transform: translateY(10px);
+  background-color: var(--p8-white);
+  animation: press-start-pulse 1.2s steps(3, end) infinite,
+             press-start-flash 220ms steps(4, end) 1;
   box-shadow:
     0 -4px 0 0 var(--p8-black),
     0  4px 0 0 var(--p8-black),
    -4px 0 0 0 var(--p8-black),
-    4px 0 0 0 var(--p8-black);
+    4px 0 0 0 var(--p8-black),
+    0 0 0 0 var(--brand),       /* skirt collapsed */
+    0 4px 0 0 var(--p8-black);
+}
+/* Quick white flash on the cap when slammed — feels satisfying. */
+@keyframes press-start-flash {
+  0%   { filter: brightness(2.0) saturate(0.5); }
+  100% { filter: brightness(1.0) saturate(1.0); }
 }
 .title-scene .hint {
   font-family: var(--font-pixel);
@@ -408,86 +565,142 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
 }
 
 /* =========================================================
-   Sprite field — pixel-art RAVIOLI scattered across the lower
-   half of the title screen. Each ravioli is a true pixel-art
-   sprite drawn as an inline SVG: scalloped/crimped fork-pressed
-   edge, two-tone pasta dough, a darker filling oval visible in
-   the center, and a white shine pixel in the upper-left. They
-   wobble, tumble, jiggle, and spin around the field.
+   Title scene — retro arcade intro animations.
+   Everything starts offscreen / invisible and is driven in
+   with stepped keyframes (no smooth easing → reads as 8/16-bit
+   sprite motion). Each element waits its turn via delay so the
+   whole sequence cascades: name → chips → button → hint.
    ========================================================= */
-.sprite-field { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 2; }
 
-.sprite-field span {
-  position: absolute;
-  width: 32px; height: 32px;
-  image-rendering: pixelated;
-  image-rendering: crisp-edges;
-  background-repeat: no-repeat;
-  background-position: center;
-  background-size: contain;
-  filter: drop-shadow(2px 2px 0 rgba(0,0,0,0.55));
-  animation: ravioli-wobble 1.6s steps(4, end) infinite;
-  transform-origin: center;
-  /* Default: classic golden pasta-dough ravioli — pillow shape with
-     scalloped/crimped edges, a clear filling bump in the center, and
-     a tiny shine highlight. Drawn at 16x16 px — every visible pixel
-     is intentional pixel art. Construction order: black silhouette,
-     then dough body, then filling, then shine, then black scallop
-     notches on the perimeter to read as fork crimps.                 */
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'><rect x='3' y='2' width='10' height='12' fill='%23000000'/><rect x='2' y='3' width='12' height='10' fill='%23000000'/><rect x='1' y='5' width='14' height='6' fill='%23000000'/><rect x='4' y='3' width='8' height='10' fill='%23FFCC4D'/><rect x='3' y='4' width='10' height='8' fill='%23FFCC4D'/><rect x='2' y='6' width='12' height='4' fill='%23FFCC4D'/><rect x='4' y='4' width='8' height='1' fill='%23FFEC27'/><rect x='3' y='5' width='10' height='1' fill='%23FFEC27'/><rect x='2' y='7' width='1' height='2' fill='%23FFEC27'/><rect x='5' y='6' width='6' height='4' fill='%23FF6B35'/><rect x='6' y='5' width='4' height='6' fill='%23FF6B35'/><rect x='6' y='6' width='4' height='4' fill='%23FF004D'/><rect x='6' y='6' width='1' height='1' fill='%23FFF1E8'/><rect x='3' y='2' width='1' height='1' fill='%23FFCC4D'/><rect x='5' y='2' width='1' height='1' fill='%23FFCC4D'/><rect x='7' y='2' width='1' height='1' fill='%23FFCC4D'/><rect x='9' y='2' width='1' height='1' fill='%23FFCC4D'/><rect x='11' y='2' width='1' height='1' fill='%23FFCC4D'/><rect x='3' y='13' width='1' height='1' fill='%23FFCC4D'/><rect x='5' y='13' width='1' height='1' fill='%23FFCC4D'/><rect x='7' y='13' width='1' height='1' fill='%23FFCC4D'/><rect x='9' y='13' width='1' height='1' fill='%23FFCC4D'/><rect x='11' y='13' width='1' height='1' fill='%23FFCC4D'/><rect x='1' y='6' width='1' height='1' fill='%23000000'/><rect x='1' y='8' width='1' height='1' fill='%23000000'/><rect x='1' y='10' width='1' height='1' fill='%23000000'/><rect x='14' y='6' width='1' height='1' fill='%23000000'/><rect x='14' y='8' width='1' height='1' fill='%23000000'/><rect x='14' y='10' width='1' height='1' fill='%23000000'/></svg>");
+/* NAMEPLATE — falls in chunk-by-chunk like a 16-bit drop animation,
+   then sits and pulses between normal and big size. We use
+   `steps(1, end)` on the drop and pulse so every frame is a
+   discrete pose (no smooth interpolation). The glowing color cycle
+   from .color-cycle continues to drive `color`, unaffected.
+   --------------------------------------------------------------
+   drop-in:   ~960ms one-shot, 8 discrete y-positions snapping down
+              with a small overshoot/settle at the bottom.
+   pulse:     after drop-in finishes, swap to a 1.6s infinite loop
+              that flips between scale(1) and scale(1.15) in 4 chunky
+              steps — the title visibly throbs without easing. */
+/* Stack three animations on the nameplate at once:
+     1. title-drop   — one-shot chunky drop from above
+     2. title-pulse  — smooth size pulse on a loop after the drop
+     3. color-cycle  — the stepped PICO-8 palette cycle (must be
+        re-declared here because the .drop-in rule's `animation`
+        shorthand otherwise blows away .color-cycle's declaration).
+   Each animation gets its own duration/timing/delay/iteration via
+   the comma-separated multi-animation syntax. */
+.title-scene .nameplate.drop-in {
+  display: inline-block;          /* let transform-origin / scale work */
+  transform-origin: 50% 50%;
+  animation:
+    title-drop  960ms steps(1, end) 0ms 1        both,
+    title-pulse 2.8s  steps(6, end) 960ms infinite,
+    color-cycle 1.6s  steps(5, end) 0ms infinite;
+}
+@keyframes title-drop {
+  0%   { transform: translateY(-260%); opacity: 0; }
+  5%   { transform: translateY(-260%); opacity: 1; }   /* sprite "spawn" flash */
+  15%  { transform: translateY(-200%); }
+  25%  { transform: translateY(-150%); }
+  40%  { transform: translateY(-100%); }
+  55%  { transform: translateY(-60%);  }
+  70%  { transform: translateY(-25%);  }
+  82%  { transform: translateY(10%);   }   /* overshoot past resting */
+  91%  { transform: translateY(-6%);   }   /* small rebound up */
+  100% { transform: translateY(0);     }
+}
+/* Choppy stepped pulse — 6 discrete sizes per cycle, no smoothing.
+   Each "thump" holds for ~233ms (1.4s / 6) before snapping to the
+   next pose. Range goes small → big → small with one extra big
+   beat so it punches twice rather than breathing once. */
+@keyframes title-pulse {
+  0%    { transform: scale(1.00); }   /* small */
+  16.6% { transform: scale(1.05); }   /* mid */
+  33.3% { transform: scale(1.16); }   /* big   ← first thump */
+  50%   { transform: scale(1.02); }   /* drop  */
+  66.6% { transform: scale(1.14); }   /* big   ← second thump */
+  83.3% { transform: scale(1.05); }   /* mid */
+  100%  { transform: scale(1.00); }   /* small */
 }
 
-/* Color variants — each variant uses a tinted SVG. The shape, crimp
-   pattern, shine, and outline stay identical so they read as the
-   same kind of pasta in different flavors.                            */
-.sprite-field span:nth-child(3n) {
-  /* Spinach/green ravioli — dough tinted with herbs, red filling */
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'><rect x='3' y='2' width='10' height='12' fill='%23000000'/><rect x='2' y='3' width='12' height='10' fill='%23000000'/><rect x='1' y='5' width='14' height='6' fill='%23000000'/><rect x='4' y='3' width='8' height='10' fill='%2300E436'/><rect x='3' y='4' width='10' height='8' fill='%2300E436'/><rect x='2' y='6' width='12' height='4' fill='%2300E436'/><rect x='4' y='4' width='8' height='1' fill='%2329ADFF'/><rect x='3' y='5' width='10' height='1' fill='%2329ADFF'/><rect x='2' y='7' width='1' height='2' fill='%2329ADFF'/><rect x='5' y='6' width='6' height='4' fill='%23FF6B35'/><rect x='6' y='5' width='4' height='6' fill='%23FF6B35'/><rect x='6' y='6' width='4' height='4' fill='%23FF004D'/><rect x='6' y='6' width='1' height='1' fill='%23FFF1E8'/><rect x='3' y='2' width='1' height='1' fill='%2300E436'/><rect x='5' y='2' width='1' height='1' fill='%2300E436'/><rect x='7' y='2' width='1' height='1' fill='%2300E436'/><rect x='9' y='2' width='1' height='1' fill='%2300E436'/><rect x='11' y='2' width='1' height='1' fill='%2300E436'/><rect x='3' y='13' width='1' height='1' fill='%2300E436'/><rect x='5' y='13' width='1' height='1' fill='%2300E436'/><rect x='7' y='13' width='1' height='1' fill='%2300E436'/><rect x='9' y='13' width='1' height='1' fill='%2300E436'/><rect x='11' y='13' width='1' height='1' fill='%2300E436'/><rect x='1' y='6' width='1' height='1' fill='%23000000'/><rect x='1' y='8' width='1' height='1' fill='%23000000'/><rect x='1' y='10' width='1' height='1' fill='%23000000'/><rect x='14' y='6' width='1' height='1' fill='%23000000'/><rect x='14' y='8' width='1' height='1' fill='%23000000'/><rect x='14' y='10' width='1' height='1' fill='%23000000'/></svg>");
+/* SKILL CHIPS — each chip stamps in with a 3-frame stepped scale:
+   nothing → giant → snap to size. They cascade via per-chip
+   animation-delay set inline in TitleScene.jsx. */
+.title-scene .skill-strip span.pop-in {
+  opacity: 0;
+  transform: scale(0);
+  animation: chip-stamp 240ms steps(3, end) forwards;
 }
-.sprite-field span:nth-child(5n) {
-  /* Beet/pink ravioli — magenta dough, yellow cheese filling */
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'><rect x='3' y='2' width='10' height='12' fill='%23000000'/><rect x='2' y='3' width='12' height='10' fill='%23000000'/><rect x='1' y='5' width='14' height='6' fill='%23000000'/><rect x='4' y='3' width='8' height='10' fill='%23FF77A8'/><rect x='3' y='4' width='10' height='8' fill='%23FF77A8'/><rect x='2' y='6' width='12' height='4' fill='%23FF77A8'/><rect x='4' y='4' width='8' height='1' fill='%23FFCCAA'/><rect x='3' y='5' width='10' height='1' fill='%23FFCCAA'/><rect x='2' y='7' width='1' height='2' fill='%23FFCCAA'/><rect x='5' y='6' width='6' height='4' fill='%23FFA300'/><rect x='6' y='5' width='4' height='6' fill='%23FFA300'/><rect x='6' y='6' width='4' height='4' fill='%23FFEC27'/><rect x='6' y='6' width='1' height='1' fill='%23FFF1E8'/><rect x='3' y='2' width='1' height='1' fill='%23FF77A8'/><rect x='5' y='2' width='1' height='1' fill='%23FF77A8'/><rect x='7' y='2' width='1' height='1' fill='%23FF77A8'/><rect x='9' y='2' width='1' height='1' fill='%23FF77A8'/><rect x='11' y='2' width='1' height='1' fill='%23FF77A8'/><rect x='3' y='13' width='1' height='1' fill='%23FF77A8'/><rect x='5' y='13' width='1' height='1' fill='%23FF77A8'/><rect x='7' y='13' width='1' height='1' fill='%23FF77A8'/><rect x='9' y='13' width='1' height='1' fill='%23FF77A8'/><rect x='11' y='13' width='1' height='1' fill='%23FF77A8'/><rect x='1' y='6' width='1' height='1' fill='%23000000'/><rect x='1' y='8' width='1' height='1' fill='%23000000'/><rect x='1' y='10' width='1' height='1' fill='%23000000'/><rect x='14' y='6' width='1' height='1' fill='%23000000'/><rect x='14' y='8' width='1' height='1' fill='%23000000'/><rect x='14' y='10' width='1' height='1' fill='%23000000'/></svg>");
-}
-.sprite-field span:nth-child(4n+1) {
-  /* Cornflower blue ravioli — brand-themed, deep-blue filling */
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'><rect x='3' y='2' width='10' height='12' fill='%23000000'/><rect x='2' y='3' width='12' height='10' fill='%23000000'/><rect x='1' y='5' width='14' height='6' fill='%23000000'/><rect x='4' y='3' width='8' height='10' fill='%23B4D0F0'/><rect x='3' y='4' width='10' height='8' fill='%23B4D0F0'/><rect x='2' y='6' width='12' height='4' fill='%23B4D0F0'/><rect x='4' y='4' width='8' height='1' fill='%23FFF1E8'/><rect x='3' y='5' width='10' height='1' fill='%23FFF1E8'/><rect x='2' y='7' width='1' height='2' fill='%23FFF1E8'/><rect x='5' y='6' width='6' height='4' fill='%2382A6D6'/><rect x='6' y='5' width='4' height='6' fill='%2382A6D6'/><rect x='6' y='6' width='4' height='4' fill='%235B7FB0'/><rect x='6' y='6' width='1' height='1' fill='%23FFF1E8'/><rect x='3' y='2' width='1' height='1' fill='%23B4D0F0'/><rect x='5' y='2' width='1' height='1' fill='%23B4D0F0'/><rect x='7' y='2' width='1' height='1' fill='%23B4D0F0'/><rect x='9' y='2' width='1' height='1' fill='%23B4D0F0'/><rect x='11' y='2' width='1' height='1' fill='%23B4D0F0'/><rect x='3' y='13' width='1' height='1' fill='%23B4D0F0'/><rect x='5' y='13' width='1' height='1' fill='%23B4D0F0'/><rect x='7' y='13' width='1' height='1' fill='%23B4D0F0'/><rect x='9' y='13' width='1' height='1' fill='%23B4D0F0'/><rect x='11' y='13' width='1' height='1' fill='%23B4D0F0'/><rect x='1' y='6' width='1' height='1' fill='%23000000'/><rect x='1' y='8' width='1' height='1' fill='%23000000'/><rect x='1' y='10' width='1' height='1' fill='%23000000'/><rect x='14' y='6' width='1' height='1' fill='%23000000'/><rect x='14' y='8' width='1' height='1' fill='%23000000'/><rect x='14' y='10' width='1' height='1' fill='%23000000'/></svg>");
+@keyframes chip-stamp {
+  0%   { opacity: 0; transform: scale(0)   rotate(-6deg); }
+  50%  { opacity: 1; transform: scale(1.4) rotate(3deg);  }
+  100% { opacity: 1; transform: scale(1)   rotate(0);     }
 }
 
-/* Animation variety — different children get different motion styles
-   so the whole field feels alive without looking synchronized.        */
-.sprite-field span:nth-child(2n)   { animation: ravioli-tumble 2.2s steps(8, end) infinite; }
-.sprite-field span:nth-child(3n)   { animation: ravioli-jiggle 1.4s steps(6, end) infinite; }
-.sprite-field span:nth-child(5n+1) { animation: ravioli-spin   2.8s steps(8, end) infinite; }
+/* PRESS START — waits for all chips to finish, then stamps in big.
+   Delay = nameplate (720) + last chip start (900 + 6*90 = 1440)
+   + chip duration (240) ≈ 1700ms after mount. */
+.title-scene .press-start.stamp-in {
+  opacity: 0;
+  transform: scale(0);
+  animation:
+    press-stamp 280ms steps(3, end) 1700ms forwards,
+    blink 1s steps(2) infinite 2000ms;     /* blink kicks in after stamp */
+}
+@keyframes press-stamp {
+  0%   { opacity: 0; transform: scale(0);   }
+  50%  { opacity: 1; transform: scale(1.5); }
+  75%  { opacity: 1; transform: scale(0.92);}
+  100% { opacity: 1; transform: scale(1);   }
+}
 
-/* Wobble: rocks left/right gently, like a pasta floating in broth */
-@keyframes ravioli-wobble {
-  0%   { transform: translateY(0)    rotate(-8deg); }
-  25%  { transform: translateY(-3px) rotate( 4deg); }
-  50%  { transform: translateY(-1px) rotate( 8deg); }
-  75%  { transform: translateY(-3px) rotate(-4deg); }
-  100% { transform: translateY(0)    rotate(-8deg); }
+/* HINT — quiet fade-in at the very end, no scale. */
+.title-scene .hint.fade-in-late {
+  opacity: 0;
+  animation: hint-fade-in 320ms steps(4, end) 2100ms forwards;
 }
-/* Tumble: full rotation with little hops */
-@keyframes ravioli-tumble {
-  0%   { transform: translateY(0)    rotate(  0deg); }
-  25%  { transform: translateY(-5px) rotate( 90deg); }
-  50%  { transform: translateY(0)    rotate(180deg); }
-  75%  { transform: translateY(-5px) rotate(270deg); }
-  100% { transform: translateY(0)    rotate(360deg); }
+@keyframes hint-fade-in {
+  0%   { opacity: 0; }
+  100% { opacity: 1; }
 }
-/* Jiggle: tight back-and-forth shake */
-@keyframes ravioli-jiggle {
-  0%, 100% { transform: translate(0, 0)    rotate(  0deg); }
-  20%      { transform: translate(-2px, 0) rotate( -6deg); }
-  40%      { transform: translate( 2px, -1px) rotate( 6deg); }
-  60%      { transform: translate(-2px, -2px) rotate(-4deg); }
-  80%      { transform: translate( 2px, -1px) rotate( 4deg); }
+
+/* SUBTITLE — "GAME DEV PORTFOLIO" sits directly under the nameplate.
+   Pixel-art chip styling (chunky black outline, brand-blue fill),
+   stepped fade-in once the name has landed so it appears as a single
+   solid block rather than smoothly easing on. */
+.title-scene .subtitle {
+  font-family: var(--font-pixel);
+  font-size: clamp(11px, 1.7vw, 16px);
+  letter-spacing: 3px;
+  color: var(--p8-white);
+  text-shadow:
+    2px 0 0 var(--p8-black),
+   -2px 0 0 var(--p8-black),
+    0 2px 0 var(--p8-black),
+    0 -2px 0 var(--p8-black),
+    2px 2px 0 var(--brand-deep);
+  background: var(--brand);
+  padding: 6px 14px;
+  margin-top: -4px;
+  box-shadow:
+    0 -3px 0 0 var(--p8-black),
+    0  3px 0 0 var(--p8-black),
+   -3px 0 0 0 var(--p8-black),
+    3px 0 0 0 var(--p8-black);
 }
-/* Spin: continuous rotation */
-@keyframes ravioli-spin {
-  0%   { transform: rotate(  0deg); }
-  100% { transform: rotate(360deg); }
+.title-scene .subtitle.fade-in-mid {
+  opacity: 0;
+  transform: scale(0.8);
+  animation: subtitle-pop 300ms steps(3, end) 720ms forwards;
 }
+@keyframes subtitle-pop {
+  0%   { opacity: 0; transform: scale(0.6); }
+  50%  { opacity: 1; transform: scale(1.12); }
+  100% { opacity: 1; transform: scale(1);    }
+}
+
 
 /* =========================================================
    Game scene / tabs

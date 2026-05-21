@@ -1,13 +1,23 @@
 import { useEffect } from 'react';
 
 /**
- * Title / main menu scene.
- *   - Big nameplate with rotating neon color cycle.
- *   - Tagline + skill chips strip.
- *   - Blinking PRESS START prompt.
+ * Title / main menu scene — retro arcade attract screen.
+ *
+ *   - "MICHAEL RIVERA" nameplate drops in from the top of the CRT
+ *     with a stepped, slightly bouncy landing.
+ *   - Skill chips pop in one at a time with a chunky stepped scale.
+ *   - PRESS START button stamps in last, then the BLINK takes over.
+ *   - Hint line fades in at the very end.
+ *
+ * Each element gets a CSS animation-delay so they sequence themselves
+ * without any JS timers — when the scene mounts, the animation chain
+ * just plays. SceneTransition keys the whole subtree on `sceneKey`,
+ * so coming back to title re-runs the intro.
  *
  * Visitor advances to the GameScene with Enter, Space, or click.
  */
+const SKILLS = ['UNITY', 'XCODE', 'C#', 'SWIFT', 'MOBILE', 'PC', 'WEB'];
+
 export default function TitleScene({ onStart }) {
   useEffect(() => {
     const onKey = (e) => {
@@ -27,35 +37,32 @@ export default function TitleScene({ onStart }) {
       aria-label="Main menu"
       onClick={onStart}
     >
-      <img src="/rivaroni-pixelLogo.svg" alt="" className="logo" aria-hidden="true" />
-      <div className="studio-mark">RIVARONI STUDIOS</div>
-
-      <div className="tagline">— PLAYER 1 READY —</div>
-
-      <h1 className="title-text nameplate color-cycle">
+      <h1 className="title-text nameplate color-cycle drop-in">
         MICHAEL<br />RIVERA
       </h1>
 
-      <div className="tagline">GAME DEVELOPER</div>
+      <div className="subtitle fade-in-mid">GAME DEV PORTFOLIO</div>
 
       <div className="skill-strip" aria-hidden="true">
-        <span>UNITY</span>
-        <span>XCODE</span>
-        <span>C#</span>
-        <span>SWIFT</span>
-        <span>MOBILE</span>
-        <span>PC</span>
-        <span>WEB</span>
+        {SKILLS.map((s, i) => (
+          <span
+            key={s}
+            className="pop-in"
+            style={{ animationDelay: `${900 + i * 90}ms` }}
+          >
+            {s}
+          </span>
+        ))}
       </div>
 
       <button
-        className="press-start blink"
+        className="press-start blink stamp-in"
         onClick={(e) => { e.stopPropagation(); onStart(); }}
       >
         ▶ PRESS START
       </button>
 
-      <div className="hint">ENTER / SPACE / CLICK</div>
+      <div className="hint fade-in-late">ENTER / SPACE / CLICK</div>
     </div>
   );
 }
