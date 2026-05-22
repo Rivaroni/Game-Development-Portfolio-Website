@@ -142,6 +142,14 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
   align-items: center;
   justify-content: center;
   padding: clamp(12px, 3vw, 32px);
+  /* The CRT host has rounded corners (90px / 70px) to sell the
+     curved-glass feel. Inheriting that radius here means every scene
+     (boot, title, game) — and any background/border they draw — clips
+     to the same curve instead of showing a sharp rectangle inside the
+     rounded screen. Fullscreen mode forces border-radius: 0 on the
+     host, which propagates through inherit. */
+  border-radius: inherit;
+  overflow: hidden;
 }
 
 .title-text {
@@ -340,16 +348,24 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
 }
 
 /* Brand-blue triple-pixel fence around the play area, like a PICO-8
-   tile-map border. Cornflower + deep brand layers + black.            */
+   tile-map border. Drawn as a real bordered ring (not inset shadows)
+   because actual `border` properties follow `border-radius` cleanly
+   around the CRT's rounded corners — inset box-shadows visibly fail
+   on heavily curved corners and end up cropped/invisible.
+   Three concentric stacked rings via outline + border + outline.     */
 .title-scene::before {
   content: '';
   position: absolute;
-  inset: 0;
+  inset: 4px;                          /* leave room outside for the outer black band */
   pointer-events: none;
+  border-radius: calc(90px - 4px) / calc(70px - 4px);
+  /* Middle brand-blue band */
+  border: 4px solid var(--brand);
+  /* Inner black band (just inside the brand-blue ring) */
   box-shadow:
     inset 0 0 0 4px var(--p8-black),
-    inset 0 0 0 8px var(--brand),
-    inset 0 0 0 12px var(--p8-black);
+    /* Outer black band (just outside the brand-blue ring) */
+    0 0 0 4px var(--p8-black);
   z-index: 1;
 }
 
