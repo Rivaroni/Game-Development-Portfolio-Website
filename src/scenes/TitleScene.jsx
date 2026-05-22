@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 /**
  * Title / main menu scene — retro arcade attract screen.
@@ -14,28 +14,50 @@ import { useEffect } from 'react';
  * just plays. SceneTransition keys the whole subtree on `sceneKey`,
  * so coming back to title re-runs the intro.
  *
- * Visitor advances to the GameScene with Enter, Space, or click.
+ * Advance: clicking the dome SELECT button on the cabinet dispatches
+ * an Enter key. We listen for it here, briefly toggle the button into
+ * its "pressed" pose so the user sees the tactile feedback, then call
+ * onStart() to begin the iris-wipe transition to GameScene.
  */
 const SKILLS = ['UNITY', 'XCODE', 'C#', 'SWIFT', 'MOBILE', 'PC', 'WEB'];
 
+// How long to hold the button in its pressed pose before advancing.
+// Long enough to read as a "click", short enough that the iris-wipe
+// still feels responsive.
+const PRESS_HOLD_MS = 140;
+
 export default function TitleScene({ onStart }) {
+  const [pressed, setPressed] = useState(false);
+  const advancingRef = useRef(false);
+
+  // Single source of truth for "user pressed start": flash the button
+  // pressed for PRESS_HOLD_MS, then advance. Idempotent — only the
+  // first call wins per mount so double-clicking can't fire twice.
+  const startWithFlash = () => {
+    if (advancingRef.current) return;
+    advancingRef.current = true;
+    setPressed(true);
+    setTimeout(() => onStart(), PRESS_HOLD_MS);
+  };
+
   useEffect(() => {
     const onKey = (e) => {
       if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') {
         e.preventDefault();
-        onStart();
+        startWithFlash();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onStart]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
     <div
       className="screen title-scene"
       role="region"
       aria-label="Main menu"
-      onClick={onStart}
+      onClick={startWithFlash}
     >
       <h1 className="title-text nameplate color-cycle drop-in">
         MICHAEL<br />RIVERA
@@ -56,8 +78,8 @@ export default function TitleScene({ onStart }) {
       </div>
 
       <button
-        className="press-start blink stamp-in"
-        onClick={(e) => { e.stopPropagation(); onStart(); }}
+        className={'press-start blink stamp-in' + (pressed ? ' is-pressed' : '')}
+        onClick={(e) => { e.stopPropagation(); startWithFlash(); }}
       >
         ▶ PRESS START
       </button>

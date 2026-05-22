@@ -318,7 +318,9 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
   text-align: center;
   /* White / light-gray axis-aligned PICO-8 checker tiles.
      Two layered linear-gradients at half-tile offsets give a perfectly
-     square grid that fills every pixel.                               */
+     square grid that fills every pixel. The whole grid drifts slowly
+     down-right (top-left → bottom-right corner) on a 28-second loop,
+     stepping one full tile (56px) per loop so playback is seamless. */
   background-color: var(--checker-a);
   background-image:
     linear-gradient(45deg, var(--checker-b) 25%, transparent 25%, transparent 75%, var(--checker-b) 75%),
@@ -327,6 +329,14 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
   background-position: 0 0, 28px 28px;
   image-rendering: pixelated;
   overflow: hidden;
+  animation: title-checker-drift 12s linear infinite;
+}
+/* Drift one full tile (56px) diagonally — the half-tile-offset
+   second layer drifts in lockstep (28→84), so both layers move
+   together and the grid wraps seamlessly at the end of each loop. */
+@keyframes title-checker-drift {
+  0%   { background-position: 0 0,       28px 28px; }
+  100% { background-position: 56px 56px, 84px 84px; }
 }
 
 /* Brand-blue triple-pixel fence around the play area, like a PICO-8
@@ -417,145 +427,113 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
    brand + vibrant accents so it reads as a rainbow inventory strip. */
 .title-scene .skill-strip span {
   padding: 8px 12px;
-  background: var(--p8-dark-blue);
+  background: var(--p8-dark-purple);
   color: var(--p8-white);
   border: none;
+  /* Hard 3px black border on all sides + a 3px dark-gray underline
+     "shelf" below — gives every chip a subtle 3D lift. */
   box-shadow:
     0 -3px 0 0 var(--p8-black),
     0  3px 0 0 var(--p8-black),
    -3px 0 0 0 var(--p8-black),
     3px 0 0 0 var(--p8-black),
-    0 3px 0 3px var(--brand-deep);
+    0 3px 0 3px var(--p8-dark-gray);
 }
-.title-scene .skill-strip span:nth-child(1) { background: var(--brand); }
-.title-scene .skill-strip span:nth-child(2) { background: var(--p8-yellow); color: var(--p8-black); }
-.title-scene .skill-strip span:nth-child(3) { background: var(--p8-pink); color: var(--p8-black); }
-.title-scene .skill-strip span:nth-child(4) { background: var(--p8-green); color: var(--p8-black); }
-.title-scene .skill-strip span:nth-child(5) { background: var(--p8-orange); color: var(--p8-black); }
-.title-scene .skill-strip span:nth-child(6) { background: var(--brand-bright); color: var(--p8-dark-blue); }
-.title-scene .skill-strip span:nth-child(7) { background: var(--p8-red); color: var(--p8-white); }
+/* Skill chip palette — pulled OFF of brand-blue so the only blue on
+   the title screen is the PRESS START button itself. Warm/green/
+   purple/peach mix complements the cornflower button. */
+.title-scene .skill-strip span:nth-child(1) { background: var(--p8-green);       color: var(--p8-black); }
+.title-scene .skill-strip span:nth-child(2) { background: var(--p8-yellow);      color: var(--p8-black); }
+.title-scene .skill-strip span:nth-child(3) { background: var(--p8-pink);        color: var(--p8-black); }
+.title-scene .skill-strip span:nth-child(4) { background: var(--p8-indigo);      color: var(--p8-white); }
+.title-scene .skill-strip span:nth-child(5) { background: var(--p8-orange);      color: var(--p8-black); }
+.title-scene .skill-strip span:nth-child(6) { background: var(--p8-dark-purple); color: var(--p8-white); }
+.title-scene .skill-strip span:nth-child(7) { background: var(--p8-red);         color: var(--p8-white); }
 
-/* ====== PRESS START — chunky, beggin'-to-be-clicked arcade button ======
-   Layered to feel like a real physical arcade key:
-     • Top face: yellow→orange→pink rotating fill, white inset highlight
-       (top-edge gradient via background-image) so the cap looks rounded.
-     • Sides: 12px brand-blue "skirt" under the cap (looks like the
-       button's depth), capped with a chunky black outline on all sides
-       AND on the bottom of the skirt → the whole thing reads as a 3D
-       prop hovering above the screen.
-     • Glow ring: a slow expanding/contracting outline pulse around the
-       button (see ::after) so it visibly says "interact with me".
-     • Hover: lifts 2px, skirt shortens, slight cursor highlight.
-     • Active: SLAMS down 10px into the skirt with a fast steps() snap,
-       cap shifts to brighter color, brief flash animation kicks in.
-     • Focus-visible: same lift as hover so keyboard users get feedback. */
+/* ====== PRESS START — flat pixel-art arcade button ======
+   No gradients, no sheen, no smooth shading. Just blocks of solid
+   palette color and chunky pixel borders, the way NES/SNES UI did
+   raised buttons: light highlight on top+left, dark shadow on
+   bottom+right, all done with stacked single-pixel inset shadows.
+   On press, the highlights and shadow swap and the button visibly
+   pushes into the screen — classic "depressed switch" look. */
 .title-scene .press-start {
   position: relative;
-  margin-top: 24px;
+  margin-top: 22px;
   font-family: var(--font-pixel);
-  font-size: clamp(16px, 2.4vw, 24px);
+  font-size: clamp(14px, 2vw, 20px);
   letter-spacing: 2px;
-  color: var(--p8-black);
-  background-color: var(--p8-yellow);
-  /* Linear gradient overlay: light highlight on the top 35%, subtle
-     darken on the bottom 30%. Reads as a rounded plastic cap. */
-  background-image: linear-gradient(
-    to bottom,
-    rgba(255, 255, 255, 0.55) 0%,
-    rgba(255, 255, 255, 0.20) 32%,
-    rgba(0,   0,   0,   0)   55%,
-    rgba(0,   0,   0,   0.18) 100%
-  );
+  color: var(--p8-white);
+  background: var(--brand);
   text-shadow:
-    1px 1px 0 var(--p8-white),
-    2px 2px 0 rgba(0, 0, 0, 0.35);
-  padding: 16px 34px;
+    1px 1px 0 var(--p8-black),
+    2px 2px 0 var(--brand-deep);
+  padding: 14px 32px;
   border: none;
   cursor: pointer;
   user-select: none;
-  /* PICO-8 outset block: thick black outline + brand-blue skirt
-     + final black underline that suggests the button's base. */
+  /* Pixel-bevel:
+       inset light highlight (top + left)  → brand-bright cyan
+       inset dark shadow    (bottom + right) → brand-deep navy
+       outer hard black border on all 4 sides
+       extra black "drop" 4px below = 3D lift on a flat color block.
+     All shadows are 0-blur so edges stay pixel-sharp. */
   box-shadow:
-    0 -4px 0 0 var(--p8-black),
-    0  4px 0 0 var(--p8-black),
-   -4px 0 0 0 var(--p8-black),
-    4px 0 0 0 var(--p8-black),
-    0 10px 0 0 var(--brand),
-    0 14px 0 0 var(--p8-black);
+     inset  4px  4px 0 0 var(--brand-bright),
+     inset -4px -4px 0 0 var(--brand-deep),
+     0 -3px 0 0 var(--p8-black),
+     0  3px 0 0 var(--p8-black),
+    -3px 0 0 0 var(--p8-black),
+     3px 0 0 0 var(--p8-black),
+     0 7px 0 0 var(--p8-black);     /* drop shadow = "raised" hint */
   transform: translateY(0);
   transition:
-    transform 60ms steps(2, end),
-    box-shadow 60ms steps(2, end),
-    background-color 100ms;
-  animation: press-start-pulse 1.2s steps(3, end) infinite;
-}
-/* Top-face color cycle — three palette stops so it reads as a
-   marquee bulb cycling, not just yellow→orange flicker. */
-@keyframes press-start-pulse {
-  0%, 100% { background-color: var(--p8-yellow); }
-  33%      { background-color: var(--p8-orange); }
-  66%      { background-color: var(--p8-pink);   }
+    transform 50ms steps(1, end),
+    box-shadow 50ms steps(1, end),
+    background-color 0ms;
 }
 
-/* Outer "begging to be clicked" glow ring — a black outline sitting
-   3px outside the button that grows/shrinks in chunky steps so the
-   eye is drawn to it. Pointer-events none so it never blocks clicks. */
-.title-scene .press-start::after {
-  content: '';
-  position: absolute;
-  inset: -3px;
-  border: 3px solid var(--p8-black);
-  box-shadow: 0 0 0 0 var(--brand-bright);
-  pointer-events: none;
-  animation: press-start-ring 1.4s steps(4, end) infinite;
-}
-@keyframes press-start-ring {
-  0%   { box-shadow: 0 0 0 0  var(--brand-bright); opacity: 0.9; }
-  50%  { box-shadow: 0 0 0 6px var(--brand-bright); opacity: 0.0; }
-  100% { box-shadow: 0 0 0 0  var(--brand-bright); opacity: 0.9; }
-}
-
-/* HOVER — cap lifts 2px, skirt shortens 2px (matches), cursor changes. */
+/* HOVER — solid color shift only, no movement. The pixel bevel keeps
+   reading clearly because nothing soft-fades. */
 .title-scene .press-start:hover,
 .title-scene .press-start:focus-visible {
   outline: none;
-  transform: translateY(-2px);
-  box-shadow:
-    0 -4px 0 0 var(--p8-black),
-    0  4px 0 0 var(--p8-black),
-   -4px 0 0 0 var(--p8-black),
-    4px 0 0 0 var(--p8-black),
-    0 12px 0 0 var(--brand),
-    0 16px 0 0 var(--p8-black);
+  background: var(--brand-bright);
+  color: var(--p8-black);
 }
 
-/* ACTIVE — full slam into the skirt. Cap drops 10px so it visually
-   "lands" against the brand-blue base. Color jumps to bright accent
-   and a brief flash animation pings on top. */
-.title-scene .press-start:active {
-  transform: translateY(10px);
-  background-color: var(--p8-white);
-  animation: press-start-pulse 1.2s steps(3, end) infinite,
-             press-start-flash 220ms steps(4, end) 1;
+/* ACTIVE — depressed switch. The bevel swaps so the highlight is now
+   on bottom+right and shadow is on top+left (looks pushed in), the
+   drop shadow collapses, and the whole button slides down 4px so the
+   click visibly slams. Brief flash via brightness filter.
+   `.is-pressed` mirrors :active — toggled by TitleScene whenever the
+   user advances via Enter / Space (e.g. clicking the cabinet SELECT
+   dome) so the button visibly animates even without a mouse click. */
+.title-scene .press-start:active,
+.title-scene .press-start.is-pressed {
+  background: var(--brand-bright);
+  color: var(--p8-black);
+  transform: translateY(4px);
   box-shadow:
-    0 -4px 0 0 var(--p8-black),
-    0  4px 0 0 var(--p8-black),
-   -4px 0 0 0 var(--p8-black),
-    4px 0 0 0 var(--p8-black),
-    0 0 0 0 var(--brand),       /* skirt collapsed */
-    0 4px 0 0 var(--p8-black);
+     inset -4px -4px 0 0 var(--brand-bright),
+     inset  4px  4px 0 0 var(--brand-deep),
+     0 -3px 0 0 var(--p8-black),
+     0  3px 0 0 var(--p8-black),
+    -3px 0 0 0 var(--p8-black),
+     3px 0 0 0 var(--p8-black),
+     0 0 0 0 var(--p8-black);     /* drop shadow collapsed */
+  animation: press-start-flash 180ms steps(3, end) 1;
 }
-/* Quick white flash on the cap when slammed — feels satisfying. */
 @keyframes press-start-flash {
-  0%   { filter: brightness(2.0) saturate(0.5); }
-  100% { filter: brightness(1.0) saturate(1.0); }
+  0%   { filter: brightness(1.8); }
+  100% { filter: brightness(1.0); }
 }
 .title-scene .hint {
   font-family: var(--font-pixel);
   font-size: 10px;
-  color: var(--p8-dark-blue);
-  text-shadow: 2px 2px 0 var(--p8-white);
-  background: var(--brand-bright);
+  color: var(--p8-black);
+  text-shadow: 1px 1px 0 var(--p8-light-gray);
+  background: var(--p8-white);
   padding: 6px 10px;
   box-shadow:
     0 -2px 0 0 var(--p8-black),
@@ -667,21 +645,18 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
 }
 
 /* SUBTITLE — "GAME DEV PORTFOLIO" sits directly under the nameplate.
-   Pixel-art chip styling (chunky black outline, brand-blue fill),
-   stepped fade-in once the name has landed so it appears as a single
-   solid block rather than smoothly easing on. */
+   Classic arcade-banner styling: yellow fill, black text, sharp
+   black outline on the letters + a brown drop shadow so it reads
+   as a chunky pixel-printed sign. */
 .title-scene .subtitle {
   font-family: var(--font-pixel);
   font-size: clamp(11px, 1.7vw, 16px);
   letter-spacing: 3px;
-  color: var(--p8-white);
+  color: var(--p8-black);
   text-shadow:
-    2px 0 0 var(--p8-black),
-   -2px 0 0 var(--p8-black),
-    0 2px 0 var(--p8-black),
-    0 -2px 0 var(--p8-black),
-    2px 2px 0 var(--brand-deep);
-  background: var(--brand);
+    1px 1px 0 var(--p8-brown),
+    2px 2px 0 var(--p8-brown);
+  background: var(--p8-yellow);
   padding: 6px 14px;
   margin-top: -4px;
   box-shadow:
