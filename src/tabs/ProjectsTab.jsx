@@ -1,13 +1,31 @@
 /**
- * PROJECTS tab — STAGE SELECT screen (v2 — full arcade cabinet).
- * Left rail: numbered stage list, click to load.
- * Right: cabinet display with marquee chase-lights, CRT screen,
- *   big stage-number marquee, difficulty meter, and a giant
- *   glowing PRESS PLAY button. Selection plays a screen-wipe
- *   transition like a CRT powering on.
+ * PROJECTS tab — WORLD MAP stage select (Mario 3 style).
+ *
+ * Layout (top → bottom):
+ *   1. Header: WORLD title + "STAGE N / TOTAL" ticker
+ *   2. Big CRT screen — the currently selected project's screenshot
+ *      with scanlines, scanline-crawl, and a stepped CRT power-on
+ *      flash that re-fires every time the selection changes.
+ *   3. Project info block — title + year, tagline, tech/platform
+ *      chips, blurb, action buttons.
+ *   4. World map — horizontal row of project "stage nodes" connected
+ *      by dotted PICO-8 path tiles. Each node shows a tiny pixel
+ *      screenshot thumb + code label. A Mario-style ▼ cursor blinks
+ *      above the active node; clicking any node "walks" the cursor
+ *      to it and powers up the CRT.
+ *
+ * Motion (moderate stepped):
+ *   - Cursor blink + active-node halo  → steps(2)
+ *   - CRT power-on (screen wipe)        → 4-step snap
+ *   - Stage number ticker flip           → 3-step snap
+ *   - Path tile drift                    → linear, very slow
+ *   - Everything else is static.
+ *
+ * Keyboard:
+ *   ← / →   walk between stages
+ *   Enter   open primary link (PLAY)
  */
 import { useEffect, useRef, useState } from 'react';
-import PixelIcon from '../components/PixelIcon.jsx';
 
 const STAGES = [
   {
@@ -16,8 +34,6 @@ const STAGES = [
     tagline: "Animal Crossing — but it's a first-person shooter.",
     platforms: ['PC', 'MAC'],
     tech: ['Unity', 'C#', 'Blender'],
-    rating: 5.0,
-    difficulty: 5,
     year: 2025,
     blurb:
       "The Mayor has had enough. Open-world FPS with 8 unique weapons and a final boss fight against Isabelle's fluffy militia.",
@@ -33,8 +49,6 @@ const STAGES = [
     tagline: 'Stealth horror at the Krusty Krab.',
     platforms: ['PC', 'MAC'],
     tech: ['Unity', 'C#', 'Custom AI'],
-    rating: 4.4,
-    difficulty: 4,
     year: 2025,
     blurb:
       'Survive the Hash Slinging Slasher. Smart enemy AI tracks sound and searches thoroughly — fool it with well-timed distractions and physics puzzles.',
@@ -50,8 +64,6 @@ const STAGES = [
     tagline: 'The bullet hell, reimagined in first person.',
     platforms: ['PC', 'MAC'],
     tech: ['Unity', 'C#', '3D recreation'],
-    rating: 5.0,
-    difficulty: 5,
     year: 2022,
     blurb:
       'A faithful 3D FPS remake of Cuphead. Fight Cagney Carnation across Floral Fury and Botanic Panic with post-launch patches and devlogs.',
@@ -67,8 +79,6 @@ const STAGES = [
     tagline: 'Brawl Stars characters and maps — in first person.',
     platforms: ['PC', 'MAC'],
     tech: ['Unity', 'C#', 'AI'],
-    rating: 4.0,
-    difficulty: 3,
     year: 2022,
     blurb:
       "My first 3D game and first attempt at enemy AI. Fast-paced FPS reimagining of Supercell's Brawl Stars. The build that taught me 3D fundamentals.",
@@ -84,8 +94,6 @@ const STAGES = [
     tagline: 'Native iOS app — collaboration project.',
     platforms: ['iOS'],
     tech: ['Swift', 'Xcode', 'UIKit'],
-    rating: 4.0,
-    difficulty: 3,
     year: 2024,
     blurb:
       'iOS app built with classmates. Published as part of my Swift/Xcode work — demonstrates Swift, UIKit/SwiftUI, and team collaboration via Git.',
@@ -100,8 +108,6 @@ const STAGES = [
     tagline: 'Adventure game — co-developed.',
     platforms: ['PC'],
     tech: ['Unity', 'C#'],
-    rating: 4.0,
-    difficulty: 2,
     year: 2023,
     blurb:
       "Collaborative Unity adventure project. A playable build is on itch.io and the source is on GitHub.",
@@ -113,74 +119,32 @@ const STAGES = [
   },
 ];
 
-function Stars({ value }) {
-  const full = Math.round(value);
-  return (
-    <span className="stage-stars" aria-label={`${value} out of 5`}>
-      {[1,2,3,4,5].map((i) => (
-        <PixelIcon key={i} name="star" size={14}
-          style={{ opacity: i <= full ? 1 : 0.18 }}
-        />
-      ))}
-    </span>
-  );
-}
-
-function DiffMeter({ value }) {
-  return (
-    <div className="stage-diff">
-      <span className="diff-label">DIFFICULTY</span>
-      <span className="diff-meter" aria-label={`Difficulty ${value} of 5`}>
-        {[1,2,3,4,5].map((i) => (
-          <span key={i} className={`diff-cell ${i <= value ? 'on' : ''}`}
-            style={{ animationDelay: `${i * 60}ms` }} />
-        ))}
-      </span>
-    </div>
-  );
-}
-
 export default function ProjectsTab() {
   const [idx, setIdx] = useState(0);
-  const [loading, setLoading] = useState(false);
+  // wipeKey bumps every selection so the CRT power-on flash re-fires
+  // by keying off it. No timers, no manual state cleanup.
   const [wipeKey, setWipeKey] = useState(0);
   const stage = STAGES[idx];
-  const playRef    = useRef(null);
-  const cabinetRef = useRef(null);
-  const firstRenderRef = useRef(true);
+  const playRef = useRef(null);
 
-  // Trigger a brief loading + wipe whenever stage changes.
+  // Re-trigger the CRT power-on whenever idx changes.
   useEffect(() => {
-    setLoading(true);
     setWipeKey((k) => k + 1);
-    const t = setTimeout(() => setLoading(false), 420);
-
-    // Mobile: smooth-scroll the cabinet into view after the user picks a stage.
-    // Skip the very first render so we don't jolt the page on mount.
-    if (!firstRenderRef.current &&
-        typeof window !== 'undefined' &&
-        window.matchMedia('(max-width: 900px)').matches) {
-      cabinetRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-    firstRenderRef.current = false;
-    return () => clearTimeout(t);
   }, [idx]);
 
-  // Arrow keys + Enter to "play" — feels like a real cab.
+  // ← / → walks the cursor, Enter opens primary link.
   useEffect(() => {
     const onKey = (e) => {
-      // Ignore if user is in a text field
       if (e.target && /input|textarea|select/i.test(e.target.tagName)) return;
-      if (e.key === 'ArrowDown') {
+      if (e.key === 'ArrowRight') {
         e.preventDefault();
         setIdx((i) => (i + 1) % STAGES.length);
-      } else if (e.key === 'ArrowUp') {
+      } else if (e.key === 'ArrowLeft') {
         e.preventDefault();
         setIdx((i) => (i - 1 + STAGES.length) % STAGES.length);
       } else if (e.key === 'Enter') {
         const primary = stage.links.find((l) => l.primary);
         if (primary) {
-          // brief click animation feedback
           playRef.current?.classList.add('clicked');
           setTimeout(() => playRef.current?.classList.remove('clicked'), 200);
           window.open(primary.href, '_blank', 'noreferrer');
@@ -195,119 +159,110 @@ export default function ProjectsTab() {
   const secondary = stage.links.filter((l) => !l.primary);
 
   return (
-    <div className="stage-select">
-      <header className="stage-select-head">
-        <h2>
-          <span className="glitch" data-text="STAGE SELECT">STAGE SELECT</span>
-        </h2>
-        <div className="subhead">
+    <div className="world-select">
+      {/* ── HEADER ─────────────────────────────────────────── */}
+      <header className="world-head">
+        <h2><span className="glitch" data-text="STAGE SELECT">STAGE SELECT</span></h2>
+        <div className="world-subhead">
+          <span className="world-tag">WORLD 1</span>
+          <span className="world-divider">•</span>
           STAGE <span className="ticker" key={`t-${idx}`}>
             {String(idx + 1).padStart(2, '0')}
-          </span> / {String(STAGES.length).padStart(2, '0')}
-          <span style={{ marginLeft: 12, opacity: 0.7 }}>↑ ↓  ENTER</span>
+          </span>
+          <span className="world-dim"> / {String(STAGES.length).padStart(2, '0')}</span>
+          <span className="world-hint">  ◀  ▶  ENTER</span>
         </div>
       </header>
 
-      <div className="stage-select-grid">
-        {/* LEFT — stage list */}
-        <ul className="stage-list" role="listbox" aria-label="Stage select">
+      {/* ── BIG CRT SCREEN ─────────────────────────────────── */}
+      <div className="world-crt marquee-frame">
+        {/* Marquee chase-lights border (.marquee-frame::before)
+            already exists in global.css — gives us the running pixel
+            bulbs around the cabinet for free. */}
+        <div className="world-crt-inner">
+          <div className="world-crt-screen scanline-crawl">
+            <img src={stage.shot} alt={`${stage.title} screenshot`} loading="lazy" />
+            <div className="world-crt-overlay">
+              <span className="world-crt-tag">{stage.code}</span>
+              <span className="world-crt-year">{stage.year}</span>
+            </div>
+            {/* Stepped CRT power-on flash — re-fires per selection */}
+            <div className="crt-power-on" key={`wipe-${wipeKey}`} aria-hidden="true" />
+          </div>
+        </div>
+      </div>
+
+      {/* ── PROJECT INFO ───────────────────────────────────── */}
+      <div className="world-info" key={`info-${idx}`}>
+        <div className="world-info-head">
+          <h3>{stage.title}</h3>
+          <span className="world-info-year">{stage.year}</span>
+        </div>
+        <p className="world-tagline">{stage.tagline}</p>
+
+        <div className="world-chips">
+          {stage.tech.map((t) => (
+            <span key={t} className="world-chip tech-chip">{t}</span>
+          ))}
+          {stage.platforms.map((pl) => (
+            <span key={pl} className="world-chip platform-chip">{pl}</span>
+          ))}
+        </div>
+
+        <p className="world-blurb">{stage.blurb}</p>
+
+        <div className="world-actions">
+          {primary && (
+            <a
+              ref={playRef}
+              href={primary.href}
+              target="_blank"
+              rel="noreferrer"
+              className="world-btn primary"
+            >
+              ▶ PRESS PLAY
+            </a>
+          )}
+          {secondary.map((l) => (
+            <a
+              key={l.label}
+              href={l.href}
+              target="_blank"
+              rel="noreferrer"
+              className="world-btn"
+            >
+              ▸ {l.label}
+            </a>
+          ))}
+        </div>
+      </div>
+
+      {/* ── WORLD MAP — Mario 3 path ───────────────────────── */}
+      <div className="world-map-bar" role="listbox" aria-label="Stage map">
+        <div className="world-map-path" aria-hidden="true" />
+        <ul className="world-nodes">
           {STAGES.map((s, i) => (
-            <li key={s.code}>
+            <li key={s.code} className="world-node-wrap">
+              {/* Mario-style ▼ cursor — only shown above active node */}
+              {i === idx && (
+                <span className="world-cursor" aria-hidden="true">▼</span>
+              )}
               <button
                 role="option"
                 aria-selected={i === idx}
-                className={`stage-row ${i === idx ? 'active' : ''}`}
+                className={`world-node ${i === idx ? 'active' : ''}`}
                 onClick={() => setIdx(i)}
+                title={s.title}
               >
-                <span className="stage-num">{String(i + 1).padStart(2, '0')}</span>
-                <span className="stage-name">
-                  <span className="stage-code">{s.code}</span>
-                  <span className="stage-title">{s.title}</span>
+                <span className="world-node-thumb">
+                  <img src={s.shot} alt="" loading="lazy" />
                 </span>
-                {i === idx && <span className="stage-cursor" aria-hidden="true">◀</span>}
+                <span className="world-node-num">{String(i + 1).padStart(2, '0')}</span>
               </button>
+              <span className="world-node-code">{s.code}</span>
             </li>
           ))}
         </ul>
-
-        {/* RIGHT — cabinet display with marquee chase lights */}
-        <div ref={cabinetRef} className="stage-cabinet marquee-frame hum">
-          <div className="crt-glow" aria-hidden="true" />
-
-          {/* Screen-wipe + loading flash on every stage change */}
-          <div className="screen-wipe" key={`wipe-${wipeKey}`} aria-hidden="true" />
-          {loading && (
-            <div className="stage-loading">
-              <div className="loading-text">▶ LOADING STAGE {String(idx + 1).padStart(2, '0')}</div>
-              <div className="loading-bar"><span /></div>
-            </div>
-          )}
-
-          <div className={`stage-display ${loading ? 'is-loading' : ''}`} key={stage.code}>
-            <div className="stage-screen scanline-crawl">
-              <img src={stage.shot} alt={`${stage.title} screenshot`} loading="lazy" />
-              <div className="scanlines" aria-hidden="true" />
-              <div className="stage-overlay">
-                <span className="stage-tag">{stage.code} · {stage.year}</span>
-              </div>
-            </div>
-
-            <div className="stage-info">
-              <h3>{stage.title}</h3>
-              <p className="stage-tagline">{stage.tagline}</p>
-
-              <div className="stage-stats">
-                <div className="stat">
-                  <span className="stat-label">RATING</span>
-                  <Stars value={stage.rating} />
-                </div>
-                <DiffMeter value={stage.difficulty} />
-                <div className="stat">
-                  <span className="stat-label">PLATFORM</span>
-                  <span className="stat-value">
-                    {stage.platforms.map((pl) => (
-                      <span key={pl} className="platform">{pl}</span>
-                    ))}
-                  </span>
-                </div>
-                <div className="stat">
-                  <span className="stat-label">TECH</span>
-                  <span className="stat-value tech-chips">
-                    {stage.tech.map((t) => <span key={t} className="tech-chip">{t}</span>)}
-                  </span>
-                </div>
-              </div>
-
-              <p className="stage-blurb">{stage.blurb}</p>
-
-              <div className="stage-actions">
-                {primary && (
-                  <a
-                    ref={playRef}
-                    href={primary.href}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="press-play"
-                  >
-                    <PixelIcon name="coin" size={18} className="coin-spin" />
-                    ▶ PRESS PLAY
-                  </a>
-                )}
-                {secondary.map((l) => (
-                  <a
-                    key={l.label}
-                    href={l.href}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="stage-btn"
-                  >
-                    ▸ {l.label}
-                  </a>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
       </div>
     </div>
   );

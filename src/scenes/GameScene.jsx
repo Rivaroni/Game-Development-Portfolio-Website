@@ -73,7 +73,7 @@ export default function GameScene({ onExit }) {
           HI-SCORE 99192000 &nbsp; • &nbsp;
           <button
             onClick={onExit}
-            style={{ color: 'var(--neon-pink)', fontFamily: 'var(--font-pixel)', fontSize: 'inherit' }}
+            className="hud-exit"
             aria-label="Return to title screen"
           >
             [ESC] EXIT

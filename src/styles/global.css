@@ -40,18 +40,28 @@
   --brand:           #82A6D6;  /* primary brand */
   --brand-deep:      #5B7FB0;  /* deep brand */
 
-  /* Mapped roles — keep the dark vibrant arcade canvas, but use the
-     brand blue as the structural accent everywhere (panel borders,
-     active tab, hovers). PICO-8 yellow/pink/red/green pop on top.    */
+  /* Mapped roles — cornflower-forward theme.
+     The title screen and PRESS START button establish cornflower-blue
+     (--brand) as the hero structural color. Everything in the game
+     scene leans into that same blue so the title→game transition
+     feels like one continuous UI kit. Yellow/pink/red are reserved
+     for *moments* — active tab blink, ratings, primary CTAs — not
+     for chrome, so they pop instead of competing with the brand.    */
   --bg-0:        var(--p8-black);       /* deepest backdrop */
-  --bg-1:        var(--p8-dark-blue);   /* primary panel */
+  --bg-1:        var(--p8-dark-blue);   /* primary panel (matches PICO-8 dark-blue) */
   --bg-2:        #0f1a3a;               /* nested card surface (slightly deeper) */
   --bg-3:        #2a3a6e;               /* hover surface */
   --panel-border:var(--brand);          /* primary pixel-frame border (cornflower) */
-  --panel-edge:  var(--brand-bright);   /* highlight edge */
+  --panel-edge:  var(--brand-bright);   /* highlight edge (lighter cornflower) */
 
-  --accent-yellow: var(--p8-yellow);    /* PRESS START / active tab */
-  --accent-orange: var(--p8-orange);    /* secondary action */
+  /* HUD chrome — cornflower, not yellow. Yellow is reserved for the
+     active tab so the active tab visibly *pops* against the blue field
+     instead of fighting another yellow element nearby. */
+  --hud-text:        var(--brand-bright);
+  --hud-text-strong: var(--p8-white);
+
+  --accent-yellow: var(--p8-yellow);    /* active tab + primary CTAs */
+  --accent-orange: var(--p8-orange);    /* active-tab blink B-state */
   --accent-green:  var(--p8-green);     /* boot text / OK */
   --accent-pink:   var(--p8-pink);      /* tiny markers */
   --accent-red:    var(--p8-red);       /* hot accents */
@@ -702,6 +712,23 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
   justify-content: flex-start;
   padding: clamp(12px, 2vw, 28px);
   gap: 14px;
+  /* Same checker tiles as the title screen, but on a dark navy palette
+     so the pattern reads as the "in-game" version of the title floor.
+     Black base + dark-blue squares give a subtle pixel-grid that
+     visually carries through from the title without competing with
+     the HUD, tab bar, or panel content. */
+  background-color: var(--p8-black);
+  background-image:
+    linear-gradient(45deg, var(--p8-dark-blue) 25%, transparent 25%, transparent 75%, var(--p8-dark-blue) 75%),
+    linear-gradient(45deg, var(--p8-dark-blue) 25%, transparent 25%, transparent 75%, var(--p8-dark-blue) 75%);
+  background-size: 56px 56px;
+  background-position: 0 0, 28px 28px;
+  image-rendering: pixelated;
+  /* Reuse the exact same drift keyframe from the title scene — same
+     speed, same direction, so the two scenes share one continuous
+     pan. Coming out of the iris-wipe, the floor visibly *keeps*
+     moving instead of suddenly stopping. */
+  animation: title-checker-drift 12s linear infinite;
 }
 
 /* All direct game-scene children share the same max-width so the
@@ -719,22 +746,41 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
   align-items: center;
   font-family: var(--font-pixel);
   font-size: clamp(10px, 1.3vw, 13px);
-  color: var(--p8-yellow);
-  padding: 8px 12px;
+  /* Cornflower HUD text — matches the title-screen palette and lets
+     the yellow active tab below it pop instead of competing. */
+  color: var(--hud-text);
+  padding: 10px 14px;
   letter-spacing: 1px;
   background: var(--p8-dark-blue);
-  /* Chunky PICO-8 pixel frame: black > brand > black */
+  /* PICO-8 triple-pixel frame: black > brand > black.
+     Matched 4/8/12 ring widths so the HUD reads as the same UI kit
+     as the .tab-panel frame below it. */
   box-shadow:
-    0 0 0 3px var(--p8-black),
-    0 0 0 6px var(--brand),
-    0 0 0 9px var(--p8-black);
+    0 0 0 4px var(--p8-black),
+    0 0 0 8px var(--brand),
+    0 0 0 12px var(--p8-black);
   text-shadow: 2px 2px 0 var(--p8-black);
-  margin: 6px 0;
+  margin: 6px 0 18px;
 }
 .hud .hud-left  { display: flex; align-items: center; gap: 10px; flex: 1; }
 .hud .hud-mark  { color: var(--p8-pink); }
-.hud .hud-right { color: var(--brand-bright); flex: 1; text-align: right; }
+/* Right side leads with the score in white for visual weight, then
+   eases into cornflower for the EXIT button via inheritance.        */
+.hud .hud-right { color: var(--hud-text-strong); flex: 1; text-align: right; }
 .hud > div { min-width: 0; }
+/* Exit button — pink "abort" affordance, slightly brighter on hover.
+   Picks up font-family + size from .hud so it visually belongs. */
+.hud .hud-exit {
+  font-family: var(--font-pixel);
+  font-size: inherit;
+  color: var(--p8-pink);
+  letter-spacing: 1px;
+  padding: 0;
+  text-shadow: 2px 2px 0 var(--p8-black);
+  transition: color 120ms steps(2, end);
+}
+.hud .hud-exit:hover { color: var(--p8-red); }
+.hud .hud-exit:focus-visible { outline: 2px solid var(--accent-yellow); outline-offset: 2px; }
 
 .tab-bar {
   display: flex;
@@ -748,42 +794,75 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
   min-width: 140px;
   text-align: center;
 }
+/* Inactive tab — reuse the PRESS START button recipe so the title
+   screen and the tab bar feel like the same UI kit:
+     - cornflower body, white text
+     - inset top/left highlight (brand-bright cyan)
+     - inset bottom/right shadow (brand-deep navy)
+     - hard black 4-sided border via stacked 0-blur shadows
+     - 7px black "drop" creating a raised pixel-button feel
+   Press the tab (or hover) and the highlight/shadow swap.            */
 .tab-bar button {
+  position: relative;
   font-family: var(--font-pixel);
   font-size: clamp(10px, 1.3vw, 13px);
   padding: 14px 16px;
   color: var(--p8-white);
   border: none;
-  background: var(--brand-deep);
+  background: var(--brand);
   letter-spacing: 1.5px;
-  text-shadow: 2px 2px 0 var(--p8-black);
-  /* Chunky PICO-8 pixel-button frame: black outline + brand undershadow */
+  text-shadow:
+    1px 1px 0 var(--p8-black),
+    2px 2px 0 var(--brand-deep);
   box-shadow:
-    0 -4px 0 0 var(--p8-black),
-    0  4px 0 0 var(--p8-black),
-   -4px 0 0 0 var(--p8-black),
-    4px 0 0 0 var(--p8-black),
-    0 4px 0 4px var(--brand);
-  transition: transform 80ms steps(2, end), background 120ms, color 120ms;
+     inset  4px  4px 0 0 var(--brand-bright),
+     inset -4px -4px 0 0 var(--brand-deep),
+     0 -3px 0 0 var(--p8-black),
+     0  3px 0 0 var(--p8-black),
+    -3px 0 0 0 var(--p8-black),
+     3px 0 0 0 var(--p8-black),
+     0 7px 0 0 var(--p8-black);
+  transform: translateY(0);
+  transition:
+    transform 50ms steps(1, end),
+    box-shadow 50ms steps(1, end),
+    background-color 0ms;
 }
 .tab-bar button:hover {
-  color: var(--p8-black);
   background: var(--brand-bright);
-  text-shadow: 1px 1px 0 var(--p8-white);
-  transform: translateY(-2px);
-}
-.tab-bar button:active { transform: translateY(2px); }
-.tab-bar button.active {
   color: var(--p8-black);
-  background: var(--p8-yellow);
   text-shadow: none;
+}
+.tab-bar button:active {
+  /* Depressed switch — bevel swaps, button drops, drop-shadow collapses. */
+  transform: translateY(4px);
   box-shadow:
-    0 -4px 0 0 var(--p8-black),
-    0  4px 0 0 var(--p8-black),
-   -4px 0 0 0 var(--p8-black),
-    4px 0 0 0 var(--p8-black),
-    0 4px 0 4px var(--p8-orange),
-    0 8px 0 4px var(--p8-black);
+     inset -4px -4px 0 0 var(--brand-bright),
+     inset  4px  4px 0 0 var(--brand-deep),
+     0 -3px 0 0 var(--p8-black),
+     0  3px 0 0 var(--p8-black),
+    -3px 0 0 0 var(--p8-black),
+     3px 0 0 0 var(--p8-black),
+     0 3px 0 0 var(--p8-black);
+}
+
+/* Active tab — bright PICO-8 yellow with a 2-frame blink to orange.
+   Same exact bevel structure as the cornflower inactive tab so they
+   read as one button family, just in attract-mode "this is the
+   selected stage" colors. */
+.tab-bar button.active {
+  background: var(--p8-yellow);
+  color: var(--p8-black);
+  text-shadow: 1px 1px 0 rgba(0,0,0,0.25);
+  box-shadow:
+     inset  4px  4px 0 0 #ffff8c,             /* lighter yellow highlight */
+     inset -4px -4px 0 0 var(--p8-orange),    /* orange shadow */
+     0 -3px 0 0 var(--p8-black),
+     0  3px 0 0 var(--p8-black),
+    -3px 0 0 0 var(--p8-black),
+     3px 0 0 0 var(--p8-black),
+     0 7px 0 0 var(--p8-black);
+  transform: translateY(0);
   animation: tab-active-blink 1.4s steps(2, end) infinite;
 }
 @keyframes tab-active-blink {
@@ -797,14 +876,17 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
   flex: 1;
   background: var(--p8-dark-blue);
   border: none;
-  /* PICO-8 triple-pixel frame: black > brand > black */
+  /* PICO-8 quad-pixel frame: black > brand > black, with a 1px
+     cornflower inner edge so the panel reads like the recessed CRT
+     screen inside the cabinet — same trick as the title-scene border. */
   box-shadow:
+    inset 0 0 0 1px var(--brand-deep),
     0 0 0 4px var(--p8-black),
     0 0 0 8px var(--brand),
     0 0 0 12px var(--p8-black);
   padding: clamp(20px, 3vw, 40px);
   overflow-y: auto;
-  margin: 12px;
+  margin: 16px 12px 12px;
 }
 
 /* Tab panel inner content gets a centered max-width column so wide
@@ -878,12 +960,14 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
   padding: 18px;
   margin: 12px auto 28px;
   max-width: 1000px;
-  /* Chunky PICO-8 outer frame: black > yellow > brand > black */
+  /* Cohesive cornflower frame — same recipe as .tab-panel just
+     thinner. Reserving the loud yellow accent for the FEATURED tag
+     inside the card so it pops without making the whole frame shout. */
   box-shadow:
+    inset 0 0 0 1px var(--brand-deep),
     0 0 0 3px var(--p8-black),
-    0 0 0 6px var(--p8-yellow),
-    0 0 0 9px var(--brand),
-    0 0 0 12px var(--p8-black);
+    0 0 0 6px var(--brand),
+    0 0 0 9px var(--p8-black);
 }
 .project-hero .shot {
   display: block;
@@ -948,10 +1032,11 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
 }
 .project-card:hover {
   transform: translate(-2px, -2px);
-  /* On hover: black > yellow > black (pop) */
+  /* On hover: lighten the cornflower ring to brand-bright — still
+     inside the cornflower family so it doesn't fight the active tab. */
   box-shadow:
     0 0 0 3px var(--p8-black),
-    0 0 0 6px var(--p8-yellow),
+    0 0 0 6px var(--brand-bright),
     0 0 0 9px var(--p8-black);
 }
 .project-card .shot {
@@ -1081,8 +1166,12 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
   margin: 28px auto 12px;
   max-width: 70ch;
   text-align: center;
-  /* Chunky pixel frame: black > pink > brand > black */
+  /* Pink-banded callout — secondary attention element. Same ring
+     proportions as .tab-panel so it sits in the same UI family,
+     but with a pink mid-band so it reads as "personal note / aside"
+     rather than another navigation surface. */
   box-shadow:
+    inset 0 0 0 1px var(--brand-deep),
     0 0 0 3px var(--p8-black),
     0 0 0 6px var(--p8-pink),
     0 0 0 9px var(--brand),
@@ -1149,13 +1238,17 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
   word-break: break-all;
 }
 .recruiter-note {
-  border: 3px dashed var(--p8-yellow);
+  /* Cornflower dashed border with a thin yellow inside accent — keeps
+     the "note to recruiters" attention without doubling up on yellow
+     near the active tab. */
+  border: 3px dashed var(--brand);
   padding: 16px 20px;
   background: var(--p8-dark-blue);
   max-width: 80ch;
   margin: 12px auto;
   text-align: center;
   box-shadow:
+    inset 0 0 0 1px var(--accent-yellow),
     0 0 0 3px var(--p8-black),
     0 0 0 6px var(--brand),
     0 0 0 9px var(--p8-black);
@@ -1171,8 +1264,27 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
 /* =========================================================
    STAGE SELECT (Projects)
    ========================================================= */
-.stage-select { display: flex; flex-direction: column; gap: 10px; height: 100%; }
-.stage-select-head {
+/* =========================================================
+   PROJECTS — WORLD MAP stage select (Mario 3 style)
+   ---------------------------------------------------------
+   Vertical layout:
+     1. .world-head        — STAGE SELECT title + STAGE N/TOTAL ticker
+     2. .world-crt         — big CRT screen, marquee chase-lights,
+                              scanlines, stepped CRT power-on flash
+     3. .world-info        — title + year, tagline, chips, blurb, actions
+     4. .world-map-bar     — horizontal Mario 3 path of stage nodes
+                              with a blinking ▼ cursor over the active
+   ========================================================= */
+.world-select {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  align-items: center;
+  width: 100%;
+}
+
+/* ── 1. Header ───────────────────────────────────────────── */
+.world-head {
   display: flex;
   align-items: baseline;
   gap: 16px;
@@ -1180,288 +1292,477 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
   flex-wrap: wrap;
   margin-bottom: 0;
 }
-.stage-select-head .subhead { margin: 0; }
-.stage-select-head h2 { margin-bottom: 0 !important; }
-
-.stage-select-grid {
-  display: grid;
-  grid-template-columns: minmax(220px, 280px) minmax(0, 1fr);
-  gap: 16px;
-  flex: 1;
-  min-height: 0;
-  max-width: 1100px;
-  width: 100%;
-  margin: 0 auto;
-}
-
-/* Left: stage list */
-.stage-list {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  border: 2px solid var(--panel-border);
-  background: var(--bg-2);
-  overflow-y: auto;
-  max-height: 100%;
-}
-.stage-list li::before { content: '' !important; }
-.stage-list li { padding: 0; }
-.stage-row {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 12px 14px;
+.world-head h2 { margin-bottom: 0 !important; }
+.world-subhead {
   font-family: var(--font-pixel);
-  font-size: 11px;
-  color: var(--text-dim);
-  background: transparent;
-  border: none;
-  border-bottom: 1px solid var(--panel-border);
-  text-align: left;
-  letter-spacing: 1px;
-  cursor: pointer;
-  transition: background 120ms, color 120ms;
-}
-.stage-row:hover { background: var(--bg-3); color: var(--brand-bright); }
-.stage-row.active {
-  background: linear-gradient(90deg, rgba(249,214,90,0.22), transparent);
-  color: var(--accent-yellow);
-  border-left: 4px solid var(--accent-yellow);
-  padding-left: 10px;
-  position: relative;
-  overflow: hidden;
-}
-.stage-row.active::after {
-  content: '';
-  position: absolute;
-  top: 0; bottom: 0; left: -60%;
-  width: 40%;
-  background: linear-gradient(90deg, transparent, rgba(249,214,90,0.18), transparent);
-  animation: sweep 2.8s ease-in-out infinite;
-  pointer-events: none;
-}
-.stage-row .stage-num {
-  font-size: 10px;
-  color: var(--brand);
-  background: var(--bg-0);
-  padding: 4px 6px;
-  border: 1px solid var(--panel-border);
-}
-.stage-row.active .stage-num { color: var(--bg-0); background: var(--accent-yellow); border-color: var(--accent-yellow); }
-.stage-row .stage-name { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
-.stage-row .stage-code { font-size: 9px; color: var(--brand-deep); letter-spacing: 2px; }
-.stage-row.active .stage-code { color: var(--accent-yellow); opacity: 0.8; }
-.stage-row .stage-title {
-  font-family: var(--font-mono);
-  font-size: 18px;
-  color: inherit;
-  letter-spacing: 0.5px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.stage-row .stage-cursor {
-  color: var(--accent-yellow);
-  animation: blink 0.9s steps(2, start) infinite;
-}
-
-/* Right: stage cabinet */
-.stage-cabinet {
-  position: relative;
-  border: 3px solid var(--brand);
-  background: var(--bg-2);
-  box-shadow: 0 0 24px rgba(130,166,214,0.18);
-  padding: 14px;
-  overflow: hidden;
-  display: flex;
-}
-.stage-cabinet > .stage-display { position: relative; z-index: 2; }
-.stage-cabinet > .stage-loading { z-index: 6; }
-.stage-cabinet > .screen-wipe   { z-index: 7; }
-.stage-cabinet > .crt-glow      { z-index: 3; }
-/* chase lights (marquee-frame::before) sit at z-index 4 */
-.stage-loading {
-  position: absolute; inset: 0;
-  background: var(--bg-0);
-  display: flex; flex-direction: column;
-  align-items: center; justify-content: center;
-  gap: 18px;
-  z-index: 5;
-  animation: loading-flash 380ms ease-out forwards;
-}
-.stage-loading .loading-text {
-  font-family: var(--font-pixel);
-  font-size: 12px;
-  color: var(--accent-green);
+  font-size: clamp(9px, 1vw, 11px);
+  color: var(--brand-bright);
   letter-spacing: 3px;
-  animation: blink 0.4s steps(2) infinite;
-}
-.stage-loading .loading-bar {
-  width: 60%; height: 14px;
-  border: 2px solid var(--accent-green);
-  position: relative;
-}
-.stage-loading .loading-bar span {
-  position: absolute; left: 0; top: 0; bottom: 0;
-  background: var(--accent-green);
-  animation: loading-fill 380ms ease-out forwards;
-}
-@keyframes loading-fill { from { width: 0; } to { width: 100%; } }
-@keyframes loading-flash {
-  0% { opacity: 1; }
-  85% { opacity: 1; }
-  100% { opacity: 0; pointer-events: none; }
-}
-
-.stage-display {
-  display: flex;
-  flex-direction: column;
+  text-shadow: 2px 2px 0 var(--p8-black);
+  display: inline-flex;
   align-items: center;
   gap: 10px;
-  width: 100%;
-  animation: stage-enter 420ms cubic-bezier(0.2,0.7,0.2,1) both;
+  flex-wrap: wrap;
+  justify-content: center;
 }
-@keyframes stage-enter {
-  0%   { opacity: 0; transform: translateY(6px) scale(0.99); filter: brightness(1.5); }
-  100% { opacity: 1; transform: translateY(0) scale(1);     filter: brightness(1); }
+.world-tag {
+  color: var(--p8-black);
+  background: var(--accent-yellow);
+  padding: 4px 8px;
+  letter-spacing: 2px;
 }
-.stage-screen {
+.world-divider { color: var(--brand-deep); }
+.world-dim { color: var(--brand-deep); }
+.world-hint { color: var(--p8-pink); margin-left: 12px; letter-spacing: 1px; }
+
+/* ── 2. Big CRT screen ───────────────────────────────────── */
+.world-crt {
   position: relative;
-  background: var(--bg-0);
-  border: 2px solid var(--panel-border);
-  overflow: hidden;
-  align-self: center;
   width: 100%;
-  max-width: 460px;
+  max-width: 720px;
+  padding: 14px;
+  background: var(--bg-2);
+  /* Cornflower triple-pixel frame to match the rest of the cabinet UI. */
+  box-shadow:
+    inset 0 0 0 1px var(--brand-deep),
+    0 0 0 4px var(--p8-black),
+    0 0 0 8px var(--brand),
+    0 0 0 12px var(--p8-black);
 }
-.stage-screen img {
-  display: block;
+.world-crt-inner {
+  position: relative;
+  background: var(--p8-black);
+  padding: 8px;
+  border: 2px solid var(--brand-deep);
+}
+.world-crt-screen {
+  position: relative;
   width: 100%;
   aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: var(--p8-black);
+}
+.world-crt-screen img {
+  display: block;
+  width: 100%;
+  height: 100%;
   object-fit: cover;
   image-rendering: pixelated;
-  filter: contrast(1.06) saturate(1.05);
+  filter: contrast(1.08) saturate(1.1) brightness(1.02);
 }
-.stage-screen::after {
-  /* CRT scanline inside the screen */
+/* CRT scanlines inside the screen (the .scanline-crawl class on the
+   parent already adds the moving scanline; this is the static
+   background scanline texture). */
+.world-crt-screen::after {
   content: '';
   position: absolute; inset: 0;
   background: repeating-linear-gradient(
-    to bottom, rgba(0,0,0,0.18) 0 1px, transparent 1px 3px);
+    to bottom, rgba(0,0,0,0.22) 0 1px, transparent 1px 3px);
   pointer-events: none;
 }
-.stage-overlay {
+.world-crt-overlay {
   position: absolute;
   top: 8px; left: 8px;
   display: flex; gap: 6px;
+  z-index: 2;
 }
-.stage-tag {
+.world-crt-tag {
   font-family: var(--font-pixel);
-  font-size: 9px;
-  letter-spacing: 1.5px;
-  color: var(--bg-0);
+  font-size: 10px;
+  letter-spacing: 2px;
+  color: var(--p8-black);
   background: var(--accent-yellow);
+  padding: 4px 8px;
+  text-shadow: none;
+}
+.world-crt-year {
+  font-family: var(--font-pixel);
+  font-size: 10px;
+  letter-spacing: 2px;
+  color: var(--p8-white);
+  background: var(--brand-deep);
   padding: 4px 8px;
 }
 
-.stage-info {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-  align-items: center;
-  text-align: center;
+/* Stepped CRT power-on flash — re-fires every selection.
+   4 hard frames: bright flash → quick contract → settle.
+   Pure pixel-stepped motion, no smoothing. */
+.crt-power-on {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: var(--p8-white);
+  animation: crt-power-on 360ms steps(4, end) forwards;
+  z-index: 3;
+}
+@keyframes crt-power-on {
+  0%   { opacity: 1; transform: scaleY(0.06) scaleX(1); background: var(--p8-white); }
+  35%  { opacity: 1; transform: scaleY(1)    scaleX(1); background: var(--brand-bright); }
+  70%  { opacity: 0.55; transform: scaleY(1) scaleX(1); background: var(--accent-yellow); }
+  100% { opacity: 0;   transform: scaleY(1)  scaleX(1); background: transparent; }
+}
+
+/* ── 3. Project info block ───────────────────────────────── */
+.world-info {
   width: 100%;
   max-width: 720px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: center;
+  text-align: center;
+  /* Slight stepped fade-in on selection change — keyed by idx in JSX. */
+  animation: world-info-in 220ms steps(4, end) both;
 }
-.stage-info h3 {
+@keyframes world-info-in {
+  0%   { opacity: 0; transform: translateY(4px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+.world-info-head {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.world-info h3 {
   font-family: var(--font-pixel);
-  font-size: clamp(12px, 1.3vw, 15px);
+  font-size: clamp(14px, 1.6vw, 18px);
   color: var(--brand-bright);
   letter-spacing: 1.5px;
   line-height: 1.25;
   margin: 0;
-  text-align: center;
+  text-shadow: 2px 2px 0 var(--p8-black);
 }
-.stage-tagline {
-  color: var(--accent-yellow);
-  font-size: clamp(15px, 1.3vw, 18px);
-  margin: 0;
-}
-.stage-stats {
-  display: flex;
-  flex-direction: row;
-  flex-wrap: wrap;
-  gap: 8px 18px;
-  border: 1px dashed var(--panel-border);
-  padding: 8px 14px;
-  background: rgba(130,166,214,0.05);
-  width: 100%;
-  max-width: 680px;
-  margin: 0 auto;
-  text-align: left;
-  justify-content: center;
-  align-items: center;
-}
-.stage-stats .stat { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; justify-content: center; }
-.stage-stats .stat-label { min-width: 0 !important; }
-.stage-stats .stat-label {
+.world-info-year {
   font-family: var(--font-pixel);
-  font-size: 8px;
-  color: var(--brand);
-  letter-spacing: 1.5px;
-  min-width: 0;
-}
-.stage-stats .stat-value { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-.stage-stars { display: inline-flex; gap: 2px; }
-.tech-chips { gap: 4px; }
-.tech-chip {
-  font-family: var(--font-pixel);
-  font-size: 9px;
-  color: var(--brand-bright);
-  border: 1px solid var(--brand-deep);
-  padding: 2px 6px;
-  background: var(--bg-0);
-}
-.stage-stats .platform {
-  font-family: var(--font-pixel);
-  font-size: 9px;
+  font-size: 10px;
+  letter-spacing: 2px;
   color: var(--accent-yellow);
   border: 2px solid var(--accent-yellow);
   padding: 2px 6px;
 }
-.stage-blurb {
-  font-size: clamp(13px, 1.15vw, 16px) !important;
-  color: var(--text) !important;
-  line-height: 1.35 !important;
+.world-tagline {
+  color: var(--p8-pink);
+  font-family: var(--font-pixel);
+  font-size: clamp(10px, 1.1vw, 13px);
+  letter-spacing: 1.5px;
+  line-height: 1.5;
+  margin: 0;
+  text-shadow: 2px 2px 0 var(--p8-black);
   max-width: 60ch;
-  margin: 0 auto !important;
 }
-.stage-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 2px; justify-content: center; }
-.stage-btn {
+.world-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: center;
+  margin-top: 2px;
+}
+.world-chip {
+  font-family: var(--font-pixel);
+  font-size: 9px;
+  letter-spacing: 1.5px;
+  padding: 4px 8px;
+}
+.tech-chip {
+  color: var(--brand-bright);
+  border: 2px solid var(--brand);
+  background: var(--bg-0);
+}
+.platform-chip {
+  color: var(--p8-black);
+  background: var(--p8-pink);
+  border: 2px solid var(--p8-black);
+}
+.world-blurb {
+  font-size: clamp(15px, 1.3vw, 18px) !important;
+  color: var(--text) !important;
+  line-height: 1.45 !important;
+  max-width: 60ch;
+  margin: 6px auto 0 !important;
+}
+.world-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-top: 6px;
+}
+.world-btn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   font-family: var(--font-pixel);
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 1.5px;
-  padding: 8px 12px;
-  color: var(--brand-bright);
-  border: 2px solid var(--brand);
-  border-bottom: 3px solid var(--brand-deep);
-  background: var(--bg-1);
-  transition: transform 80ms, background 120ms, color 120ms;
+  padding: 10px 16px;
+  color: var(--p8-white);
+  background: var(--brand);
+  border: none;
+  text-shadow: 1px 1px 0 var(--p8-black);
+  /* Same chunky pixel-bevel as PRESS START / tab buttons so action
+     buttons inherit the cabinet UI family. */
+  box-shadow:
+     inset  3px  3px 0 0 var(--brand-bright),
+     inset -3px -3px 0 0 var(--brand-deep),
+     0 -2px 0 0 var(--p8-black),
+     0  2px 0 0 var(--p8-black),
+    -2px 0 0 0 var(--p8-black),
+     2px 0 0 0 var(--p8-black),
+     0 5px 0 0 var(--p8-black);
+  transition:
+    transform 50ms steps(1, end),
+    box-shadow 50ms steps(1, end);
 }
-.stage-btn:hover { color: var(--bg-0); background: var(--brand-bright); }
-.stage-btn:active { transform: translateY(2px); border-bottom-width: 2px; }
-.stage-btn.primary {
-  color: var(--bg-0);
+.world-btn:hover {
+  background: var(--brand-bright);
+  color: var(--p8-black);
+  text-shadow: none;
+}
+.world-btn:active,
+.world-btn.clicked {
+  transform: translateY(3px);
+  box-shadow:
+     inset -3px -3px 0 0 var(--brand-bright),
+     inset  3px  3px 0 0 var(--brand-deep),
+     0 -2px 0 0 var(--p8-black),
+     0  2px 0 0 var(--p8-black),
+    -2px 0 0 0 var(--p8-black),
+     2px 0 0 0 var(--p8-black),
+     0 2px 0 0 var(--p8-black);
+}
+.world-btn.primary {
   background: var(--accent-yellow);
-  border-color: var(--accent-yellow);
-  border-bottom-color: #b89a26;
+  color: var(--p8-black);
+  text-shadow: 1px 1px 0 rgba(0,0,0,0.2);
+  box-shadow:
+     inset  3px  3px 0 0 #ffff8c,
+     inset -3px -3px 0 0 var(--p8-orange),
+     0 -2px 0 0 var(--p8-black),
+     0  2px 0 0 var(--p8-black),
+    -2px 0 0 0 var(--p8-black),
+     2px 0 0 0 var(--p8-black),
+     0 5px 0 0 var(--p8-black);
+  animation: world-btn-blink 1.4s steps(2, end) infinite;
 }
-.stage-btn.primary:hover { background: #ffe27c; }
+.world-btn.primary:hover { background: #ffe27c; }
+.world-btn.primary:active,
+.world-btn.primary.clicked {
+  transform: translateY(3px);
+  animation: none;
+  box-shadow:
+     inset -3px -3px 0 0 #ffff8c,
+     inset  3px  3px 0 0 var(--p8-orange),
+     0 -2px 0 0 var(--p8-black),
+     0  2px 0 0 var(--p8-black),
+    -2px 0 0 0 var(--p8-black),
+     2px 0 0 0 var(--p8-black),
+     0 2px 0 0 var(--p8-black);
+}
+@keyframes world-btn-blink {
+  0%, 100% { background: var(--accent-yellow); }
+  50%      { background: var(--p8-orange); }
+}
+
+/* ── 4. World map — Mario 3 path ──────────────────────────── */
+.world-map-bar {
+  position: relative;
+  width: 100%;
+  max-width: 920px;
+  padding: 32px 16px 16px;
+  margin-top: 8px;
+  background: var(--bg-2);
+  /* Same cornflower frame as the CRT — the map IS part of the cabinet. */
+  box-shadow:
+    inset 0 0 0 1px var(--brand-deep),
+    0 0 0 3px var(--p8-black),
+    0 0 0 6px var(--brand),
+    0 0 0 9px var(--p8-black);
+}
+/* Dotted PICO-8 path running through the middle, between nodes.
+   Drifts slowly to the right so the path looks like it's flowing,
+   evoking Mario 3 world-map vibes. */
+.world-map-path {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  top: 50%;
+  margin-top: -3px;
+  height: 6px;
+  background-image: repeating-linear-gradient(
+    90deg,
+    var(--accent-yellow) 0 8px,
+    transparent 8px 16px
+  );
+  opacity: 0.7;
+  /* Stepped drift so the dots step rather than slide. */
+  animation: world-path-drift 1.6s steps(8, end) infinite;
+  pointer-events: none;
+  z-index: 0;
+}
+@keyframes world-path-drift {
+  from { background-position: 0 0; }
+  to   { background-position: 16px 0; }
+}
+
+.world-nodes {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  gap: 8px;
+  flex-wrap: wrap;
+  position: relative;
+  z-index: 1;
+}
+.world-nodes li::before { content: '' !important; }
+.world-node-wrap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 14px 4px 4px;
+}
+
+/* Mario ▼ "you are here" cursor — blinks above the active node. */
+.world-cursor {
+  position: absolute;
+  top: -6px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: var(--font-pixel);
+  font-size: 14px;
+  color: var(--accent-yellow);
+  text-shadow:
+    1px 1px 0 var(--p8-black),
+    2px 2px 0 var(--p8-red);
+  /* 2-frame blink for that genuine Mario 3 cursor cadence. */
+  animation: world-cursor-bob 0.7s steps(2, end) infinite;
+  pointer-events: none;
+  z-index: 3;
+}
+@keyframes world-cursor-bob {
+  0%, 100% { transform: translate(-50%, 0); }
+  50%      { transform: translate(-50%, -4px); }
+}
+
+/* Each node is a square pixel-screenshot tile with a stage number
+   tag below it. Inactive nodes are dimmed and grayscaled slightly so
+   the active node clearly stands out. */
+.world-node {
+  position: relative;
+  width: clamp(56px, 9vw, 84px);
+  height: clamp(56px, 9vw, 84px);
+  padding: 0;
+  background: var(--bg-0);
+  border: none;
+  cursor: pointer;
+  /* Cornflower pixel frame around each node. */
+  box-shadow:
+    0 0 0 2px var(--p8-black),
+    0 0 0 4px var(--brand-deep);
+  transition:
+    transform 80ms steps(2, end),
+    box-shadow 80ms steps(2, end),
+    filter 80ms steps(2, end);
+  overflow: hidden;
+}
+.world-node-thumb {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+.world-node-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  image-rendering: pixelated;
+  filter: contrast(1.1) saturate(1.05);
+}
+.world-node-num {
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  font-family: var(--font-pixel);
+  font-size: 9px;
+  letter-spacing: 1px;
+  color: var(--p8-white);
+  background: rgba(0,0,0,0.7);
+  padding: 2px 0;
+  text-align: center;
+  text-shadow: 1px 1px 0 var(--p8-black);
+}
+.world-node-code {
+  font-family: var(--font-pixel);
+  font-size: 9px;
+  letter-spacing: 1.5px;
+  color: var(--brand-deep);
+  text-shadow: 1px 1px 0 var(--p8-black);
+}
+
+/* Hover state — slight lift + brighter ring. */
+.world-node:hover {
+  transform: translateY(-3px);
+  box-shadow:
+    0 0 0 2px var(--p8-black),
+    0 0 0 4px var(--brand-bright);
+  filter: brightness(1.1);
+}
+
+/* Active node — yellow ring, brighter, slightly bigger. The yellow
+   matches the active-tab and STAGE-N tag colors so "selection" reads
+   consistently across the whole portfolio. */
+.world-node.active {
+  transform: translateY(-2px);
+  box-shadow:
+    0 0 0 2px var(--p8-black),
+    0 0 0 5px var(--accent-yellow),
+    0 0 0 7px var(--p8-black);
+  filter: none;
+  animation: world-node-pulse 1.4s steps(2, end) infinite;
+}
+.world-node:not(.active) {
+  /* Slight desaturation makes the active node stand out without
+     making inactive ones unreadable. */
+  filter: brightness(0.78) saturate(0.7);
+}
+.world-node:not(.active):hover {
+  filter: brightness(1) saturate(1);
+}
+@keyframes world-node-pulse {
+  0%, 100% {
+    box-shadow:
+      0 0 0 2px var(--p8-black),
+      0 0 0 5px var(--accent-yellow),
+      0 0 0 7px var(--p8-black);
+  }
+  50% {
+    box-shadow:
+      0 0 0 2px var(--p8-black),
+      0 0 0 5px var(--p8-orange),
+      0 0 0 7px var(--p8-black);
+  }
+}
+.world-node-wrap:has(.world-node.active) .world-node-code {
+  color: var(--accent-yellow);
+}
+
+/* Mobile — wrap the world-nodes into 2-3 rows; path becomes vertical
+   chunks visually. */
+@media (max-width: 720px) {
+  .world-crt        { max-width: 100%; padding: 10px; }
+  .world-crt-inner  { padding: 6px; }
+  .world-info       { max-width: 100%; }
+  .world-map-bar    { padding: 28px 10px 12px; max-width: 100%; }
+  .world-nodes      { gap: 10px; }
+  .world-node       { width: 64px; height: 64px; }
+  .world-map-path   { display: none; }
+}
 
 /* =========================================================
    CHARACTER SHEET (Skills)
