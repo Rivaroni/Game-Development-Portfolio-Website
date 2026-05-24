@@ -1799,10 +1799,125 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
   min-height: 480px;
   width: 100%;
   align-self: stretch;
+  /* Distribute leftover vertical space above + below the map so the
+     bottom cornflower frame never sits flush with the page chrome —
+     the .world-map-foot-2d hint needs breathing room and the frame
+     needs to be visible. */
+  justify-content: center;
 }
 .world-select.map-only .world-map-bar.big {
   max-width: 980px;
-  padding: 36px 18px 18px;
+  padding: 12px 18px;
+}
+
+/* ── SMB3-style 2D world map ──────────────────────────────────────
+   Stages are absolutely positioned at SMB3 World 1 coords; an SVG
+   layer underneath paints a dashed yellow path connecting them.
+   Sized to fit one viewport with no scrolling: width capped, height
+   capped to remaining viewport-minus-chrome. */
+.world-map-2d {
+  position: relative;
+  width: 100%;
+  /* The .world-select flex parent gives this element a flex:1 slot
+     (rule below). We just need to clamp the visible 5:3 canvas inside
+     the available height so the bottom cornflower frame is never
+     clipped. Strategy:
+       - Compute max-width from available viewport height MINUS the
+         vertical chrome above + below (header ~120px, .world-map-foot-2d
+         at -36px below + foot text + page padding + cabinet ring ≈ 480px
+         total). The 5:3 ratio gives us a width that fits that height.
+       - Hard-cap with a smaller 820px so the map doesn't go absurdly
+         wide on huge monitors.
+       - aspect-ratio + max-height keep the box square-ish even when
+         width-bound on narrow viewports. */
+  max-width: min(820px, calc((100vh - 480px) * 5 / 3));
+  aspect-ratio: 5 / 3;
+  max-height: calc(100vh - 480px);
+  /* Bottom margin reserves room for the absolutely-positioned
+     .world-map-foot-2d hint that sits 36px below the frame so it never
+     bleeds past the tab-panel chrome. */
+  margin: 0 auto 56px;
+  /* Interior padding so the dashed path and stage tiles don't touch
+     the cornflower frame on any side — same trick as the CRT bezel.
+     Bumped from 18px → 32px because the top-row tiles at top:14% were
+     still clipping the cornflower ring on shorter viewports. */
+  padding: 32px !important;
+  background: var(--bg-1);
+  /* Same cornflower frame as the rest of the cabinet chrome. */
+  box-shadow:
+    0 0 0 3px var(--p8-black),
+    0 0 0 6px var(--brand),
+    0 0 0 9px var(--p8-black);
+}
+.world-map-2d .world-map-path { display: none; }
+.world-map-paths {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
+}
+/* Dashed yellow polyline that blinks with the same cadence as the
+   original strip path — stroke-dashoffset animates so the dots drift. */
+.world-path-dash {
+  animation: world-path-dash-drift 1.6s steps(8, end) infinite;
+}
+@keyframes world-path-dash-drift {
+  from { stroke-dashoffset: 0; }
+  to   { stroke-dashoffset: -24; }
+}
+.world-node-positioned {
+  /* Absolute on the map canvas. The (left, top) tuple in the JSX
+     points to the tile's TOP-LEFT, but we shift -50% so the tile
+     centers on that coordinate visually. */
+  position: absolute;
+  transform: translate(-50%, -50%);
+  z-index: 2;
+}
+/* Stage tiles on the 2D map. Sized to leave clear corridors between
+   neighboring tiles on the 3-column grid (cols at 26/50/74%), so the
+   dashed path is always visible threading between them. Was 64–96 →
+   56–80 to reduce the cluttered packed-in feel on small windows. */
+.world-map-2d .world-node {
+  width: clamp(56px, 7.5vw, 80px);
+  height: clamp(56px, 7.5vw, 80px);
+}
+/* START + END decorative endpoint tiles. Sized to match the stage
+   tiles below (.world-map-2d .world-node) so the row reads as one
+   continuous strip of equally-sized chips rather than little labels
+   between big screenshots. */
+.world-tile-static {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  z-index: 2;
+  width: clamp(56px, 7.5vw, 80px);
+  height: clamp(56px, 7.5vw, 80px);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-pixel);
+  font-size: clamp(10px, 1.1vw, 14px);
+  letter-spacing: 2px;
+  color: var(--p8-black);
+  background: var(--p8-white);
+  padding: 0;
+  box-shadow:
+    inset 1px 1px 0 0 #f0f0f0,
+    inset -1px -1px 0 0 #b0b0b0,
+    0 0 0 2px var(--p8-black);
+}
+/* END endpoint — same chip recipe as START so they read as bookends.
+   (Castle pixel art will replace this later; placeholder for now.) */
+.world-tile-end {
+  /* inherits .world-tile-static base styles */
+}
+/* The bottom hint sits below the map canvas, not inside it. */
+.world-map-foot-2d {
+  position: absolute;
+  left: 0; right: 0;
+  bottom: -36px;
+  margin-top: 0;
 }
 
 /* Make the flex chain reach world-select so it can grow vertically:
@@ -1816,6 +1931,8 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
      overlay covers the entire tab-panel content area (STAGE SELECT
      header + node row + everything), not just the world-map zone. */
   position: relative;
+  /* SMB3 map fits in one screen — no scrolling on this tab. */
+  overflow: hidden;
 }
 /* When the modal is OPEN, collapse the tab-panel's clamp(20px,3vw,40px)
    padding to zero. The backdrop (position:absolute; inset:0) then bleeds

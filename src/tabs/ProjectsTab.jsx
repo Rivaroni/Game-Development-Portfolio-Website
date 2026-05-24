@@ -206,12 +206,102 @@ export default function ProjectsTab() {
         </div>
       </header>
 
-      {/* ── WORLD MAP — the entire page is this ─────────────── */}
-      <div className="world-map-bar big" role="listbox" aria-label="Stage map">
-        <div className="world-map-path" aria-hidden="true" />
-        <ul className="world-nodes">
-          {STAGES.map((s, i) => (
-            <li key={s.code} className="world-node-wrap">
+      {/* ── WORLD MAP — SMB3-style 2D path layout ─────────────────
+           The map is a relative-positioned canvas. Stage tiles are
+           absolutely positioned at fixed % coordinates that mirror
+           SMB3 World 1's tile layout (1 TL, 2 TC, 3 TR, 4 MR, 5 BL,
+           6 BC, START left-mid, castle BR). An SVG layer underneath
+           draws the coral path that snakes through every tile. */}
+      <div
+        className="world-map-bar big world-map-2d"
+        role="listbox"
+        aria-label="Stage map"
+      >
+        {/* Path layer — single snake polyline visiting every node in
+            visit order:
+              START → 1 → 2 → 3 → 4 → 5 → 6 → END
+            Stage layout (3-tier SMB3 snake):
+              top    (y=110):  1   2   3
+              middle (y=300):          4  (the path drops from 3, then
+                                          travels left to 5)
+              middle (y=300): 5          (5 lives at the LEFT of the
+                                          middle row so the path's
+                                          horizontal sweep clears it)
+              bottom (y=490):       6 → END
+            All segments are pure horizontal/vertical — no diagonals.
+            Coordinates live on a 1000×600 canvas the SVG stretches to
+            fill the padded map area. */}
+        <svg
+          className="world-map-paths"
+          viewBox="0 0 1000 600"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+        >
+          <polyline
+            points="
+              80,300
+              140,300
+              140,110
+              260,110
+              500,110
+              740,110
+              740,300
+              260,300
+              260,490
+              500,490
+              920,490
+            "
+            fill="none"
+            stroke="var(--accent-yellow)"
+            strokeWidth="8"
+            strokeDasharray="14 10"
+            strokeLinecap="square"
+            strokeLinejoin="miter"
+            className="world-path-dash"
+          />
+        </svg>
+
+        {/* START tile — far left, middle row (path origin 80,300). */}
+        <div
+          className="world-tile-static world-tile-start"
+          aria-hidden="true"
+          style={{ left: '8%',  top: '50%' }}
+        >
+          START
+        </div>
+
+        {/* END tile — far right on the bottom row (path endpoint 920,490).
+            Same y as stage 6 so the closing dashed segment runs straight.
+            Castle pixel art will replace this later. */}
+        <div
+          className="world-tile-static world-tile-end"
+          aria-hidden="true"
+          style={{ left: '92%', top: '82%' }}
+        >
+          END
+        </div>
+
+        {/* Stage tiles positioned at the snake-path waypoints.
+            Top row (1,2,3) at y=18%; middle row (4 right, 5 left) at
+            y=50%; bottom row (6) at y=82%. Columns at 26 / 50 / 74
+            give every tile >120px clear space on a typical map width. */}
+        {STAGES.map((s, i) => {
+          // Coords match the polyline waypoints (canvas is 1000×600).
+          // Row y%: top 110/600≈18%, middle 300/600=50%, bottom 490/600≈82%.
+          const POS = [
+            { left: '26%', top: '18%' },  // 1 TL  (260, 110)
+            { left: '50%', top: '18%' },  // 2 TC  (500, 110)
+            { left: '74%', top: '18%' },  // 3 TR  (740, 110)
+            { left: '74%', top: '50%' },  // 4 MR  (740, 300) — below 3
+            { left: '26%', top: '50%' },  // 5 ML  (260, 300) — under stage 1
+            { left: '50%', top: '82%' },  // 6 BC  (500, 490)
+          ][i];
+          return (
+            <div
+              key={s.code}
+              className="world-node-wrap world-node-positioned"
+              style={POS}
+            >
               {i === cursorIdx && (
                 <span className="world-cursor" aria-hidden="true">▼</span>
               )}
@@ -231,10 +321,11 @@ export default function ProjectsTab() {
                 <span className="world-node-num">{String(i + 1).padStart(2, '0')}</span>
               </button>
               <span className="world-node-code">{s.code}</span>
-            </li>
-          ))}
-        </ul>
-        <div className="world-map-foot">
+            </div>
+          );
+        })}
+
+        <div className="world-map-foot world-map-foot-2d">
           ▸ SELECT A STAGE TO VIEW INTEL
         </div>
       </div>
