@@ -1283,6 +1283,7 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
   width: 100%;
 }
 
+
 /* ── 1. Header ───────────────────────────────────────────── */
 .world-head {
   display: flex;
@@ -1762,6 +1763,428 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
   .world-nodes      { gap: 10px; }
   .world-node       { width: 64px; height: 64px; }
   .world-map-path   { display: none; }
+}
+
+/* =========================================================
+   STAGE INFO MODAL (Projects popup)
+   ---------------------------------------------------------
+   When a stage is clicked, the world map dims behind a chunky
+   pixel-bevel modal — Mario pause-screen / Metroid scan vibe.
+   Modal pops open with a 4-step CRT power-on flash, has its own
+   CRT screenshot, intel block, action buttons, and a hint footer.
+   ========================================================= */
+
+/* Map-only variant — slightly larger map since it owns the page.
+   Also acts as the positioning context for the modal overlay below. */
+.world-select.map-only {
+  /* NOT a positioning context — the stage-modal backdrop anchors to
+     the parent .tab-enter instead, so it covers the whole stage-select
+     panel including the STAGE SELECT header above. */
+  flex: 1 1 auto;
+  min-height: 480px;
+  width: 100%;
+  align-self: stretch;
+}
+.world-select.map-only .world-map-bar.big {
+  max-width: 980px;
+  padding: 36px 18px 18px;
+}
+
+/* Make the flex chain reach world-select so it can grow vertically:
+   tab-panel (flex:1) → tab-enter → world-select. Only kicks in when
+   the projects tab is active (via :has selector) so other tabs are
+   unaffected. */
+.tab-panel:has(> .tab-enter > .world-select.map-only) {
+  display: flex;
+  flex-direction: column;
+  /* Positioning context for the stage-modal backdrop — so the dim
+     overlay covers the entire tab-panel content area (STAGE SELECT
+     header + node row + everything), not just the world-map zone. */
+  position: relative;
+}
+/* When the modal is OPEN, collapse the tab-panel's clamp(20px,3vw,40px)
+   padding to zero. The backdrop (position:absolute; inset:0) then bleeds
+   all the way to the cornflower pixel frame on every side — fully
+   dimming the STAGE SELECT header, node row, and surrounding ring.
+   Inner content keeps its own breathing room via its own margins. */
+.tab-panel:has(.world-select.map-only.has-modal) {
+  padding: 0;
+}
+.tab-panel:has(.world-select.map-only.has-modal) > .tab-enter {
+  /* Add back equivalent padding on tab-enter so the underlying
+     STAGE SELECT layout doesn't reflow under the dimmed backdrop. */
+  padding: clamp(20px, 3vw, 40px);
+  max-width: none;
+}
+.tab-panel > .tab-enter:has(> .world-select.map-only) {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 0;
+}
+.world-map-foot {
+  font-family: var(--font-pixel);
+  font-size: 10px;
+  letter-spacing: 2px;
+  color: var(--accent-yellow);
+  text-shadow: 2px 2px 0 var(--p8-black);
+  text-align: center;
+  margin-top: 18px;
+  padding-top: 10px;
+  border-top: 2px dashed var(--brand-deep);
+  /* Subtle blink to draw the eye if you haven't clicked yet. */
+  animation: world-map-foot-blink 1.6s steps(2, end) infinite;
+}
+@keyframes world-map-foot-blink {
+  0%, 100% { opacity: 1; }
+  50%      { opacity: 0.55; }
+}
+
+/* ── Backdrop — absolute overlay over the stage-select panel ── */
+.stage-modal-backdrop {
+  /* Absolute against the .tab-panel. inset:0 anchors to the padding
+     box, but the tab-panel collapses its padding when the modal is
+     open (see :has rule above), so the backdrop covers the full
+     content area inside the pixel frame. */
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  /* Solid dim — modal is the focal point, map dims to background. */
+  background: rgba(0, 0, 0, 0.72);
+  /* Light scanline texture for that CRT feel. */
+  background-image:
+    repeating-linear-gradient(
+      to bottom,
+      rgba(0, 0, 0, 0.25) 0 2px,
+      transparent 2px 4px
+    );
+  animation: stage-modal-backdrop-in 200ms steps(4, end) both;
+}
+@keyframes stage-modal-backdrop-in {
+  0%   { opacity: 0; }
+  100% { opacity: 1; }
+}
+
+/* ── Modal frame ──────────────────────────────────────────── */
+/* Fills the entire stage-select panel (minus the backdrop padding
+   for the cornflower frame to breathe). */
+.stage-modal {
+  position: relative;
+  /* Square popup — capped so it fits inside short panels but doesn't
+     blow up on wide screens. Width and height stay in lockstep. */
+  width: min(560px, 100%, 92vh);
+  height: min(560px, 92vh);
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--bg-2);
+  /* Triple-pixel cornflower frame — matches HUD, CRT, map.
+     Slimmer rings than the full-size CRT so the modal fits inside the
+     map without bleeding off the cabinet edges. */
+  box-shadow:
+    inset 0 0 0 1px var(--brand-deep),
+    0 0 0 3px var(--p8-black),
+    0 0 0 6px var(--brand),
+    0 0 0 9px var(--p8-black);
+  /* 4-step CRT pop-on — pure stepped motion, no easing. */
+  animation: stage-modal-in 360ms steps(4, end) both;
+  /* Custom thin pixel scrollbar so deep modals still feel arcade. */
+  scrollbar-width: thin;
+  scrollbar-color: var(--brand) var(--bg-0);
+}
+.stage-modal::-webkit-scrollbar { width: 10px; }
+.stage-modal::-webkit-scrollbar-track { background: var(--bg-0); }
+.stage-modal::-webkit-scrollbar-thumb {
+  background: var(--brand);
+  border: 2px solid var(--p8-black);
+}
+@keyframes stage-modal-in {
+  0%   { transform: scaleY(0.06) scaleX(0.9); opacity: 0; }
+  35%  { transform: scaleY(1)    scaleX(1);   opacity: 1; }
+  70%  { transform: scaleY(0.96) scaleX(1.02); opacity: 1; }
+  100% { transform: scaleY(1)    scaleX(1);   opacity: 1; }
+}
+
+/* ── Title bar ────────────────────────────────────────────── */
+.stage-modal-titlebar {
+  flex: 0 0 auto;
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  background: var(--brand);
+  /* Inner bevel band so the titlebar reads as a chunky pixel header. */
+  box-shadow:
+    inset 0 2px 0 0 var(--brand-bright),
+    inset 0 -2px 0 0 var(--brand-deep),
+    0 3px 0 0 var(--p8-black);
+}
+.stage-modal-stage {
+  font-family: var(--font-pixel);
+  font-size: 11px;
+  letter-spacing: 2px;
+  color: var(--p8-black);
+  background: var(--accent-yellow);
+  padding: 4px 8px;
+  text-shadow: none;
+  box-shadow:
+    inset 1px 1px 0 0 #ffff8c,
+    inset -1px -1px 0 0 var(--p8-orange);
+}
+.stage-modal-code {
+  flex: 1;
+  font-family: var(--font-pixel);
+  font-size: 12px;
+  letter-spacing: 3px;
+  color: var(--p8-white);
+  text-shadow: 2px 2px 0 var(--p8-black);
+}
+.stage-modal-close {
+  font-family: var(--font-pixel);
+  font-size: 11px;
+  letter-spacing: 2px;
+  color: var(--p8-white);
+  background: var(--p8-red);
+  border: none;
+  padding: 6px 10px;
+  cursor: pointer;
+  text-shadow: 1px 1px 0 var(--p8-black);
+  box-shadow:
+    inset 2px 2px 0 0 #ff8c8c,
+    inset -2px -2px 0 0 #7a0d2c,
+    0 3px 0 0 var(--p8-black);
+  transition:
+    transform 50ms steps(1, end),
+    box-shadow 50ms steps(1, end);
+}
+.stage-modal-close:hover {
+  background: #ff5560;
+}
+.stage-modal-close:active {
+  transform: translateY(2px);
+  box-shadow:
+    inset -2px -2px 0 0 #ff8c8c,
+    inset 2px 2px 0 0 #7a0d2c,
+    0 1px 0 0 var(--p8-black);
+}
+.stage-modal-close:focus-visible {
+  outline: 2px solid var(--accent-yellow);
+  outline-offset: 3px;
+}
+
+/* ── Inner CRT screen ─────────────────────────────────────── */
+/* The CRT is a pixel-bevel frame holding a fully-filled screenshot.
+   20px MARGIN around the frame = breathing room between the picture
+   block and the modal wall. The frame itself has NO inner padding —
+   the image fills it edge-to-edge. */
+.stage-modal-crt {
+  position: relative;
+  /* 20px outside breathing room on all four sides — sits inside the
+     modal frame with even space around the screenshot block. */
+  margin: 20px;
+  /* Flex grow so the CRT takes the leftover space inside the square modal. */
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  /* No inner padding — image fills the frame. */
+  padding: 0;
+  background: var(--p8-black);
+  /* Pixel bevel ring around the whole CRT block. */
+  box-shadow:
+    inset 0 0 0 2px var(--brand-deep),
+    0 0 0 2px var(--p8-black);
+}
+.stage-modal-crt img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  /* Fill the frame edge-to-edge — no internal letterbox bars. */
+  object-fit: cover;
+  object-position: center;
+  image-rendering: pixelated;
+  filter: contrast(1.08) saturate(1.1) brightness(1.02);
+}
+.stage-modal-crt::after {
+  content: '';
+  position: absolute; inset: 0;
+  background: repeating-linear-gradient(
+    to bottom, rgba(0,0,0,0.22) 0 1px, transparent 1px 3px);
+  pointer-events: none;
+  z-index: 2;
+}
+.stage-modal-crt-tag {
+  position: absolute;
+  /* Hug the bezel — sits inside the 10px padding so it overlays the
+     letterbox area, not the screenshot itself. */
+  top: 4px; left: 4px;
+  z-index: 3;
+  font-family: var(--font-pixel);
+  font-size: 9px;
+  letter-spacing: 1.5px;
+  color: var(--p8-black);
+  background: var(--accent-yellow);
+  padding: 3px 6px;
+  text-shadow: none;
+  box-shadow:
+    inset 1px 1px 0 0 #ffff8c,
+    inset -1px -1px 0 0 var(--p8-orange);
+}
+
+/* ── Intel body ───────────────────────────────────────────── */
+.stage-modal-body {
+  flex: 0 0 auto;
+  /* Trimmed top/bottom so the modal is shorter overall. */
+  padding: 14px 18px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  text-align: center;
+  align-items: center;
+}
+.stage-modal-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.stage-modal-head h3 {
+  font-family: var(--font-pixel);
+  /* Pop the title bright against the dark navy panel — bumped up
+     for arcade-marquee presence. */
+  font-size: clamp(20px, 2.4vw, 26px);
+  color: var(--p8-white);
+  letter-spacing: 2px;
+  line-height: 1.2;
+  margin: 0;
+  text-shadow:
+    2px 2px 0 var(--p8-black),
+    3px 3px 0 var(--brand-deep);
+}
+.stage-modal-body .world-tagline {
+  margin: 0;
+  /* Bumped up so the one-line pitch is easy to read. Wide max-width
+     keeps short taglines (like "bullet hell, reimagined…") on one
+     line at the modal's full width. */
+  font-size: clamp(13px, 1.25vw, 15px);
+  letter-spacing: 0.5px;
+  line-height: 1.35;
+  max-width: 80ch;
+  color: var(--p8-white);
+  opacity: 0.95;
+}
+.stage-modal-body .world-chips {
+  margin-top: 4px;
+  gap: 8px;
+}
+.stage-modal-body .world-chip {
+  /* Slightly larger chips so the tech/platform tags read clearly. */
+  font-size: 11px;
+  padding: 5px 9px;
+  letter-spacing: 1.5px;
+}
+
+/* ── Action bar — primary on its own centered row, secondary below ─ */
+.stage-modal-actions {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  /* Tighter padding so the modal ends at the buttons, not way past. */
+  padding: 14px 14px 18px;
+}
+.stage-modal-actions-primary {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
+.stage-modal-actions-primary .world-btn.primary {
+  /* Hero CTA — wider hit area so it carries the centered row. */
+  min-width: 220px;
+  justify-content: center;
+  font-size: 13px;
+  letter-spacing: 2px;
+  padding: 12px 22px;
+}
+.stage-modal-actions-secondary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+  width: 100%;
+}
+.stage-modal-actions-secondary .world-btn {
+  font-size: 11px;
+  letter-spacing: 2px;
+  padding: 9px 14px;
+}
+
+/* Ghost variant of world-btn — outlined, low-key tertiary button.
+   Used for BACK TO MAP so it doesn't fight the primary PRESS PLAY. */
+.world-btn.ghost {
+  background: transparent;
+  color: var(--brand-bright);
+  text-shadow: 1px 1px 0 var(--p8-black);
+  box-shadow:
+    inset 0 0 0 2px var(--brand-deep),
+    0 -2px 0 0 var(--p8-black),
+    0  2px 0 0 var(--p8-black),
+    -2px 0 0 0 var(--p8-black),
+     2px 0 0 0 var(--p8-black),
+     0 4px 0 0 var(--p8-black);
+}
+.world-btn.ghost:hover {
+  background: var(--brand-deep);
+  color: var(--p8-white);
+}
+.world-btn.ghost:active,
+.world-btn.ghost.clicked {
+  transform: translateY(3px);
+  box-shadow:
+    inset 0 0 0 2px var(--brand-deep),
+    0 -2px 0 0 var(--p8-black),
+    0  2px 0 0 var(--p8-black),
+    -2px 0 0 0 var(--p8-black),
+     2px 0 0 0 var(--p8-black),
+     0 1px 0 0 var(--p8-black);
+}
+
+.world-btn:focus-visible {
+  outline: 2px solid var(--accent-yellow);
+  outline-offset: 3px;
+}
+
+/* Mobile tweaks — let the modal use more screen, shrink chrome. */
+@media (max-width: 720px) {
+  .stage-modal-backdrop {
+    top: clamp(96px, 13vh, 130px);
+    padding: 10px;
+  }
+  .stage-modal {
+    width: calc(100vw - 20px);
+    max-height: calc(100vh - clamp(116px, 16vh, 160px));
+    box-shadow:
+      inset 0 0 0 1px var(--brand-deep),
+      0 0 0 2px var(--p8-black),
+      0 0 0 5px var(--brand),
+      0 0 0 7px var(--p8-black);
+  }
+  .stage-modal-titlebar { padding: 8px 10px; gap: 8px; }
+  .stage-modal-code     { font-size: 10px; letter-spacing: 2px; }
+  .stage-modal-crt      { margin: 10px 10px 0; max-height: 260px; }
+  .stage-modal-body     { padding: 10px 10px 2px; }
+  .stage-modal-actions  { padding: 12px 10px 12px; gap: 8px; }
+  .stage-modal-actions-primary .world-btn.primary { min-width: 180px; }
 }
 
 /* =========================================================

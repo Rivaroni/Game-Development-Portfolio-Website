@@ -1,29 +1,25 @@
 /**
- * PROJECTS tab — WORLD MAP stage select (Mario 3 style).
+ * PROJECTS tab — WORLD MAP only, popup on stage select.
  *
- * Layout (top → bottom):
- *   1. Header: WORLD title + "STAGE N / TOTAL" ticker
- *   2. Big CRT screen — the currently selected project's screenshot
- *      with scanlines, scanline-crawl, and a stepped CRT power-on
- *      flash that re-fires every time the selection changes.
- *   3. Project info block — title + year, tagline, tech/platform
- *      chips, blurb, action buttons.
- *   4. World map — horizontal row of project "stage nodes" connected
- *      by dotted PICO-8 path tiles. Each node shows a tiny pixel
- *      screenshot thumb + code label. A Mario-style ▼ cursor blinks
- *      above the active node; clicking any node "walks" the cursor
- *      to it and powers up the CRT.
+ * The page itself IS the Mario 3 world map:
+ *   - Stage nodes laid out horizontally along a dotted PICO-8 path
+ *   - Each node is a tiny pixel-screenshot thumb with stage number
+ *   - Mario-style ▼ cursor blinks/bobs over the currently focused node
  *
- * Motion (moderate stepped):
- *   - Cursor blink + active-node halo  → steps(2)
- *   - CRT power-on (screen wipe)        → 4-step snap
- *   - Stage number ticker flip           → 3-step snap
- *   - Path tile drift                    → linear, very slow
- *   - Everything else is static.
+ * Clicking any node opens a chunky retro modal (Metroid scan / Mario
+ * pause-screen style) with the project's CRT screenshot, title, year,
+ * tagline, tech + platform chips, blurb, and action buttons.
+ *
+ * The map stays dimly visible behind the modal so you keep your
+ * sense of "which stage am I looking at".
  *
  * Keyboard:
- *   ← / →   walk between stages
- *   Enter   open primary link (PLAY)
+ *   ← / →   move the cursor between stages
+ *   Enter   open the modal for the focused stage
+ *   Esc     close the modal
+ *
+ * Open/close animation is a 4-step CRT power-on flash — same recipe
+ * as the title screen's PRESS START flash. Pure pixel-stepped motion.
  */
 import { useEffect, useRef, useState } from 'react';
 
@@ -36,11 +32,12 @@ const STAGES = [
     tech: ['Unity', 'C#', 'Blender'],
     year: 2025,
     blurb:
-      "The Mayor has had enough. Open-world FPS with 8 unique weapons and a final boss fight against Isabelle's fluffy militia.",
+      'Open-world FPS with 8 weapons and a boss fight against Isabelle.',
     shot:  'https://img.itch.zone/aW1nLzI1MzU5OTEwLmpwZWc=/original/w9eL6V.jpeg',
     links: [
       { label: 'PLAY',   href: 'https://rivaroni.itch.io/animal-crossing-new-lead', primary: true },
       { label: 'DEVLOG', href: 'https://www.youtube.com/watch?v=o6e8qT4cv9U' },
+      { label: 'GITHUB', href: 'https://github.com/Rivaroni' },
     ],
   },
   {
@@ -51,11 +48,12 @@ const STAGES = [
     tech: ['Unity', 'C#', 'Custom AI'],
     year: 2025,
     blurb:
-      'Survive the Hash Slinging Slasher. Smart enemy AI tracks sound and searches thoroughly — fool it with well-timed distractions and physics puzzles.',
+      'Survive the Slasher with smart sound-tracking enemy AI.',
     shot:  'https://img.itch.zone/aW1nLzE5NTgxOTY5LnBuZw==/original/UOfe%2Bs.png',
     links: [
       { label: 'PLAY',   href: 'https://rivaroni.itch.io/graveyard-shift', primary: true },
       { label: 'DEVLOG', href: 'https://www.youtube.com/watch?v=Mbmhfkg8Myc' },
+      { label: 'GITHUB', href: 'https://github.com/Rivaroni' },
     ],
   },
   {
@@ -66,11 +64,12 @@ const STAGES = [
     tech: ['Unity', 'C#', '3D recreation'],
     year: 2022,
     blurb:
-      'A faithful 3D FPS remake of Cuphead. Fight Cagney Carnation across Floral Fury and Botanic Panic with post-launch patches and devlogs.',
+      'Faithful 3D FPS remake. Fight Cagney Carnation in Floral Fury.',
     shot:  'https://img.itch.zone/aW1nLzkxNDA4NTYucG5n/original/kRaw1%2B.png',
     links: [
       { label: 'PLAY',    href: 'https://rivaroni.itch.io/cuphead-fps', primary: true },
-      { label: 'CHANNEL', href: 'https://www.youtube.com/@MichaelRivaroni' },
+      { label: 'DEVLOG',  href: 'https://www.youtube.com/@MichaelRivaroni' },
+      { label: 'GITHUB',  href: 'https://github.com/Rivaroni' },
     ],
   },
   {
@@ -81,11 +80,12 @@ const STAGES = [
     tech: ['Unity', 'C#', 'AI'],
     year: 2022,
     blurb:
-      "My first 3D game and first attempt at enemy AI. Fast-paced FPS reimagining of Supercell's Brawl Stars. The build that taught me 3D fundamentals.",
+      'My first 3D game and first crack at enemy AI.',
     shot:  'https://img.itch.zone/aW1nLzI1MjkyMTMzLnBuZw==/original/8HrarE.png',
     links: [
       { label: 'PLAY',   href: 'https://rivaroni.itch.io/brawl-stars-fps', primary: true },
       { label: 'DEVLOG', href: 'https://www.youtube.com/watch?v=V0qjoL47Yhc' },
+      { label: 'GITHUB', href: 'https://github.com/Rivaroni' },
     ],
   },
   {
@@ -96,7 +96,7 @@ const STAGES = [
     tech: ['Swift', 'Xcode', 'UIKit'],
     year: 2024,
     blurb:
-      'iOS app built with classmates. Published as part of my Swift/Xcode work — demonstrates Swift, UIKit/SwiftUI, and team collaboration via Git.',
+      'Published iOS app — built with classmates in Swift/UIKit.',
     shot:  'https://avatars.githubusercontent.com/u/73720643?v=4',
     links: [
       { label: 'GITHUB', href: 'https://github.com/kla-rizza01/LearnLoop', primary: true },
@@ -110,7 +110,7 @@ const STAGES = [
     tech: ['Unity', 'C#'],
     year: 2023,
     blurb:
-      "Collaborative Unity adventure project. A playable build is on itch.io and the source is on GitHub.",
+      'Collaborative Unity adventure — playable build on itch.io.',
     shot:  'https://avatars.githubusercontent.com/u/73720643?v=4',
     links: [
       { label: 'PLAY',   href: 'https://pomjellies.itch.io/zuks-delivery', primary: true },
@@ -120,138 +120,109 @@ const STAGES = [
 ];
 
 export default function ProjectsTab() {
-  const [idx, setIdx] = useState(0);
-  // wipeKey bumps every selection so the CRT power-on flash re-fires
-  // by keying off it. No timers, no manual state cleanup.
-  const [wipeKey, setWipeKey] = useState(0);
-  const stage = STAGES[idx];
-  const playRef = useRef(null);
+  // `cursorIdx` = where the Mario ▼ cursor is parked on the map
+  // `openIdx`   = which stage's modal is open (null = no modal)
+  const [cursorIdx, setCursorIdx] = useState(0);
+  const [openIdx, setOpenIdx] = useState(null);
 
-  // Re-trigger the CRT power-on whenever idx changes.
+  // Cache the node that triggered the modal so we can restore focus on
+  // close — standard modal a11y pattern.
+  const triggerRef = useRef(null);
+  const closeBtnRef = useRef(null);
+  const nodeRefs = useRef([]);
+
+  // Open the modal — also moves the cursor so the map shows you which
+  // node is currently being inspected.
+  const openStage = (i) => {
+    triggerRef.current = nodeRefs.current[i] ?? null;
+    setCursorIdx(i);
+    setOpenIdx(i);
+  };
+
+  const closeStage = () => {
+    setOpenIdx(null);
+    // Defer focus restoration until after React's commit so the modal
+    // is actually unmounted and the node is back in the tab order.
+    requestAnimationFrame(() => triggerRef.current?.focus());
+  };
+
+  // Focus the close button when the modal opens so Esc / Enter feel
+  // immediately responsive.
   useEffect(() => {
-    setWipeKey((k) => k + 1);
-  }, [idx]);
+    if (openIdx !== null) {
+      requestAnimationFrame(() => closeBtnRef.current?.focus());
+    }
+  }, [openIdx]);
 
-  // ← / → walks the cursor, Enter opens primary link.
+  // Keyboard: ← / → walk the cursor when closed, Esc closes the modal,
+  // Enter opens the focused stage's modal.
   useEffect(() => {
     const onKey = (e) => {
       if (e.target && /input|textarea|select/i.test(e.target.tagName)) return;
+
+      // While the modal is open, only handle Esc — let the rest of the
+      // page keyboard nav pause so it doesn't fight the modal.
+      if (openIdx !== null) {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          closeStage();
+        }
+        return;
+      }
+
       if (e.key === 'ArrowRight') {
         e.preventDefault();
-        setIdx((i) => (i + 1) % STAGES.length);
+        setCursorIdx((i) => (i + 1) % STAGES.length);
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault();
-        setIdx((i) => (i - 1 + STAGES.length) % STAGES.length);
+        setCursorIdx((i) => (i - 1 + STAGES.length) % STAGES.length);
       } else if (e.key === 'Enter') {
-        const primary = stage.links.find((l) => l.primary);
-        if (primary) {
-          playRef.current?.classList.add('clicked');
-          setTimeout(() => playRef.current?.classList.remove('clicked'), 200);
-          window.open(primary.href, '_blank', 'noreferrer');
-        }
+        e.preventDefault();
+        openStage(cursorIdx);
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [stage]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cursorIdx, openIdx]);
 
-  const primary   = stage.links.find((l) => l.primary);
-  const secondary = stage.links.filter((l) => !l.primary);
+  const openStageData = openIdx !== null ? STAGES[openIdx] : null;
+  const primary   = openStageData?.links.find((l) => l.primary);
+  const secondary = openStageData?.links.filter((l) => !l.primary) ?? [];
 
   return (
-    <div className="world-select">
+    <div className={`world-select map-only ${openIdx !== null ? 'has-modal' : ''}`}>
       {/* ── HEADER ─────────────────────────────────────────── */}
       <header className="world-head">
         <h2><span className="glitch" data-text="STAGE SELECT">STAGE SELECT</span></h2>
         <div className="world-subhead">
           <span className="world-tag">WORLD 1</span>
           <span className="world-divider">•</span>
-          STAGE <span className="ticker" key={`t-${idx}`}>
-            {String(idx + 1).padStart(2, '0')}
+          STAGE <span className="ticker" key={`t-${cursorIdx}`}>
+            {String(cursorIdx + 1).padStart(2, '0')}
           </span>
           <span className="world-dim"> / {String(STAGES.length).padStart(2, '0')}</span>
           <span className="world-hint">  ◀  ▶  ENTER</span>
         </div>
       </header>
 
-      {/* ── BIG CRT SCREEN ─────────────────────────────────── */}
-      <div className="world-crt marquee-frame">
-        {/* Marquee chase-lights border (.marquee-frame::before)
-            already exists in global.css — gives us the running pixel
-            bulbs around the cabinet for free. */}
-        <div className="world-crt-inner">
-          <div className="world-crt-screen scanline-crawl">
-            <img src={stage.shot} alt={`${stage.title} screenshot`} loading="lazy" />
-            <div className="world-crt-overlay">
-              <span className="world-crt-tag">{stage.code}</span>
-              <span className="world-crt-year">{stage.year}</span>
-            </div>
-            {/* Stepped CRT power-on flash — re-fires per selection */}
-            <div className="crt-power-on" key={`wipe-${wipeKey}`} aria-hidden="true" />
-          </div>
-        </div>
-      </div>
-
-      {/* ── PROJECT INFO ───────────────────────────────────── */}
-      <div className="world-info" key={`info-${idx}`}>
-        <div className="world-info-head">
-          <h3>{stage.title}</h3>
-          <span className="world-info-year">{stage.year}</span>
-        </div>
-        <p className="world-tagline">{stage.tagline}</p>
-
-        <div className="world-chips">
-          {stage.tech.map((t) => (
-            <span key={t} className="world-chip tech-chip">{t}</span>
-          ))}
-          {stage.platforms.map((pl) => (
-            <span key={pl} className="world-chip platform-chip">{pl}</span>
-          ))}
-        </div>
-
-        <p className="world-blurb">{stage.blurb}</p>
-
-        <div className="world-actions">
-          {primary && (
-            <a
-              ref={playRef}
-              href={primary.href}
-              target="_blank"
-              rel="noreferrer"
-              className="world-btn primary"
-            >
-              ▶ PRESS PLAY
-            </a>
-          )}
-          {secondary.map((l) => (
-            <a
-              key={l.label}
-              href={l.href}
-              target="_blank"
-              rel="noreferrer"
-              className="world-btn"
-            >
-              ▸ {l.label}
-            </a>
-          ))}
-        </div>
-      </div>
-
-      {/* ── WORLD MAP — Mario 3 path ───────────────────────── */}
-      <div className="world-map-bar" role="listbox" aria-label="Stage map">
+      {/* ── WORLD MAP — the entire page is this ─────────────── */}
+      <div className="world-map-bar big" role="listbox" aria-label="Stage map">
         <div className="world-map-path" aria-hidden="true" />
         <ul className="world-nodes">
           {STAGES.map((s, i) => (
             <li key={s.code} className="world-node-wrap">
-              {/* Mario-style ▼ cursor — only shown above active node */}
-              {i === idx && (
+              {i === cursorIdx && (
                 <span className="world-cursor" aria-hidden="true">▼</span>
               )}
               <button
+                ref={(el) => (nodeRefs.current[i] = el)}
                 role="option"
-                aria-selected={i === idx}
-                className={`world-node ${i === idx ? 'active' : ''}`}
-                onClick={() => setIdx(i)}
+                aria-selected={i === cursorIdx}
+                aria-haspopup="dialog"
+                className={`world-node ${i === cursorIdx ? 'active' : ''}`}
+                onClick={() => openStage(i)}
+                onFocus={() => setCursorIdx(i)}
                 title={s.title}
               >
                 <span className="world-node-thumb">
@@ -263,7 +234,110 @@ export default function ProjectsTab() {
             </li>
           ))}
         </ul>
+        <div className="world-map-foot">
+          ▸ SELECT A STAGE TO VIEW INTEL
+        </div>
       </div>
+
+      {/* ── STAGE INFO MODAL — fills the full stage-select panel ── */}
+      {openStageData && (
+        <div
+          className="stage-modal-backdrop"
+          role="presentation"
+          onClick={closeStage}
+        >
+          <div
+            className="stage-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="stage-modal-title"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Title bar */}
+            <div className="stage-modal-titlebar">
+              <span className="stage-modal-stage">
+                STAGE {String(openIdx + 1).padStart(2, '0')}
+              </span>
+              <span className="stage-modal-code">{openStageData.code}</span>
+              <button
+                ref={closeBtnRef}
+                className="stage-modal-close"
+                onClick={closeStage}
+                aria-label="Close stage info"
+              >
+                [ X ]
+              </button>
+            </div>
+
+            {/* CRT screen inside the modal */}
+            <div className="stage-modal-crt scanline-crawl">
+              <img
+                src={openStageData.shot}
+                alt={`${openStageData.title} screenshot`}
+              />
+              <div className="stage-modal-crt-tag">
+                {openStageData.code} · {openStageData.year}
+              </div>
+              {/* Stepped CRT power-on flash, fires once per open */}
+              <div className="crt-power-on" aria-hidden="true" />
+            </div>
+
+            {/* Project intel */}
+            <div className="stage-modal-body">
+              <div className="stage-modal-head">
+                <h3 id="stage-modal-title">{openStageData.title}</h3>
+                <span className="world-info-year">{openStageData.year}</span>
+              </div>
+              <p className="world-tagline">{openStageData.tagline}</p>
+
+              <div className="world-chips">
+                {openStageData.tech.map((t) => (
+                  <span key={t} className="world-chip tech-chip">{t}</span>
+                ))}
+                {openStageData.platforms.map((pl) => (
+                  <span key={pl} className="world-chip platform-chip">{pl}</span>
+                ))}
+              </div>
+            </div>
+
+            {/* Action bar — primary CTA on its own row, secondary buttons below */}
+            <div className="stage-modal-actions">
+              {primary && (
+                <div className="stage-modal-actions-primary">
+                  <a
+                    href={primary.href}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="world-btn primary"
+                  >
+                    ▶ PRESS PLAY
+                  </a>
+                </div>
+              )}
+              <div className="stage-modal-actions-secondary">
+                {secondary.map((l) => (
+                  <a
+                    key={l.label}
+                    href={l.href}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="world-btn"
+                  >
+                    ▸ {l.label}
+                  </a>
+                ))}
+                <button
+                  type="button"
+                  className="world-btn ghost"
+                  onClick={closeStage}
+                >
+                  ✕ BACK TO MAP
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
