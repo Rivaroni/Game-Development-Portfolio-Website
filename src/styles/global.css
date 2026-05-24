@@ -1632,11 +1632,14 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
 /* Mario ▼ "you are here" cursor — blinks above the active node. */
 .world-cursor {
   position: absolute;
-  top: -6px;
+  /* Lifted well above the tile so the bobbing arrow has clear sky
+     to bob into without clipping into the screenshot. */
+  top: -28px;
   left: 50%;
   transform: translateX(-50%);
   font-family: var(--font-pixel);
-  font-size: 14px;
+  /* Bigger so the higher cursor still reads from across the screen. */
+  font-size: 20px;
   color: var(--accent-yellow);
   text-shadow:
     1px 1px 0 var(--p8-black),
@@ -1648,7 +1651,8 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
 }
 @keyframes world-cursor-bob {
   0%, 100% { transform: translate(-50%, 0); }
-  50%      { transform: translate(-50%, -4px); }
+  /* Slightly bigger bob travel to match the taller perch. */
+  50%      { transform: translate(-50%, -6px); }
 }
 
 /* Each node is a square pixel-screenshot tile with a stage number
@@ -1677,14 +1681,25 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
   width: 100%;
   height: 100%;
   overflow: hidden;
+  position: relative;
+  background: var(--p8-black);
 }
 .world-node-thumb img {
   display: block;
-  width: 100%;
-  height: 100%;
+  /* PIXELATION TRICK: render at 25% size, then scale 4× back up.
+     image-rendering: pixelated forces nearest-neighbor on the upscale
+     so each source pixel becomes a 4×4 block — chunky NES mosaic.
+     transform-origin: 0 0 + width:25%/height:25% means the scaled
+     output exactly fills the container with no clipping math. */
+  width: 25%;
+  height: 25%;
   object-fit: cover;
+  transform-origin: 0 0;
+  transform: scale(4);
   image-rendering: pixelated;
-  filter: contrast(1.1) saturate(1.05);
+  image-rendering: crisp-edges;
+  /* Punch contrast/saturation so the chunky pixels read vividly. */
+  filter: contrast(1.18) saturate(1.25);
 }
 .world-node-num {
   position: absolute;
