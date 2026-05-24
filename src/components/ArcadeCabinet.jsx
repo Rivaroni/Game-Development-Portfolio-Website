@@ -1749,25 +1749,33 @@ function Cabinet({ children, onButton, fullscreen = false }) {
           of it, on both sides of the cabinet, covering the body
           portion (base + screen housing). */}
       {[1, -1].map((side) => {
-        const x = side * (W / 2 + 0.006);
+        // Push the side art plane OUTSIDE the body's extrude bevel
+        // (the body extrude has bevelSize: 0.07, so the cabinet
+        // actually extends to x = ±(W/2 + 0.07)). We sit at
+        // ±(W/2 + 0.085) so the decal hovers JUST outside the bevel
+        // and cannot Z-fight or be buried inside the body geometry.
+        const x = side * (W / 2 + 0.085);
         const yRot = side > 0 ? -Math.PI / 2 : Math.PI / 2;
         const bodyH = baseH + screenH;
-        const bodyCenter = yOffset + bodyH / 2;
+        // Bias the mesh upward so the art fills the top of the side
+        // panel instead of leaving a navy gap under the marquee.
+        const sideArtYBias = 0.55;
+        const bodyCenter = yOffset + bodyH / 2 + sideArtYBias;
         return (
           <mesh
             key={`sideart-${side}`}
             position={[x, bodyCenter, 0]}
             rotation={[0, yRot, 0]}
+            renderOrder={2}
           >
-            <planeGeometry args={[depth * 0.95, bodyH * 0.95]} />
-            <meshStandardMaterial
+            <planeGeometry args={[depth * 0.98, bodyH * 0.98]} />
+            <meshBasicMaterial
               map={textures.sidePanel}
-              emissive={'#ffffff'}
-              emissiveMap={textures.sidePanel}
-              emissiveIntensity={0.30}
-              roughness={0.6}
-              metalness={0.1}
+              color={'#ffffff'}
+              toneMapped={false}
+              side={THREE.DoubleSide}
               transparent
+              alphaTest={0.5}
             />
           </mesh>
         );

@@ -685,67 +685,199 @@ function drawMountains(ctx, x, y, w, peakMax, color) {
 }
 
 /* =========================================================
-   MARQUEE — backlit RIVARONI title with chase-light frame.
+   MARQUEE — backlit RIVARONI title with ANIMATED chase-light
+   frame. The marquee canvas is redrawn on a timer so the bulbs
+   march around the border. Uses the real "Monogram Extended"
+   TTF (same font as the arcade screen) for the title text.
    ========================================================= */
-function buildMarquee() {
-  const W = 1024, H = 192;
-  const { cv, ctx } = makeCanvas(W, H);
 
-  /* Backlit gradient — cornflower glow center */
+/* Module-scope animation state. Each entry is
+   { tex, cv, ctx } so the redraw tick can repaint and flag the
+   texture for re-upload. */
+const _animatedMarquees = [];
+let _marqueeTickStarted = false;
+
+function startMarqueeTick() {
+  if (_marqueeTickStarted) return;
+  _marqueeTickStarted = true;
+  const t0 = performance.now();
+  const tick = () => {
+    const t = (performance.now() - t0) / 1000; // seconds
+    for (const m of _animatedMarquees) {
+      drawMarqueeFrame(m.ctx, m.cv.width, m.cv.height, t);
+      m.tex.needsUpdate = true;
+    }
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+
+/* Paint one frame of the marquee at time t (seconds).
+   Pure function over (ctx, W, H, t) — same input ⇒ same pixels. */
+function drawMarqueeFrame(ctx, W, H, t) {
+  /* Backlit gradient — deep navy with cornflower glow center */
   const grad = ctx.createLinearGradient(0, 0, 0, H);
   grad.addColorStop(0,   '#11264f');
   grad.addColorStop(0.5, '#1d3a72');
   grad.addColorStop(1,   '#11264f');
   ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
 
-  /* Diffuse halo wash */
+  /* Diffuse radial halo so the center reads as truly backlit */
   const radial = ctx.createRadialGradient(W / 2, H / 2, 30, W / 2, H / 2, W / 1.4);
   radial.addColorStop(0,   rgba(C.brandLite, 0.35));
   radial.addColorStop(0.5, rgba(C.brand, 0.12));
   radial.addColorStop(1,   rgba(C.bg0, 0.0));
   ctx.fillStyle = radial; ctx.fillRect(0, 0, W, H);
 
-  /* Chase-light frame */
-  for (let x = 6; x < W - 6; x += 22) {
-    fill(ctx, C.yellow,    x,     6, 14, 8);
-    fill(ctx, C.yellowHot, x + 2, 7, 10, 4);
-    fill(ctx, C.yellow,    x,     H - 14, 14, 8);
-    fill(ctx, C.yellowHot, x + 2, H - 13, 10, 4);
-  }
-  for (let y = 22; y < H - 22; y += 22) {
-    fill(ctx, C.pink,    6,      y,     8, 14);
-    fill(ctx, C.pinkHot, 7,      y + 2, 4, 10);
-    fill(ctx, C.pink,    W - 14, y,     8, 14);
-    fill(ctx, C.pinkHot, W - 13, y + 2, 4, 10);
-  }
-
-  /* Logo disk on the left + right of the title */
-  drawLogoDisk(ctx, 90, H / 2, 3);
-  drawLogoDisk(ctx, W - 90, H / 2, 3);
-
-  /* RIVARONI title — big with neon halo */
+  /* ===== RIVARONI title — bold modern sans-serif using MADE TOMMY
+     ExtraBold. Yellow fill with a thick black outline mirrors the
+     "MICHAEL RIVERA" treatment on the title screen so the marquee
+     and screen feel like part of the same brand. A subtle warm
+     glow halo behind the text plus a brighter highlight stripe on
+     the upper portion of the letters sells the backlit marquee. */
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = '800 130px "Made Tommy", "MADE TOMMY", system-ui, sans-serif';
+  ctx.letterSpacing = '6px';   // breathe the letters apart slightly
   const title = 'RIVARONI';
-  const titleScale = 8;
-  const titleW = textWidth(title, titleScale);
-  const titleX = (W - titleW) / 2;
-  // Halo
-  for (let i = 0; i < 6; i++) {
-    drawText(ctx, title, titleX - 3 + i, 26, titleScale, rgba(C.brandLite, 0.07));
-  }
-  drawText(ctx, title, titleX - 2, 30, titleScale, C.brandDeep);
-  drawText(ctx, title, titleX + 2, 30, titleScale, C.brandDeep);
-  drawText(ctx, title, titleX, 28, titleScale, C.brandDeep);
-  drawText(ctx, title, titleX, 32, titleScale, C.brandDeep);
-  drawTextOutlined(ctx, title, titleX, 30, titleScale, C.yellow, C.bg0);
+  const cx = W / 2;
+  const cy = H / 2 + 6;
 
-  /* STUDIOS — second line, cream pixel font */
-  drawTextCentered(ctx, 'STUDIOS', W / 2, 130, 6, C.brandLite, C.bg0);
+  // Warm radial glow behind the title to sell the backlight.
+  const glow = ctx.createRadialGradient(cx, cy, 10, cx, cy, W * 0.45);
+  glow.addColorStop(0,   rgba(C.yellowHot, 0.35));
+  glow.addColorStop(0.5, rgba(C.yellow,    0.12));
+  glow.addColorStop(1,   rgba(C.yellow,    0));
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, W, H);
+
+  // Soft yellow bloom — 8 offset passes at low alpha around the glyphs.
+  ctx.fillStyle = rgba(C.yellowHot, 0.12);
+  for (let i = 0; i < 8; i++) {
+    const ang = (i / 8) * Math.PI * 2;
+    ctx.fillText(title, cx + Math.cos(ang) * 7, cy + Math.sin(ang) * 7);
+  }
+
+  // Thick black outline (multiple stroke widths for a CHUNKY edge
+  // that reads at distance, matching the screen title style).
+  ctx.strokeStyle = C.bg0;
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 14;
+  ctx.strokeText(title, cx, cy);
+
+  // Yellow fill on top.
+  ctx.fillStyle = C.yellow;
+  ctx.fillText(title, cx, cy);
+
+  // Brighter yellow-white highlight stripe on the upper portion of
+  // the letters — done by clipping to the upper half then refilling
+  // with yellowHot, giving the title a chrome-edge gradient feel.
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, W, cy);  // clip to upper half of the canvas
+  ctx.clip();
+  ctx.fillStyle = C.yellowHot;
+  ctx.fillText(title, cx, cy);
+  ctx.restore();
+
+  ctx.restore();
+
+  /* ===== Animated yellow chase-light bulbs around the border =====
+     The bulbs march clockwise. Each bulb's "on" state is driven by
+     its index modulo the cycle length, offset by t * speed. ON bulbs
+     are bright yellow-hot with a soft halo; OFF bulbs are dim amber
+     so the frame still reads as a row of bulbs when they're "off". */
+  const bulbStep   = 26;          // px between bulb centers
+  const bulbR      = 7;           // bulb radius
+  const cycle      = 3;           // every 3rd bulb is ON at any time
+  const speed      = 6;           // bulbs per second the chase moves
+  const phase      = Math.floor(t * speed);
+
+  // Build the ordered list of bulb positions, clockwise from top-left.
+  const positions = [];
+  // Top row L→R
+  for (let x = bulbStep / 2; x < W - bulbStep / 2; x += bulbStep) {
+    positions.push({ x, y: bulbR + 4 });
+  }
+  // Right column T→B
+  for (let y = bulbStep / 2 + bulbR + 4; y < H - bulbStep / 2; y += bulbStep) {
+    positions.push({ x: W - bulbR - 4, y });
+  }
+  // Bottom row R→L
+  for (let x = W - bulbStep / 2; x > bulbStep / 2; x -= bulbStep) {
+    positions.push({ x, y: H - bulbR - 4 });
+  }
+  // Left column B→T
+  for (let y = H - bulbStep / 2 - bulbR - 4; y > bulbStep / 2; y -= bulbStep) {
+    positions.push({ x: bulbR + 4, y });
+  }
+
+  for (let i = 0; i < positions.length; i++) {
+    const p = positions[i];
+    const on = ((i + phase) % cycle) === 0;
+    if (on) {
+      // soft halo behind hot bulbs
+      const hg = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, bulbR * 2.6);
+      hg.addColorStop(0,   rgba(C.yellowHot, 0.85));
+      hg.addColorStop(0.5, rgba(C.yellow,    0.35));
+      hg.addColorStop(1,   rgba(C.yellow,    0.0));
+      ctx.fillStyle = hg;
+      ctx.fillRect(p.x - bulbR * 2.6, p.y - bulbR * 2.6, bulbR * 5.2, bulbR * 5.2);
+      // hot bulb
+      ctx.fillStyle = C.yellowHot;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, bulbR, 0, Math.PI * 2);
+      ctx.fill();
+      // inner glint
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(p.x - 1, p.y - 1, bulbR * 0.35, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      // dim amber bulb (off state)
+      ctx.fillStyle = '#5a4818';
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, bulbR, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#2a1f08';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+  }
+}
+
+function buildMarquee() {
+  const W = 1024, H = 192;
+  const { cv, ctx } = makeCanvas(W, H);
+
+  // Initial paint (t = 0) — the animation tick will overpaint this
+  // ~60×/sec once the marquee is registered for animation. We also
+  // re-render once the Monogram Extended font finishes loading so
+  // the title doesn't briefly fall back to monospace.
+  drawMarqueeFrame(ctx, W, H, 0);
 
   const tex = new THREE.CanvasTexture(cv);
   tex.magFilter = THREE.NearestFilter;
   tex.minFilter = THREE.LinearMipmapNearestFilter;
   tex.anisotropy = 4;
   tex.colorSpace = THREE.SRGBColorSpace;
+
+  // Register this marquee for the animation tick so the chase
+  // lights actually MOVE.
+  _animatedMarquees.push({ tex, cv, ctx });
+  startMarqueeTick();
+
+  // When MADE TOMMY finishes loading, repaint once so the title
+  // upgrades from the system-ui sans-serif fallback to the brand
+  // font (subsequent animation frames will already use it).
+  if (typeof document !== 'undefined' && document.fonts && document.fonts.load) {
+    document.fonts.load('800 130px "Made Tommy"').then(() => {
+      drawMarqueeFrame(ctx, W, H, 0);
+      tex.needsUpdate = true;
+    }).catch(() => {});
+  }
+
   return tex;
 }
 
@@ -994,21 +1126,73 @@ export function getCabinetTextures() {
   const marquee   = buildMarquee();
   const sidePanel = buildSidePanel();
   const kickPlate = buildKickPlate();
+
+  // Load the real side-art PNG and chroma-key its black background to
+  // transparent so the navy cabinet paint shows through everywhere the
+  // pixel art doesn't cover. We render the PNG to an offscreen canvas,
+  // walk every pixel, and zero the alpha of pixels that are "near
+  // black" (handles JPEG-style compression noise / anti-aliased edges).
+  // The canvas is then wrapped as a CanvasTexture exactly like the
+  // procedural art, so it integrates cleanly with the existing material.
+  const sideArtCanvas = document.createElement('canvas');
+  sideArtCanvas.width = 4;   // tiny placeholder until the PNG decodes
+  sideArtCanvas.height = 4;
+  const sideArtPNG = new THREE.CanvasTexture(sideArtCanvas);
+  sideArtPNG.colorSpace = THREE.SRGBColorSpace;
+  sideArtPNG.magFilter = THREE.NearestFilter;          // crisp pixel art
+  sideArtPNG.minFilter = THREE.LinearMipmapNearestFilter;
+  sideArtPNG.anisotropy = 4;
+  sideArtPNG.premultiplyAlpha = false;
+
+  (function loadAndChromaKey() {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      // Resize the canvas to match the PNG's native pixel dimensions.
+      sideArtCanvas.width  = img.width;
+      sideArtCanvas.height = img.height;
+      const ctx = sideArtCanvas.getContext('2d');
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(img, 0, 0);
+      // Knock out the MAGENTA chroma-key background (#FF00FF).
+      // Generous tolerances handle JPG compression noise around the
+      // edges — JPG smears pure magenta into nearby pixels that aren't
+      // perfectly RGB(255,0,255) anymore. We detect "magenta-ish" by:
+      //   - red is HIGH
+      //   - green is LOW
+      //   - blue is HIGH
+      // Any pixel that's clearly not magenta (e.g. the green snake, the
+      // cup hero's red, the navy outlines) fails this test and is kept.
+      const data = ctx.getImageData(0, 0, img.width, img.height);
+      const px = data.data;
+      for (let i = 0; i < px.length; i += 4) {
+        const r = px[i], g = px[i + 1], b = px[i + 2];
+        if (r > 180 && g < 90 && b > 180) {
+          px[i + 3] = 0;  // alpha = 0
+        }
+      }
+      ctx.putImageData(data, 0, 0);
+      sideArtPNG.needsUpdate = true;
+    };
+    img.onerror = () => { /* keep placeholder canvas */ };
+    img.src = '/PixelArtSideArt.jpg';
+  })();
+
   cache = {
-    sidePanel,
+    // sidePanel is what the side-decal meshes use. Swap in the PNG
+    // texture; keep the procedural one around under `sidePanelProc`
+    // in case anything else wants the painted fallback.
+    sidePanel:     sideArtPNG,
+    sidePanelProc: sidePanel,
     marquee,
     deck:      buildDeck(),
     kickPlate,
     bezel:     buildBezel(),
     wearBump:  buildWearBump(),
   };
-  // Stamp the real pixel logo onto each texture's reserved logo spot.
-  // The procedural disk has already been drawn underneath as fallback.
-  // (Coords match the existing drawLogoDisk call sites; size tuned to
-  // sit nicely inside the title strip / kick plate area.)
-  stampPixelLogo(marquee,   marquee.image.getContext('2d'),    90,            96, 140);
-  stampPixelLogo(marquee,   marquee.image.getContext('2d'),    1024 - 90,     96, 140);
-  stampPixelLogo(sidePanel, sidePanel.image.getContext('2d'),   86,          120, 170);
+  // Stamp the real pixel logo onto the kick plate's reserved logo
+  // spot. The marquee no longer uses a logo (it's just the RIVARONI
+  // title with animated chase lights now).
   stampPixelLogo(kickPlate, kickPlate.image.getContext('2d'),  240,          128, 200);
   return cache;
 }
