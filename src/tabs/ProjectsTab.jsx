@@ -1,25 +1,28 @@
 /**
- * PROJECTS tab — WORLD MAP only, popup on stage select.
+ * PROJECTS tab — SF2-style PLAYER SELECT screen.
  *
- * The page itself IS the Mario 3 world map:
- *   - Stage nodes laid out horizontally along a dotted PICO-8 path
- *   - Each node is a tiny pixel-screenshot thumb with stage number
- *   - Mario-style ▼ cursor blinks/bobs over the currently focused node
+ * Layout (homage to Street Fighter II / Marvel vs Capcom character select):
+ *   ┌─────────────────────────────────────────────────────────┐
+ *   │              ★ PLAYER  SELECT ★              FREE PLAY  │
+ *   ├──────────────────┬──────────────────────────────────────┤
+ *   │                  │  ┌───┬───┬───┐                       │
+ *   │   BIG FEATURED   │  │ 1 │ 2 │ 3 │   2-row portrait      │
+ *   │   PORTRAIT of    │  ├───┼───┼───┤   grid of projects    │
+ *   │   focused proj   │  │ 4 │ 5 │ 6 │   (3 cols × 2 rows)   │
+ *   │   + name + tag   │  └───┴───┴───┘                       │
+ *   └──────────────────┴──────────────────────────────────────┘
  *
- * Clicking any node opens a chunky retro modal (Metroid scan / Mario
- * pause-screen style) with the project's CRT screenshot, title, year,
- * tagline, tech + platform chips, blurb, and action buttons.
- *
- * The map stays dimly visible behind the modal so you keep your
- * sense of "which stage am I looking at".
+ * Clicking a tile opens the existing stage-info modal (unchanged) so
+ * the popup experience stays intact — we're just changing what sits
+ * behind the modal.
  *
  * Keyboard:
- *   ← / →   move the cursor between stages
- *   Enter   open the modal for the focused stage
- *   Esc     close the modal
+ *   ← / → / ↑ / ↓   walk the 2D grid cursor between tiles
+ *   Enter           open the modal for the focused tile
+ *   Esc             close the modal
  *
- * Open/close animation is a 4-step CRT power-on flash — same recipe
- * as the title screen's PRESS START flash. Pure pixel-stepped motion.
+ * Open/close animation uses the same 4-step CRT power-on flash as
+ * before, matching the rest of the cabinet UI.
  */
 import { useEffect, useRef, useState } from 'react';
 
@@ -117,11 +120,55 @@ const STAGES = [
       { label: 'GITHUB', href: 'https://github.com/21ttran11/ZuksDelivery' },
     ],
   },
+  /* ── Three "COMING SOON" placeholders to fill out the 3×3 roster.
+     Marked with `comingSoon: true` so the JSX can render them as
+     locked silhouettes (no working modal links). */
+  {
+    title: 'Coming Soon',
+    code:  '???',
+    tagline: 'New stage in development.',
+    platforms: ['TBA'],
+    tech: ['TBA'],
+    year: 2026,
+    blurb: 'A new project is being unlocked. Check back soon.',
+    shot:  '',
+    comingSoon: true,
+    links: [],
+  },
+  {
+    title: 'Coming Soon',
+    code:  '???',
+    tagline: 'New stage in development.',
+    platforms: ['TBA'],
+    tech: ['TBA'],
+    year: 2026,
+    blurb: 'A new project is being unlocked. Check back soon.',
+    shot:  '',
+    comingSoon: true,
+    links: [],
+  },
+  {
+    title: 'Coming Soon',
+    code:  '???',
+    tagline: 'New stage in development.',
+    platforms: ['TBA'],
+    tech: ['TBA'],
+    year: 2026,
+    blurb: 'A new project is being unlocked. Check back soon.',
+    shot:  '',
+    comingSoon: true,
+    links: [],
+  },
 ];
 
+/* The portrait grid is 3 columns wide × 2 rows tall — exactly fits
+   STAGES.length = 6. If a 7th project is added later, expand GRID_COLS
+   or wrap to a third row. */
+const GRID_COLS = 3;
+
 export default function ProjectsTab() {
-  // `cursorIdx` = where the Mario ▼ cursor is parked on the map
-  // `openIdx`   = which stage's modal is open (null = no modal)
+  // `cursorIdx` = which tile is currently focused (drives the big portrait)
+  // `openIdx`   = which tile's modal is open (null = no modal)
   const [cursorIdx, setCursorIdx] = useState(0);
   const [openIdx, setOpenIdx] = useState(null);
 
@@ -131,11 +178,14 @@ export default function ProjectsTab() {
   const closeBtnRef = useRef(null);
   const nodeRefs = useRef([]);
 
-  // Open the modal — also moves the cursor so the map shows you which
-  // node is currently being inspected.
+  // Open the modal — also moves the cursor so the grid shows you which
+  // tile is currently being inspected. Locked ("coming soon") tiles
+  // still move the cursor but DON'T open a modal — there's nothing
+  // behind them yet.
   const openStage = (i) => {
     triggerRef.current = nodeRefs.current[i] ?? null;
     setCursorIdx(i);
+    if (STAGES[i]?.comingSoon) return;
     setOpenIdx(i);
   };
 
@@ -154,8 +204,15 @@ export default function ProjectsTab() {
     }
   }, [openIdx]);
 
-  // Keyboard: ← / → walk the cursor when closed, Esc closes the modal,
-  // Enter opens the focused stage's modal.
+  // Keyboard: 2D grid nav — ↑↓←→ walk the cursor when closed, Esc closes
+  // the modal, Enter opens the focused stage's modal.
+  //
+  // IMPORTANT: this listener is registered in CAPTURE phase so it runs
+  // BEFORE GameScene's own window keydown listener (which also listens
+  // for Esc to return to the title screen). When the modal is open and
+  // we consume Esc, we call stopImmediatePropagation() to stop ALL
+  // remaining listeners on `window` — otherwise pressing Esc would
+  // close the modal AND exit back to the title screen in one tap.
   useEffect(() => {
     const onKey = (e) => {
       if (e.target && /input|textarea|select/i.test(e.target.tagName)) return;
@@ -165,172 +222,173 @@ export default function ProjectsTab() {
       if (openIdx !== null) {
         if (e.key === 'Escape') {
           e.preventDefault();
+          // Block GameScene's Esc → exit-to-title listener from firing.
+          e.stopImmediatePropagation();
           closeStage();
         }
         return;
       }
 
+      const cols = GRID_COLS;
+      const total = STAGES.length;
+
       if (e.key === 'ArrowRight') {
         e.preventDefault();
-        setCursorIdx((i) => (i + 1) % STAGES.length);
+        setCursorIdx((i) => (i + 1) % total);
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault();
-        setCursorIdx((i) => (i - 1 + STAGES.length) % STAGES.length);
+        setCursorIdx((i) => (i - 1 + total) % total);
+      } else if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        setCursorIdx((i) => {
+          // Step down one row; if we'd run off the bottom, wrap to the
+          // same column in the top row.
+          const next = i + cols;
+          return next < total ? next : i % cols;
+        });
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        setCursorIdx((i) => {
+          // Step up one row; if we'd run off the top, wrap to the same
+          // column in the LAST row that has a tile.
+          const next = i - cols;
+          if (next >= 0) return next;
+          // Find the bottom-most tile in this column.
+          const col = i % cols;
+          let bottom = col;
+          for (let k = col; k < total; k += cols) bottom = k;
+          return bottom;
+        });
       } else if (e.key === 'Enter') {
         e.preventDefault();
         openStage(cursorIdx);
       }
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    // Capture phase so this listener fires BEFORE GameScene's
+    // window-level Esc handler. Combined with stopImmediatePropagation
+    // above, this prevents Esc-to-close-modal from also exiting the
+    // tab back to the title screen.
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cursorIdx, openIdx]);
 
+  const focused = STAGES[cursorIdx];
   const openStageData = openIdx !== null ? STAGES[openIdx] : null;
   const primary   = openStageData?.links.find((l) => l.primary);
   const secondary = openStageData?.links.filter((l) => !l.primary) ?? [];
 
   return (
-    <div className={`world-select map-only ${openIdx !== null ? 'has-modal' : ''}`}>
+    <div className={`world-select player-select ${openIdx !== null ? 'has-modal' : ''}`}>
       {/* ── HEADER ─────────────────────────────────────────── */}
-      <header className="world-head">
-        <h2><span className="glitch" data-text="STAGE SELECT">STAGE SELECT</span></h2>
-        <div className="world-subhead">
-          <span className="world-tag">WORLD 1</span>
+      <header className="world-head ps-head">
+        <h2><span className="ps-title">STAGE SELECT</span></h2>
+        <div className="world-subhead ps-subhead">
+          <span className="ps-free-play">FREE PLAY</span>
           <span className="world-divider">•</span>
           STAGE <span className="ticker" key={`t-${cursorIdx}`}>
             {String(cursorIdx + 1).padStart(2, '0')}
           </span>
           <span className="world-dim"> / {String(STAGES.length).padStart(2, '0')}</span>
-          <span className="world-hint">  ◀  ▶  ENTER</span>
+          <span className="world-hint">  ▲ ▼ ◀ ▶  ENTER</span>
         </div>
       </header>
 
-      {/* ── WORLD MAP — SMB3-style 2D path layout ─────────────────
-           The map is a relative-positioned canvas. Stage tiles are
-           absolutely positioned at fixed % coordinates that mirror
-           SMB3 World 1's tile layout (1 TL, 2 TC, 3 TR, 4 MR, 5 BL,
-           6 BC, START left-mid, castle BR). An SVG layer underneath
-           draws the coral path that snakes through every tile. */}
-      <div
-        className="world-map-bar big world-map-2d"
-        role="listbox"
-        aria-label="Stage map"
-      >
-        {/* Path layer — single snake polyline visiting every node in
-            visit order:
-              START → 1 → 2 → 3 → 4 → 5 → 6 → END
-            Stage layout (3-tier SMB3 snake):
-              top    (y=110):  1   2   3
-              middle (y=300):          4  (the path drops from 3, then
-                                          travels left to 5)
-              middle (y=300): 5          (5 lives at the LEFT of the
-                                          middle row so the path's
-                                          horizontal sweep clears it)
-              bottom (y=490):       6 → END
-            All segments are pure horizontal/vertical — no diagonals.
-            Coordinates live on a 1000×600 canvas the SVG stretches to
-            fill the padded map area. */}
-        <svg
-          className="world-map-paths"
-          viewBox="0 0 1000 600"
-          preserveAspectRatio="none"
-          aria-hidden="true"
-        >
-          <polyline
-            points="
-              80,300
-              140,300
-              140,110
-              260,110
-              500,110
-              740,110
-              740,300
-              260,300
-              260,490
-              500,490
-              920,490
-            "
-            fill="none"
-            stroke="var(--accent-yellow)"
-            strokeWidth="8"
-            strokeDasharray="14 10"
-            strokeLinecap="square"
-            strokeLinejoin="miter"
-            className="world-path-dash"
-          />
-        </svg>
+      {/* ── PLAYER SELECT PANEL ─────────────────────────────── */}
+      <div className="ps-panel" role="region" aria-label="Player select">
 
-        {/* START tile — far left, middle row (path origin 80,300). */}
-        <div
-          className="world-tile-static world-tile-start"
-          aria-hidden="true"
-          style={{ left: '8%',  top: '50%' }}
-        >
-          START
+        {/* ── LEFT: BIG FEATURED PORTRAIT of the focused project ──
+             Mirrors the giant character portrait in the SF2 reference.
+             Re-keys on cursorIdx so the CRT power-on flash fires
+             each time you move the cursor.
+             Locked ("coming soon") tiles show a silhouette panel
+             instead of the screenshot. */}
+        <div className={`ps-featured ${focused.comingSoon ? 'is-locked' : ''}`} key={`feat-${cursorIdx}`}>
+          <div className="ps-featured-frame scanline-crawl">
+            {focused.comingSoon ? (
+              <div className="ps-featured-locked" aria-hidden="true">
+                <div className="ps-locked-glyph">?</div>
+                <div className="ps-locked-text">COMING<br />SOON</div>
+              </div>
+            ) : (
+              <img
+                src={focused.shot}
+                alt={`${focused.title} portrait`}
+                className="ps-featured-img"
+              />
+            )}
+            {/* CRT power-on flash — fires once per cursor change. */}
+            <div className="crt-power-on" aria-hidden="true" />
+            {/* Code badge in the corner */}
+            <span className="ps-featured-badge">{focused.code}</span>
+          </div>
+          {/* Big graffiti-style name label */}
+          <div className="ps-featured-name" aria-hidden="true">
+            {focused.code}
+          </div>
+          <div className="ps-featured-meta">
+            <div className="ps-featured-title">{focused.title}</div>
+            <div className="ps-featured-tagline">{focused.tagline}</div>
+          </div>
         </div>
 
-        {/* END tile — far right on the bottom row (path endpoint 920,490).
-            Same y as stage 6 so the closing dashed segment runs straight.
-            Castle pixel art will replace this later. */}
+        {/* ── RIGHT: 3×2 PORTRAIT GRID ────────────────────────
+             Each tile is a chunky pixel-bordered character-portrait box
+             with the project's code label badge — SF2 character-select
+             style. */}
         <div
-          className="world-tile-static world-tile-end"
-          aria-hidden="true"
-          style={{ left: '92%', top: '82%' }}
+          className="ps-grid"
+          role="listbox"
+          aria-label="Project portraits"
         >
-          END
-        </div>
-
-        {/* Stage tiles positioned at the snake-path waypoints.
-            Top row (1,2,3) at y=18%; middle row (4 right, 5 left) at
-            y=50%; bottom row (6) at y=82%. Columns at 26 / 50 / 74
-            give every tile >120px clear space on a typical map width. */}
-        {STAGES.map((s, i) => {
-          // Coords match the polyline waypoints (canvas is 1000×600).
-          // Row y%: top 110/600≈18%, middle 300/600=50%, bottom 490/600≈82%.
-          const POS = [
-            { left: '26%', top: '18%' },  // 1 TL  (260, 110)
-            { left: '50%', top: '18%' },  // 2 TC  (500, 110)
-            { left: '74%', top: '18%' },  // 3 TR  (740, 110)
-            { left: '74%', top: '50%' },  // 4 MR  (740, 300) — below 3
-            { left: '26%', top: '50%' },  // 5 ML  (260, 300) — under stage 1
-            { left: '50%', top: '82%' },  // 6 BC  (500, 490)
-          ][i];
-          return (
-            <div
-              key={s.code}
-              className="world-node-wrap world-node-positioned"
-              style={POS}
-            >
+          {STAGES.map((s, i) => (
+            <div key={`${s.code}-${i}`} className="ps-tile-wrap">
               {i === cursorIdx && (
-                <span className="world-cursor" aria-hidden="true">▼</span>
+                <>
+                  {/* Player 1 indicator under the active tile, like
+                      the SF2 "1P" tag in the reference. */}
+                  <span className="ps-1p-tag" aria-hidden="true">1P</span>
+                </>
               )}
               <button
                 ref={(el) => (nodeRefs.current[i] = el)}
                 role="option"
                 aria-selected={i === cursorIdx}
-                aria-haspopup="dialog"
-                className={`world-node ${i === cursorIdx ? 'active' : ''}`}
+                aria-haspopup={s.comingSoon ? undefined : 'dialog'}
+                aria-disabled={s.comingSoon || undefined}
+                className={`ps-tile ${i === cursorIdx ? 'active' : ''} ${s.comingSoon ? 'locked' : ''}`}
                 onClick={() => openStage(i)}
+                onMouseEnter={() => setCursorIdx(i)}
                 onFocus={() => setCursorIdx(i)}
-                title={s.title}
+                title={s.comingSoon ? 'Coming soon' : s.title}
               >
-                <span className="world-node-thumb">
-                  <img src={s.shot} alt="" loading="lazy" />
+                <span className="ps-tile-thumb">
+                  {s.comingSoon ? (
+                    <span className="ps-tile-locked" aria-hidden="true">?</span>
+                  ) : (
+                    <img src={s.shot} alt="" loading="lazy" />
+                  )}
                 </span>
-                <span className="world-node-num">{String(i + 1).padStart(2, '0')}</span>
+                <span className="ps-tile-label">{s.code}</span>
+                {i === cursorIdx && (
+                  <span className="ps-tile-corner tl" aria-hidden="true" />
+                )}
+                {i === cursorIdx && (
+                  <span className="ps-tile-corner tr" aria-hidden="true" />
+                )}
+                {i === cursorIdx && (
+                  <span className="ps-tile-corner bl" aria-hidden="true" />
+                )}
+                {i === cursorIdx && (
+                  <span className="ps-tile-corner br" aria-hidden="true" />
+                )}
               </button>
-              <span className="world-node-code">{s.code}</span>
             </div>
-          );
-        })}
-
-        <div className="world-map-foot world-map-foot-2d">
-          ▸ SELECT A STAGE TO VIEW INTEL
+          ))}
         </div>
       </div>
 
-      {/* ── STAGE INFO MODAL — fills the full stage-select panel ── */}
+      {/* ── STAGE INFO MODAL — unchanged from the previous layout ── */}
       {openStageData && (
         <div
           className="stage-modal-backdrop"
@@ -356,7 +414,7 @@ export default function ProjectsTab() {
                 onClick={closeStage}
                 aria-label="Close stage info"
               >
-                [ X ]
+                X
               </button>
             </div>
 
@@ -417,13 +475,6 @@ export default function ProjectsTab() {
                     ▸ {l.label}
                   </a>
                 ))}
-                <button
-                  type="button"
-                  className="world-btn ghost"
-                  onClick={closeStage}
-                >
-                  ✕ BACK TO MAP
-                </button>
               </div>
             </div>
           </div>

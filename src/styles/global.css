@@ -1789,6 +1789,611 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
 }
 
 /* =========================================================
+   PROJECTS — PLAYER SELECT (SF2-style character/stage select)
+   ---------------------------------------------------------
+   Layout:
+     .player-select (extends .world-select) — flex column
+       .ps-head           — STAGE SELECT title + FREE PLAY + stage ticker
+       .ps-panel          — chunky cornflower-framed cabinet box
+         .ps-featured     — big portrait of the focused project
+         .ps-grid         — 3×3 grid of portrait tiles (character roster)
+   The popup modal styles below (.stage-modal-*) are reused as-is.
+   ========================================================= */
+.world-select.player-select {
+  /* Same flex-fill behaviour as the old .map-only variant so the
+     modal backdrop can anchor to the tab-panel and cover the whole
+     stage-select region (header + grid).
+     min-height is REMOVED (was 480px) so the panel can compress to
+     the available height on short viewports — combined with the
+     overflow:hidden on the tab-panel above, this guarantees the
+     whole stage select fits on screen with no scrolling. */
+  flex: 1 1 auto;
+  width: 100%;
+  align-self: stretch;
+  justify-content: flex-start;
+  gap: 10px;
+  /* Hard-cap to the parent's height so the panel never overflows
+     downward. NO overflow:hidden here — that would clip the bottom
+     ring of the .ps-panel pixel frame (the ring renders outside the
+     box via box-shadow). The .tab-panel's overflow:hidden + this
+     element's min-height:0 already block scrolling. */
+  min-height: 0;
+}
+
+/* Re-use the same tab-panel flex chain hooks that .map-only used so
+   the modal positioning still works on .player-select. */
+.tab-panel:has(> .tab-enter > .world-select.player-select) {
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  overflow: hidden;
+}
+.tab-panel:has(.world-select.player-select.has-modal) {
+  padding: 0;
+}
+.tab-panel:has(.world-select.player-select.has-modal) > .tab-enter {
+  padding: clamp(20px, 3vw, 40px);
+  max-width: none;
+}
+.tab-panel > .tab-enter:has(> .world-select.player-select) {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 0;
+}
+
+/* ── Header ──────────────────────────────────────────────── */
+.ps-head h2 {
+  /* Marquee-style title — chunky letter spacing so STAGE SELECT
+     reads across the cabinet. */
+  letter-spacing: 4px;
+}
+/* Retro arcade title — no RGB-glitch jitter. Instead we get the look
+   from a layered hard pixel shadow (yellow → red → black drop), the
+   same trick the original PRESS START / world-map signage uses. The
+   2-step blink swaps the yellow fill for orange so the marquee has
+   that "lit cabinet" pulse without animating positions. */
+.ps-title {
+  display: inline-block;
+  font-family: var(--font-pixel);
+  font-size: clamp(20px, 3vw, 32px);
+  letter-spacing: 4px;
+  color: var(--accent-yellow);
+  text-shadow:
+    /* 1px crisp black outline first so the title reads on busy bgs */
+    2px 0 0 var(--p8-black),
+   -2px 0 0 var(--p8-black),
+    0 2px 0 var(--p8-black),
+    0 -2px 0 var(--p8-black),
+    /* layered drop: red shadow then black backdrop */
+    4px 4px 0 var(--p8-red),
+    6px 6px 0 var(--p8-black);
+  /* Soft marquee pulse — only the color flickers, no position jitter. */
+  animation: ps-title-blink 1.6s steps(2, end) infinite;
+}
+@keyframes ps-title-blink {
+  0%, 100% { color: var(--accent-yellow); }
+  50%      { color: var(--p8-orange); }
+}
+.ps-subhead {
+  /* Tighter spacing so the FREE PLAY chip sits next to the stage
+     counter as a single readable row. */
+  gap: 12px;
+}
+.ps-free-play {
+  color: var(--accent-yellow);
+  background: var(--bg-0);
+  padding: 4px 8px;
+  letter-spacing: 2px;
+  border: 2px solid var(--accent-yellow);
+  /* Slow blink — matches the SF2 "FREE PLAY" corner indicator. */
+  animation: ps-freeplay-blink 1.6s steps(2, end) infinite;
+}
+@keyframes ps-freeplay-blink {
+  0%, 100% { color: var(--accent-yellow); }
+  50%      { color: var(--p8-orange); }
+}
+
+/* ── Main panel — featured portrait + grid, side by side ──
+   The panel is sized to fill the remaining tab-panel height (header
+   above takes ~80px). flex: 1 1 0 in a min-height: 0 column means it
+   shrinks to fit short viewports instead of pushing content off
+   screen. */
+.ps-panel {
+  position: relative;
+  width: 100%;
+  max-width: 1080px;
+  /* 9px bottom margin reserves space for the box-shadow cornflower
+     ring (the ring is 9px tall and renders OUTSIDE the box, so we need
+     real layout space for it). 9px top margin matches so the frame
+     sits visually centered between the header and the panel bottom. */
+  margin: 9px auto;
+  /* Fill the remaining vertical space below the header — flex chain
+     above (.player-select is column flex) lets this happen. */
+  flex: 1 1 0;
+  min-height: 0;
+  padding: 16px 18px;
+  background: var(--bg-1);
+  display: grid;
+  /* Reference layout: ~38% giant portrait, ~62% grid. */
+  grid-template-columns: minmax(220px, 38%) 1fr;
+  gap: 16px;
+  /* Stretch both columns to the panel's full height so the featured
+     panel + the grid scale together. Combined with min-height: 0,
+     this keeps tile rows from forcing the panel taller than its slot. */
+  align-items: stretch;
+  /* Same triple-pixel cornflower frame as the rest of the cabinet. */
+  box-shadow:
+    0 0 0 3px var(--p8-black),
+    0 0 0 6px var(--brand),
+    0 0 0 9px var(--p8-black);
+  /* Soft cornflower → navy gradient, evoking the SF2 "sky over ocean"
+     backdrop. */
+  background-image:
+    linear-gradient(
+      to bottom,
+      var(--brand-deep) 0%,
+      var(--bg-1) 60%,
+      var(--bg-1) 100%
+    );
+  overflow: hidden;
+}
+
+/* ── Featured portrait (big Ryu-side panel) ───────────────── */
+.ps-featured {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  /* Fill the column's full height so the frame + name + meta lay out
+     against a known size — prevents the giant CODE label from
+     pushing content past the panel bottom. */
+  height: 100%;
+  min-height: 0;
+  gap: 8px;
+  /* Slight stepped fade-in on focus change — keyed by cursorIdx in JSX. */
+  animation: ps-featured-in 220ms steps(4, end) both;
+}
+@keyframes ps-featured-in {
+  0%   { opacity: 0; transform: translateX(-4px); }
+  100% { opacity: 1; transform: translateX(0); }
+}
+.ps-featured-frame {
+  position: relative;
+  width: 100%;
+  /* The frame is the FLEX-GROW element of the featured column — it
+     soaks up whatever height is left after the name + meta render.
+     This means on a short viewport the screenshot shrinks instead
+     of the text getting clipped, and on a tall viewport it grows. */
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--p8-black);
+  /* Chunky cornflower + black double-ring — matches the modal frame. */
+  box-shadow:
+    inset 0 0 0 2px var(--brand-deep),
+    0 0 0 3px var(--p8-black),
+    0 0 0 6px var(--brand),
+    0 0 0 9px var(--p8-black);
+}
+.ps-featured-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  image-rendering: pixelated;
+  filter: contrast(1.1) saturate(1.15);
+}
+.ps-featured-frame::after {
+  /* Static scanline texture so the portrait reads as a CRT panel. */
+  content: '';
+  position: absolute; inset: 0;
+  background: repeating-linear-gradient(
+    to bottom, rgba(0,0,0,0.22) 0 1px, transparent 1px 3px);
+  pointer-events: none;
+  z-index: 2;
+}
+.ps-featured-badge {
+  position: absolute;
+  top: 6px; left: 6px;
+  z-index: 3;
+  font-family: var(--font-pixel);
+  font-size: 10px;
+  letter-spacing: 2px;
+  color: var(--p8-black);
+  background: var(--accent-yellow);
+  padding: 4px 8px;
+  box-shadow:
+    inset 1px 1px 0 0 #ffff8c,
+    inset -1px -1px 0 0 var(--p8-orange);
+}
+.ps-featured-name {
+  /* Big graffiti-style label sitting just under the portrait.
+     Sized to clamp(18-30px) using vh so it shrinks on short screens
+     and never pushes the title/tagline past the column's bottom. */
+  flex: 0 0 auto;
+  font-family: var(--font-pixel);
+  font-size: clamp(18px, min(3vh, 2.6vw), 30px);
+  letter-spacing: 4px;
+  color: var(--accent-yellow);
+  text-shadow:
+    2px 2px 0 var(--p8-black),
+    3px 3px 0 var(--p8-red),
+    5px 5px 0 var(--p8-black);
+  /* Tilted slightly for that "spray-can" arcade vibe. */
+  transform: rotate(-3deg);
+  margin: 2px 0;
+  line-height: 1;
+  padding-right: 6px;  /* keep the tilted right edge inside the column */
+}
+.ps-featured-meta {
+  flex: 0 0 auto;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ps-featured-title {
+  font-family: var(--font-pixel);
+  font-size: clamp(10px, 1.1vw, 13px);
+  color: var(--brand-bright);
+  letter-spacing: 1.5px;
+  text-shadow: 2px 2px 0 var(--p8-black);
+  line-height: 1.3;
+}
+.ps-featured-tagline {
+  font-family: var(--font-pixel);
+  font-size: clamp(8px, 0.85vw, 10px);
+  color: var(--p8-pink);
+  letter-spacing: 1px;
+  line-height: 1.4;
+  text-shadow: 1px 1px 0 var(--p8-black);
+  max-width: 32ch;
+  margin: 0 auto;
+}
+
+/* ── Portrait grid (3 cols × 3 rows = 9 tiles) ────────────── */
+.ps-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  /* Three equal rows that divide the available column height. The
+     parent .ps-panel is `align-items: stretch` so this grid fills the
+     full panel height; rows divide that space evenly. No min-height
+     so the grid can compress on short screens. */
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  height: 100%;
+  min-height: 0;
+  /* Inner backdrop — slightly darker so the tile bevels pop. */
+  padding: 10px;
+  background: rgba(0, 0, 0, 0.35);
+  box-shadow: inset 0 0 0 2px var(--brand-deep);
+}
+.ps-tile-wrap {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  justify-content: stretch;
+}
+
+/* Each tile is a chunky pixel-bordered portrait box.
+   Inactive tiles are slightly dimmed; the active tile gets the
+   yellow ring + corner brackets + 1P tag. */
+.ps-tile {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  background: var(--bg-0);
+  border: none;
+  cursor: pointer;
+  overflow: hidden;
+  /* Cornflower pixel frame around each tile. */
+  box-shadow:
+    inset 0 0 0 2px var(--brand-deep),
+    0 0 0 2px var(--p8-black),
+    0 3px 0 0 var(--p8-black);
+  transition:
+    transform 80ms steps(2, end),
+    box-shadow 80ms steps(2, end),
+    filter    80ms steps(2, end);
+}
+.ps-tile-thumb {
+  display: block;
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--p8-black);
+}
+.ps-tile-thumb img {
+  display: block;
+  /* PIXELATION TRICK (same as .world-node-thumb): render the source
+     scaled-down then upscale 4× with nearest-neighbour so each source
+     pixel becomes a chunky 4×4 block — arcade portrait mosaic. */
+  width: 25%;
+  height: 25%;
+  object-fit: cover;
+  transform-origin: 0 0;
+  transform: scale(4);
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  filter: contrast(1.2) saturate(1.3);
+}
+.ps-tile-thumb::after {
+  /* Subtle scanline overlay on every tile so they read as CRTs. */
+  content: '';
+  position: absolute; inset: 0;
+  background: repeating-linear-gradient(
+    to bottom, rgba(0,0,0,0.28) 0 1px, transparent 1px 3px);
+  pointer-events: none;
+}
+.ps-tile-label {
+  /* Bottom band — the project code in a Street Fighter-style nameplate. */
+  flex: 0 0 auto;
+  font-family: var(--font-pixel);
+  font-size: 10px;
+  letter-spacing: 2px;
+  color: var(--p8-black);
+  background: var(--brand-bright);
+  padding: 4px 6px;
+  text-align: center;
+  text-shadow: none;
+  box-shadow:
+    inset 0 1px 0 0 var(--p8-white),
+    inset 0 -1px 0 0 var(--brand-deep);
+}
+
+/* Hover — slight lift + brighter ring (Street Fighter "hover" pulse). */
+.ps-tile:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    inset 0 0 0 2px var(--brand-bright),
+    0 0 0 2px var(--p8-black),
+    0 5px 0 0 var(--p8-black);
+  filter: brightness(1.08);
+}
+
+/* Inactive — slightly desaturated/dimmed so the active tile pops. */
+.ps-tile:not(.active) {
+  filter: brightness(0.78) saturate(0.7);
+}
+.ps-tile:not(.active):hover {
+  filter: brightness(1) saturate(1);
+}
+
+/* Active — yellow ring + pulsing border. The yellow ties back to the
+   yellow PLAYER SELECT title and the FREE PLAY indicator, so
+   "selected" reads consistently across the whole UI. */
+.ps-tile.active {
+  filter: none;
+  transform: translateY(-2px);
+  z-index: 2;
+  box-shadow:
+    inset 0 0 0 2px var(--p8-black),
+    0 0 0 3px var(--accent-yellow),
+    0 0 0 5px var(--p8-black),
+    0 5px 0 0 var(--p8-black);
+  animation: ps-tile-pulse 1.2s steps(2, end) infinite;
+}
+@keyframes ps-tile-pulse {
+  0%, 100% {
+    box-shadow:
+      inset 0 0 0 2px var(--p8-black),
+      0 0 0 3px var(--accent-yellow),
+      0 0 0 5px var(--p8-black),
+      0 5px 0 0 var(--p8-black);
+  }
+  50% {
+    box-shadow:
+      inset 0 0 0 2px var(--p8-black),
+      0 0 0 3px var(--p8-orange),
+      0 0 0 5px var(--p8-black),
+      0 5px 0 0 var(--p8-black);
+  }
+}
+.ps-tile.active .ps-tile-label {
+  background: var(--accent-yellow);
+  color: var(--p8-black);
+  box-shadow:
+    inset 0 1px 0 0 #ffff8c,
+    inset 0 -1px 0 0 var(--p8-orange);
+}
+
+/* L-shape corner brackets on the active tile — SF2 selection
+   marker. Four absolutely positioned spans inside .ps-tile.active. */
+.ps-tile-corner {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  pointer-events: none;
+  z-index: 3;
+}
+.ps-tile-corner.tl { top: -3px;    left: -3px;
+  border-top: 3px solid var(--accent-yellow);
+  border-left: 3px solid var(--accent-yellow);
+}
+.ps-tile-corner.tr { top: -3px;    right: -3px;
+  border-top: 3px solid var(--accent-yellow);
+  border-right: 3px solid var(--accent-yellow);
+}
+.ps-tile-corner.bl { bottom: -3px; left: -3px;
+  border-bottom: 3px solid var(--accent-yellow);
+  border-left: 3px solid var(--accent-yellow);
+}
+.ps-tile-corner.br { bottom: -3px; right: -3px;
+  border-bottom: 3px solid var(--accent-yellow);
+  border-right: 3px solid var(--accent-yellow);
+}
+
+/* ── Locked / "coming soon" placeholders ──────────────────────
+   Renders a giant pixel "?" centered in the tile and dims the whole
+   thing — same visual language as locked SF/Smash roster slots.
+   Clicking a locked tile is a no-op (the JSX guards openStage). */
+.ps-tile.locked {
+  cursor: not-allowed;
+}
+.ps-tile.locked .ps-tile-thumb {
+  background: var(--bg-2);
+  /* Slight scanline + black gradient so locked tiles read as "no
+     signal" CRTs, not just empty boxes. */
+  background-image:
+    repeating-linear-gradient(
+      45deg,
+      rgba(255, 255, 255, 0.04) 0 6px,
+      transparent 6px 12px
+    );
+}
+.ps-tile-locked {
+  /* Big "?" silhouette filling the thumb. Mimics the SF select-screen
+     "Locked" or "Hidden" character slots. */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  font-family: var(--font-pixel);
+  font-size: clamp(36px, 4vw, 56px);
+  color: var(--brand-deep);
+  text-shadow:
+    2px 2px 0 var(--p8-black),
+    4px 4px 0 var(--brand-deep);
+  /* Slow blink so the locked icon clearly reads as "not yet active". */
+  animation: ps-locked-blink 1.6s steps(2, end) infinite;
+}
+@keyframes ps-locked-blink {
+  0%, 100% { color: var(--brand-deep); }
+  50%      { color: var(--brand); }
+}
+.ps-tile.locked .ps-tile-label {
+  background: var(--brand-deep);
+  color: var(--p8-light-gray);
+  box-shadow:
+    inset 0 1px 0 0 var(--brand),
+    inset 0 -1px 0 0 var(--p8-black);
+}
+.ps-tile.locked.active .ps-tile-label {
+  /* Active locked tile still shows the yellow ring (handled by the
+     base .ps-tile.active rule), but keep the label band gray so the
+     user can tell at a glance the project isn't shipped yet. */
+  background: var(--brand-deep);
+  color: var(--accent-yellow);
+}
+
+/* Featured-panel locked state — when the focused tile is a coming-
+   soon placeholder, the giant portrait shows the same silhouette. */
+.ps-featured.is-locked .ps-featured-frame {
+  background: var(--bg-2);
+  background-image:
+    repeating-linear-gradient(
+      45deg,
+      rgba(255, 255, 255, 0.04) 0 8px,
+      transparent 8px 16px
+    );
+}
+.ps-featured-locked {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  gap: 8px;
+}
+.ps-locked-glyph {
+  font-family: var(--font-pixel);
+  font-size: clamp(80px, 12vw, 140px);
+  color: var(--brand-deep);
+  text-shadow:
+    4px 4px 0 var(--p8-black),
+    8px 8px 0 var(--brand-deep);
+  animation: ps-locked-blink 1.6s steps(2, end) infinite;
+  line-height: 1;
+}
+.ps-locked-text {
+  font-family: var(--font-pixel);
+  font-size: clamp(11px, 1.2vw, 14px);
+  letter-spacing: 2px;
+  color: var(--brand-bright);
+  text-align: center;
+  text-shadow: 2px 2px 0 var(--p8-black);
+  line-height: 1.4;
+}
+
+/* "1P" tag — sits in the bottom-left of the active tile, like the
+   pink 1P indicator under Ryu in the SF2 reference. */
+.ps-1p-tag {
+  position: absolute;
+  left: -6px;
+  bottom: -10px;
+  z-index: 4;
+  font-family: var(--font-pixel);
+  font-size: 10px;
+  letter-spacing: 1.5px;
+  color: var(--p8-white);
+  background: var(--p8-pink);
+  padding: 3px 6px;
+  text-shadow: 1px 1px 0 var(--p8-black);
+  box-shadow:
+    inset 1px 1px 0 0 #ffb0d0,
+    inset -1px -1px 0 0 #a0466b,
+    0 2px 0 0 var(--p8-black);
+  animation: ps-1p-blink 0.8s steps(2, end) infinite;
+}
+@keyframes ps-1p-blink {
+  0%, 100% { background: var(--p8-pink); }
+  50%      { background: var(--accent-pink); filter: brightness(1.15); }
+}
+
+/* Mobile — stack featured above the grid in a single column. The
+   featured panel is sized to ~28vh (less than a third of the screen)
+   so the 3x3 grid below it has room to breathe. Everything inside
+   .player-select still uses overflow:hidden + flex sizing so the page
+   doesn't scroll. */
+@media (max-width: 760px) {
+  .ps-panel {
+    grid-template-columns: 1fr;
+    /* Two rows in a single column: featured (compact) above grid. */
+    grid-template-rows: minmax(0, 0.7fr) minmax(0, 1.3fr);
+    padding: 10px;
+    gap: 10px;
+  }
+  /* Override desktop's `height:100%` so the featured panel fits its
+     short row instead of stretching past it. */
+  .ps-featured       { gap: 4px; }
+  .ps-featured-name  { font-size: 18px; letter-spacing: 2px; }
+  .ps-featured-title { font-size: 10px; }
+  .ps-featured-tagline { font-size: 9px; }
+  .ps-grid {
+    /* Three rows that divide the grid's available row in the panel. */
+    grid-template-rows: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    padding: 8px;
+  }
+  .ps-tile-label   { font-size: 8px; padding: 2px 4px; letter-spacing: 1.5px; }
+  .ps-locked-glyph { font-size: 56px; }
+  .ps-locked-text  { font-size: 9px; }
+  /* Shrink the header chip row so it doesn't eat into the panel. */
+  .ps-title        { font-size: 16px; letter-spacing: 2px; }
+  .ps-head         { gap: 6px; }
+  .ps-subhead      { gap: 6px; font-size: 8px; }
+}
+
+/* Short-viewport guard — when the viewport is wide but vertically
+   compressed (laptops, half-screen windows), shrink padding and
+   the featured frame further so the 3x3 grid never overflows. */
+@media (max-height: 720px) and (min-width: 761px) {
+  .ps-panel              { padding: 12px 14px; gap: 12px; }
+  .ps-grid               { gap: 6px; padding: 8px; }
+  .ps-featured-name      { font-size: clamp(14px, 2.4vh, 22px); margin: 0; }
+  .ps-featured           { gap: 4px; }
+  .ps-locked-glyph       { font-size: clamp(48px, 10vh, 90px); }
+}
+
+/* =========================================================
    STAGE INFO MODAL (Projects popup)
    ---------------------------------------------------------
    When a stage is clicked, the world map dims behind a chunky
@@ -2090,12 +2695,18 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
 }
 .stage-modal-close {
   font-family: var(--font-pixel);
-  font-size: 11px;
-  letter-spacing: 2px;
+  /* Perfect square — equal width + height with the X centered. */
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  letter-spacing: 0;
   color: var(--p8-white);
   background: var(--p8-red);
   border: none;
-  padding: 6px 10px;
   cursor: pointer;
   text-shadow: 1px 1px 0 var(--p8-black);
   box-shadow:
@@ -2304,27 +2915,105 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
   outline-offset: 3px;
 }
 
-/* Mobile tweaks — let the modal use more screen, shrink chrome. */
+/* Mobile tweaks — modal becomes a portrait card that fills most of
+   the panel. Key changes vs the old mobile rule:
+   - Backdrop covers the WHOLE tab-panel (no stale `top:` offset).
+   - Modal becomes a column that scrolls internally if needed —
+     titlebar pinned at top, action buttons pinned at bottom, CRT +
+     intel scroll inside.
+   - All chrome (titlebar, padding, fonts) shrinks so the modal
+     reads cleanly on a 360-400px wide screen. */
 @media (max-width: 720px) {
   .stage-modal-backdrop {
-    top: clamp(96px, 13vh, 130px);
-    padding: 10px;
+    /* Use the parent's full content area. The `:has` rule above
+       collapses tab-panel padding when the modal is open, so inset:0
+       already covers everything inside the pixel frame on mobile. */
+    inset: 0;
+    padding: 8px;
   }
   .stage-modal {
-    width: calc(100vw - 20px);
-    max-height: calc(100vh - clamp(116px, 16vh, 160px));
+    /* Fill almost the whole backdrop on mobile — width capped by the
+       backdrop padding (8px each side), height capped by panel height.
+       Drop the square aspect-ratio so the modal can be tall, not just
+       560px tall. */
+    width: 100%;
+    height: 100%;
+    max-height: 100%;
+    /* Slightly slimmer pixel frame so the modal doesn't lose interior
+       space to the ring on small screens. */
     box-shadow:
       inset 0 0 0 1px var(--brand-deep),
       0 0 0 2px var(--p8-black),
-      0 0 0 5px var(--brand),
-      0 0 0 7px var(--p8-black);
+      0 0 0 4px var(--brand),
+      0 0 0 6px var(--p8-black);
   }
-  .stage-modal-titlebar { padding: 8px 10px; gap: 8px; }
+  .stage-modal-titlebar {
+    padding: 8px 10px;
+    gap: 8px;
+  }
+  .stage-modal-stage    { font-size: 9px; padding: 3px 6px; letter-spacing: 1.5px; }
   .stage-modal-code     { font-size: 10px; letter-spacing: 2px; }
-  .stage-modal-crt      { margin: 10px 10px 0; max-height: 260px; }
-  .stage-modal-body     { padding: 10px 10px 2px; }
-  .stage-modal-actions  { padding: 12px 10px 12px; gap: 8px; }
-  .stage-modal-actions-primary .world-btn.primary { min-width: 180px; }
+  /* Keep the close button a perfect square on mobile — just shrink it. */
+  .stage-modal-close    { width: 26px; height: 26px; font-size: 12px; padding: 0; }
+  .stage-modal-crt {
+    /* Square-ish CRT on mobile — sits below the titlebar with even
+       margin, then flex-grows just enough to fit the screenshot. */
+    margin: 10px;
+    aspect-ratio: 16 / 10;
+    max-height: 38vh;
+    flex: 0 0 auto;
+  }
+  .stage-modal-crt-tag  { font-size: 8px; padding: 2px 4px; }
+  .stage-modal-body {
+    padding: 8px 12px 4px;
+    gap: 6px;
+  }
+  .stage-modal-head h3 {
+    font-size: clamp(15px, 4.5vw, 20px);
+    letter-spacing: 1.5px;
+  }
+  .stage-modal-body .world-tagline {
+    font-size: 11px;
+    line-height: 1.3;
+  }
+  .stage-modal-body .world-chips { gap: 5px; }
+  .stage-modal-body .world-chip {
+    font-size: 8px;
+    padding: 3px 5px;
+    letter-spacing: 1px;
+  }
+  .stage-modal-actions {
+    padding: 10px 10px 12px;
+    gap: 6px;
+  }
+  .stage-modal-actions-primary .world-btn.primary {
+    min-width: 0;
+    width: 100%;
+    font-size: 11px;
+    padding: 10px 14px;
+  }
+  .stage-modal-actions-secondary {
+    /* Stack secondary buttons in a single row that wraps if needed. */
+    gap: 6px;
+  }
+  .stage-modal-actions-secondary .world-btn {
+    font-size: 9px;
+    padding: 7px 10px;
+    letter-spacing: 1.5px;
+  }
+}
+
+/* Extra-small phones (<420px) — drop a couple more px so PRESS PLAY
+   and the secondary buttons all fit without overflowing. */
+@media (max-width: 420px) {
+  .stage-modal-titlebar { padding: 6px 8px; gap: 6px; }
+  .stage-modal-stage    { font-size: 8px; padding: 2px 5px; }
+  .stage-modal-code     { font-size: 9px; letter-spacing: 1.5px; }
+  .stage-modal-crt      { margin: 8px; aspect-ratio: 16 / 11; }
+  .stage-modal-body     { padding: 6px 10px 2px; }
+  .stage-modal-head h3  { font-size: 14px; }
+  .stage-modal-actions  { padding: 8px 8px 10px; gap: 5px; }
+  .stage-modal-actions-secondary .world-btn { font-size: 8px; padding: 6px 8px; }
 }
 
 /* =========================================================
