@@ -1,10 +1,14 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, lazy, Suspense } from 'react';
 import BootScene from './scenes/BootScene.jsx';
 import TitleScene from './scenes/TitleScene.jsx';
-import GameScene from './scenes/GameScene.jsx';
 import CRTOverlay from './components/CRTOverlay.jsx';
 import SceneTransition from './components/SceneTransition.jsx';
 import ArcadeCabinet from './components/ArcadeCabinet.jsx';
+
+// GameScene only renders after the user advances past the title screen,
+// so its code (tabs, portfolio content) is fetched in the background
+// while the user is still on boot/title. Cuts initial bundle weight.
+const GameScene = lazy(() => import('./scenes/GameScene.jsx'));
 
 /**
  * Scene state machine.
@@ -135,7 +139,9 @@ export default function App() {
               <TitleScene muted={muted} onStart={() => go(SCENES.GAME)} />
             )}
             {scene === SCENES.GAME && (
-              <GameScene muted={muted} onExit={() => go(SCENES.TITLE)} />
+              <Suspense fallback={<div className="screen" />}>
+                <GameScene muted={muted} onExit={() => go(SCENES.TITLE)} />
+              </Suspense>
             )}
           </SceneTransition>
         ) : (
@@ -158,7 +164,9 @@ export default function App() {
                 <TitleScene muted={muted} onStart={() => go(SCENES.GAME)} />
               )}
               {scene === SCENES.GAME && (
-                <GameScene muted={muted} onExit={() => go(SCENES.TITLE)} />
+                <Suspense fallback={<div className="screen" />}>
+                  <GameScene muted={muted} onExit={() => go(SCENES.TITLE)} />
+                </Suspense>
               )}
             </SceneTransition>
             <div className="glass-sheen" />

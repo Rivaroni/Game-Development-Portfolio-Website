@@ -1,8 +1,9 @@
 node_modules
 dist
-dist-test
+dist-*
 .DS_Store
 .env
 .env.local
 .vite
 *.log
+vite.config.js.timestamp-*

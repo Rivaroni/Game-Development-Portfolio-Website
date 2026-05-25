@@ -1,8 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
-import SkillsTab from '../tabs/SkillsTab.jsx';
+import { useEffect, useRef, useState, lazy, Suspense } from 'react';
 import ProjectsTab from '../tabs/ProjectsTab.jsx';
-import BackgroundTab from '../tabs/BackgroundTab.jsx';
-import ContactTab from '../tabs/ContactTab.jsx';
+
+// PROJECTS is the default tab (activeIdx 1) so it ships in the GameScene
+// chunk. The other three tabs are pulled in on demand — most visitors
+// will look at projects first, and many won't click further at all.
+const SkillsTab     = lazy(() => import('../tabs/SkillsTab.jsx'));
+const BackgroundTab = lazy(() => import('../tabs/BackgroundTab.jsx'));
+const ContactTab    = lazy(() => import('../tabs/ContactTab.jsx'));
 
 const TABS = [
   { id: 'skills',     label: 'SKILLS',     Component: SkillsTab },
@@ -98,7 +102,9 @@ export default function GameScene({ onExit }) {
 
       <div className="tab-panel" role="tabpanel" ref={panelRef}>
         <div key={active.id} className="tab-enter">
-          <Active />
+          <Suspense fallback={<div style={{ padding: '1rem' }}>LOADING...</div>}>
+            <Active />
+          </Suspense>
         </div>
       </div>
     </div>
