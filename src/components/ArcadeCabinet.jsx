@@ -933,37 +933,32 @@ function MarqueeAssembly({ width, height, depth, textures, yPos }) {
         const frameH = height - 0.04;
         const tubeR  = 0.018;
         const frameZ = frontZ + 0.012;  // sits proud of the marquee plane
-        const mat = (
-          <meshStandardMaterial
-            color={BRAND.brandLite}
-            emissive={BRAND.brandLite}
-            emissiveIntensity={2.2}
-            metalness={0.05}
-            roughness={0.4}
-            toneMapped={false}
-          />
-        );
+        // Each tube gets its OWN animated material instance so the ref
+        // inside GlowingMarqueeFrameMaterial attaches per-mesh. All four
+        // instances read from the same time-based sampleTrimColor()
+        // helper, so they stay perfectly in sync with each other AND
+        // with the side silhouette trim.
         return (
           <>
             {/* TOP */}
             <mesh position={[0,  frameH / 2, frameZ]} rotation={[0, 0, Math.PI / 2]}>
               <cylinderGeometry args={[tubeR, tubeR, frameW, 12]} />
-              {mat}
+              <GlowingMarqueeFrameMaterial />
             </mesh>
             {/* BOTTOM */}
             <mesh position={[0, -frameH / 2, frameZ]} rotation={[0, 0, Math.PI / 2]}>
               <cylinderGeometry args={[tubeR, tubeR, frameW, 12]} />
-              {mat}
+              <GlowingMarqueeFrameMaterial />
             </mesh>
             {/* LEFT */}
             <mesh position={[-frameW / 2, 0, frameZ]}>
               <cylinderGeometry args={[tubeR, tubeR, frameH, 12]} />
-              {mat}
+              <GlowingMarqueeFrameMaterial />
             </mesh>
             {/* RIGHT */}
             <mesh position={[ frameW / 2, 0, frameZ]}>
               <cylinderGeometry args={[tubeR, tubeR, frameH, 12]} />
-              {mat}
+              <GlowingMarqueeFrameMaterial />
             </mesh>
           </>
         );
@@ -1023,6 +1018,489 @@ function MarqueeAssembly({ width, height, depth, textures, yPos }) {
       {/* Downlight pointing onto the screen below — kept low intensity
           so it doesn't manifest as a visible bright blob in space. */}
       <pointLight position={[0, -height / 2 - 0.05, depth * 0.18]} intensity={0.25} color={BRAND.brandLite} distance={1.8} />
+    </group>
+  );
+}
+
+/* =========================================================
+   SIDE CHASE LIGHTS — real 3D bulbs marching around the
+   cabinet's silhouette on both side faces. Resamples the
+   given (z, y) silhouette points to evenly-spaced positions
+   so bulbs don't bunch on curved sections, then animates the
+   on/off state with the same phase formula as the marquee
+   chase lights for a fully-synchronized lighting rig.
+   ========================================================= */
+/* =========================================================
+   GLOWING EDGE TRIM — cream silhouette tube whose color
+   cycles randomly through the brand palette and pulses in
+   intensity, so the trim itself reads as the animated
+   "light strip" of the cabinet. Both left and right trims
+   share the same time-based color sequence so the two sides
+   stay coherent (both glowing the same color at any moment)
+   while the random palette walk keeps the look vibrant.
+   ========================================================= */
+// Palette the trim cycles through — restrained to just white and
+// cornflower blue so the lighting reads as a clean, branded glow
+// rather than a multi-color rainbow. The smoothstep ease in
+// sampleTrimColor() blends gently between the two for a quiet
+// breathing back-and-forth.
+const TRIM_PALETTE = [
+  '#f4f8ff',  // near-white (slight cool tint so it blends cleanly into blue)
+  '#82A6D6',  // brand — cornflower blue
+];
+// Pre-parsed THREE.Colors so we don't allocate every frame.
+const TRIM_PALETTE_COLORS = TRIM_PALETTE.map((hex) => new THREE.Color(hex));
+
+// Shared color-cycle settings — every glowing trim on the cabinet
+// (side silhouette + marquee frame) reads from the SAME time-based
+// formula so all the lit elements move through the palette in lockstep.
+const TRIM_COLOR_HOLD = 6.0;  // seconds each color holds before drifting
+
+// Mutates `outColor` in place to the current cycle color at time `t`.
+// Returns the same color so callers can chain.
+function sampleTrimColor(t, outColor, scratchA, scratchB) {
+  const idxF = t / TRIM_COLOR_HOLD;
+  const idxA = Math.floor(idxF) % TRIM_PALETTE_COLORS.length;
+  const idxB = (idxA + 1) % TRIM_PALETTE_COLORS.length;
+  const raw = idxF - Math.floor(idxF);
+  const blend = raw * raw * (3 - 2 * raw);  // smoothstep
+  scratchA.copy(TRIM_PALETTE_COLORS[idxA]);
+  scratchB.copy(TRIM_PALETTE_COLORS[idxB]);
+  outColor.copy(scratchA).lerp(scratchB, blend);
+  return outColor;
+}
+
+function GlowingEdgeTrim({ curve }) {
+  const matRef = useRef();
+  // Scratch colors reused each frame — avoid GC churn.
+  const cA = useRef(new THREE.Color());
+  const cB = useRef(new THREE.Color());
+  const cOut = useRef(new THREE.Color());
+
+  useFrame((state) => {
+    const m = matRef.current;
+    if (!m) return;
+    const t = state.clock.elapsedTime;
+
+    // ---- COLOR CYCLE ---------------------------------------------------
+    // Shared time-based palette walk — see sampleTrimColor() above. The
+    // marquee frame uses the SAME helper, so the silhouette trim and the
+    // marquee frame always glow the same color at the same moment.
+    sampleTrimColor(t, cOut.current, cA.current, cB.current);
+    m.color.copy(cOut.current);
+    m.emissive.copy(cOut.current);
+
+    // ---- INTENSITY PULSE ----------------------------------------------
+    // Two overlapping sines at different rates produce a non-repeating
+    // shimmer — the trim breathes plus has small irregular twinkles on
+    // top, more vibrant than a single sine pulse.
+    const slow = Math.sin(t * 2.2);
+    const fast = Math.sin(t * 6.7 + 1.3);
+    const pulse = 1.0 + slow * 0.15 + fast * 0.08;
+    m.emissiveIntensity = 3.4 * pulse;
+  });
+
+  return (
+    <mesh castShadow={false} receiveShadow={false}>
+      <tubeGeometry args={[curve, 220, 0.022, 12, true]} />
+      <meshStandardMaterial
+        ref={matRef}
+        color={'#B4D0F0'}
+        emissive={'#B4D0F0'}
+        emissiveIntensity={3.4}
+        metalness={0.05}
+        roughness={0.35}
+        toneMapped={false}
+      />
+    </mesh>
+  );
+}
+
+/* =========================================================
+   TRIM SNAKE — a single bright glowing segment that slides
+   continuously around the cream silhouette trim, like a
+   snake of light chasing its tail. Built by sampling a
+   SHORT arc of the curve every frame (length = SNAKE_LEN
+   in u-space, 0..1) and re-generating a small TubeGeometry
+   from those points, positioned slightly outside the trim
+   so the snake sits proud of the cream tube instead of
+   z-fighting with it.
+   ========================================================= */
+function TrimSnake({ curve, speed = 0.08, snakeLen = 0.08, color = '#fff2a0' }) {
+  const meshRef = useRef();
+  const matRef = useRef();
+  // Number of points along the snake — more = smoother bend through
+  // the silhouette's curves (hood, deck bullnose, top-back chamfer).
+  const SAMPLES = 24;
+
+  // Rebuild the snake's tube each frame at a new starting u so the
+  // bright band slides around the loop. We dispose the old geometry
+  // to avoid leaking GPU buffers.
+  useFrame((state) => {
+    const mesh = meshRef.current;
+    if (!mesh) return;
+    const t = state.clock.elapsedTime;
+    const startU = (t * speed) % 1;
+
+    // Sample SAMPLES+1 points along the curve from startU to
+    // startU + snakeLen, wrapping past 1.0 cleanly.
+    const pts = [];
+    for (let i = 0; i <= SAMPLES; i++) {
+      const u = (startU + (i / SAMPLES) * snakeLen) % 1;
+      pts.push(curve.getPointAt(u));
+    }
+    const subCurve = new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.0);
+    const newGeom = new THREE.TubeGeometry(subCurve, SAMPLES, 0.028, 10, false);
+
+    if (mesh.geometry) mesh.geometry.dispose();
+    mesh.geometry = newGeom;
+
+    // Gentle pulse on the snake's brightness so it shimmers as it
+    // travels — sells the "live" arcade-lighting feel.
+    const m = matRef.current;
+    if (m) {
+      const pulse = 1.0 + Math.sin(t * 6) * 0.15;
+      m.emissiveIntensity = 4.5 * pulse;
+    }
+  });
+
+  return (
+    <mesh ref={meshRef} castShadow={false} receiveShadow={false}>
+      {/* Placeholder geometry — will be replaced on the first frame. */}
+      <bufferGeometry />
+      <meshStandardMaterial
+        ref={matRef}
+        color={color}
+        emissive={color}
+        emissiveIntensity={4.5}
+        metalness={0.0}
+        roughness={0.3}
+        toneMapped={false}
+      />
+    </mesh>
+  );
+}
+
+function TrimChaseLights({ curve, count = 64, speed = 0.06, color = '#fff2b0' }) {
+  // Precompute base positions along the curve at uniformly spaced u values.
+  const positions = useMemo(() => {
+    const out = [];
+    for (let i = 0; i < count; i++) {
+      const u = i / count;
+      const p = curve.getPointAt(u);
+      out.push([p.x, p.y, p.z]);
+    }
+    return out;
+  }, [curve, count]);
+
+  const bulbMatRefs = useRef([]);
+  const haloMatRefs = useRef([]);
+
+  // Marching chase: at any moment ~1 in every 4 bulbs is fully bright
+  // and the rest are dim, with the bright "head" sliding around the
+  // loop. We compute brightness from the bulb's normalized position
+  // around the loop relative to a time-driven phase, with a soft
+  // falloff so the leading and trailing bulbs glow at half-strength
+  // (gives the chase a comet-tail look instead of harsh on/off).
+  useFrame((state) => {
+    const t = state.clock.elapsedTime;
+    const phase = (t * speed) % 1;        // 0..1 around the loop
+    const groupSize = 4;                  // every 4th bulb is "on"
+    for (let i = 0; i < count; i++) {
+      const u = i / count;
+      // Distance from this bulb to the nearest "on" slot, in u-space.
+      // We compute how far this bulb's u is from any multiple of
+      // (1/groupSize) offset by phase. Smallest such distance.
+      const slot = ((u - phase) * groupSize) % 1;
+      const d = Math.min(slot < 0 ? slot + 1 : slot, 1 - (slot < 0 ? slot + 1 : slot));
+      // d is 0..0.5; bulbs near d=0 are brightest, falling off softly.
+      const brightness = Math.max(0, 1 - d * 6);  // sharp peak, soft tail
+      const on = brightness > 0.02;
+      const bulb = bulbMatRefs.current[i];
+      const halo = haloMatRefs.current[i];
+      if (bulb) {
+        bulb.emissiveIntensity = 0.25 + brightness * 4.0;
+      }
+      if (halo) {
+        halo.opacity = brightness * 0.85;
+      }
+    }
+  });
+
+  // Soft round sprite for the halo glow around each bright bulb.
+  const haloTexture = useMemo(() => {
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = 64;
+    const ctx = cv.getContext('2d');
+    const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+    g.addColorStop(0,   'rgba(255,245,180,1)');
+    g.addColorStop(0.4, 'rgba(255,225,110,0.55)');
+    g.addColorStop(1,   'rgba(255,210,60,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 64, 64);
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }, []);
+
+  // Shared sphere geometry — small enough to read as "bulb on trim"
+  // without overwhelming the cream tube itself.
+  const bulbGeom = useMemo(() => new THREE.SphereGeometry(0.028, 10, 10), []);
+
+  return (
+    <group>
+      {positions.map((p, i) => (
+        <group key={`trim-bulb-${i}`} position={p}>
+          <mesh geometry={bulbGeom}>
+            <meshStandardMaterial
+              ref={(m) => { if (m) bulbMatRefs.current[i] = m; }}
+              color={color}
+              emissive={color}
+              emissiveIntensity={0.25}
+              metalness={0.1}
+              roughness={0.35}
+              toneMapped={false}
+            />
+          </mesh>
+          <sprite scale={[0.18, 0.18, 0.18]}>
+            <spriteMaterial
+              ref={(m) => { if (m) haloMatRefs.current[i] = m; }}
+              map={haloTexture}
+              transparent
+              opacity={0}
+              depthWrite={false}
+              blending={THREE.AdditiveBlending}
+              toneMapped={false}
+            />
+          </sprite>
+        </group>
+      ))}
+    </group>
+  );
+}
+
+/* =========================================================
+   GLOWING MARQUEE FRAME — the four cream tubes wrapping the
+   marquee's printed artwork share the same color-cycle and
+   pulse formula as the silhouette trim, so the marquee frame
+   and the side trim always glow the same color in lockstep.
+   Used in place of the static <meshStandardMaterial> the four
+   tubes previously shared. The component just renders a
+   <meshStandardMaterial> with an animated ref attached.
+   ========================================================= */
+function GlowingMarqueeFrameMaterial() {
+  const matRef = useRef();
+  const cA = useRef(new THREE.Color());
+  const cB = useRef(new THREE.Color());
+  const cOut = useRef(new THREE.Color());
+
+  useFrame((state) => {
+    const m = matRef.current;
+    if (!m) return;
+    const t = state.clock.elapsedTime;
+    sampleTrimColor(t, cOut.current, cA.current, cB.current);
+    m.color.copy(cOut.current);
+    m.emissive.copy(cOut.current);
+    // Match the side trim's twin-sine shimmer so the marquee frame
+    // breathes in time with the silhouette outline.
+    const slow = Math.sin(t * 2.2);
+    const fast = Math.sin(t * 6.7 + 1.3);
+    const pulse = 1.0 + slow * 0.15 + fast * 0.08;
+    m.emissiveIntensity = 2.6 * pulse;
+  });
+
+  return (
+    <meshStandardMaterial
+      ref={matRef}
+      color={'#B4D0F0'}
+      emissive={'#B4D0F0'}
+      emissiveIntensity={2.6}
+      metalness={0.05}
+      roughness={0.4}
+      toneMapped={false}
+    />
+  );
+}
+
+function SideChaseLights({ edgePoints, sideRimX }) {
+  // Resample the silhouette to evenly-spaced positions along its arc,
+  // then SHRINK the loop inward (toward the centroid) so the bulbs sit
+  // clearly inside the cabinet's side face instead of hugging the outer
+  // edge. The inset is large (~0.55 world units) so the chase ring is
+  // pulled well INSIDE the silhouette \u2014 important from a 3/4 viewing
+  // angle, where bulbs riding the front edge of the side panel would
+  // otherwise visually overlap the screen/marquee frames on the front
+  // face and read as misaligned. Pulling them deep inside the silhouette
+  // keeps them unambiguously decorative trim on the painted side panel.
+  const sampled = useMemo(() => {
+    // Perpendicular distance from the white trim curve, in world units.
+    // Bulbs sit PARALLEL to the trim at this fixed offset (like an LED
+    // strip mounted just inside the T-mold edge), instead of being
+    // pulled toward the centroid which distorted the shape unevenly.
+    const OFFSET = 0.10;
+    const n = edgePoints.length;
+    let total = 0;
+    const segLens = [];
+    for (let i = 0; i < n; i++) {
+      const a = edgePoints[i];
+      const b = edgePoints[(i + 1) % n];
+      const dz = b.x - a.x;
+      const dy = b.y - a.y;
+      const len = Math.hypot(dz, dy);
+      segLens.push(len);
+      total += len;
+    }
+    // Polygon signed area decides which side of each edge is "inside"
+    // the silhouette, so the inward normal points correctly regardless
+    // of vertex winding order.
+    let signedArea = 0;
+    for (let i = 0; i < n; i++) {
+      const a = edgePoints[i];
+      const b = edgePoints[(i + 1) % n];
+      signedArea += (a.x * b.y) - (b.x * a.y);
+    }
+    const normalSign = signedArea > 0 ? 1 : -1;
+
+    // Target ~0.18 world units between bulbs (matches marquee density).
+    const SPACING = 0.18;
+    const count = Math.max(24, Math.round(total / SPACING));
+    const step = total / count;
+
+    const out = [];
+    for (let i = 0; i < count; i++) {
+      let remaining = i * step;
+      let s = 0;
+      while (s < n && remaining > segLens[s]) {
+        remaining -= segLens[s];
+        s++;
+      }
+      if (s >= n) s = n - 1;
+      const a = edgePoints[s];
+      const b = edgePoints[(s + 1) % n];
+      const tt = segLens[s] > 0 ? remaining / segLens[s] : 0;
+      const z = a.x + (b.x - a.x) * tt;
+      const y = a.y + (b.y - a.y) * tt;
+      // Offset along the LOCAL inward normal (perpendicular to the edge
+      // tangent), so the bulb sits a uniform distance inside the trim.
+      const tz = b.x - a.x;
+      const ty = b.y - a.y;
+      const tLen = Math.hypot(tz, ty) || 1;
+      const nz = (-ty / tLen) * normalSign;
+      const ny = ( tz / tLen) * normalSign;
+      const zIn = z + nz * OFFSET;
+      const yIn = y + ny * OFFSET;
+      out.push({ y: yIn, z: zIn });
+    }
+    return out;
+  }, [edgePoints]);
+
+  // Refs for every bulb material so useFrame can mutate emissiveIntensity
+  // and color without re-rendering the React tree (way cheaper than
+  // setState every frame).
+  const bulbMatRefs = useRef([]);
+  const haloMatRefs = useRef([]);
+
+  // Animate: every 3rd bulb is "on" at any moment, marching at 6 bulbs/sec
+  // (same formula as drawMarqueeFrame so the side and marquee chase lights
+  // visually synchronize). We iterate over BOTH sides — bulbs for side 0
+  // (left) occupy indices [0, sampled.length) and side 1 (right) occupy
+  // [sampled.length, 2 * sampled.length). The phase wraps per-side using
+  // `(i % sampled.length + phase) % cycle` so both sides chase in step.
+  useFrame((state) => {
+    const t = state.clock.elapsedTime;
+    const phase = Math.floor(t * 6);
+    const cycle = 3;
+    const perSide = sampled.length;
+    const totalBulbs = perSide * 2;
+    for (let k = 0; k < totalBulbs; k++) {
+      const i = k % perSide;
+      const on = ((i + phase) % cycle) === 0;
+      const bulb = bulbMatRefs.current[k];
+      const halo = haloMatRefs.current[k];
+      if (bulb) {
+        bulb.emissiveIntensity = on ? 2.6 : 0.05;
+        bulb.color.set(on ? '#fff5b8' : '#3a2f12');
+        bulb.emissive.set(on ? '#fff0a0' : '#1a1408');
+      }
+      if (halo) {
+        halo.opacity = on ? 0.75 : 0.0;
+      }
+    }
+  });
+
+  // Build a soft circular sprite texture once for the bulb halos.
+  const haloTexture = useMemo(() => {
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = 64;
+    const ctx = cv.getContext('2d');
+    const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+    g.addColorStop(0,   'rgba(255,240,160,1)');
+    g.addColorStop(0.4, 'rgba(255,220,90,0.5)');
+    g.addColorStop(1,   'rgba(255,200,40,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 64, 64);
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }, []);
+
+  // Bulb sphere geometry shared by every bulb (perf — one buffer for all).
+  const bulbGeom = useMemo(() => new THREE.SphereGeometry(0.04, 10, 10), []);
+
+  // Render two mirrored arrays of bulbs: one on each side of the cabinet.
+  // We want each bulb to poke HALFWAY OUT of the painted side face — like
+  // a real marquee light socket where the bulb's inner half is buried in
+  // the panel and the outer half is exposed. The cabinet has a 0.07
+  // bevel, so the visible side surface extends to x = ±(W/2 + 0.07), and
+  // sideRimX = W/2 + 0.078 (the cream trim sits 0.008 past the bevel).
+  // Bulb radius is 0.04. Placing the bulb center AT the bevel rim
+  // (x = ±sideRimX - 0.008 ≈ ±(W/2 + 0.07)) means half the sphere is
+  // inside the panel and half is sticking out — the classic socketed
+  // marquee-bulb look. Add a tiny extra push outward (0.01) so the
+  // halo sprite isn't z-fighting with the panel surface.
+  const bulbX = (sideRimX - 0.008) + 0.01;
+  const sides = [
+    { x: -bulbX, sideIdx: 0 },
+    { x:  bulbX, sideIdx: 1 },
+  ];
+
+  return (
+    <group>
+      {sides.map(({ x, sideIdx }) => (
+        <group key={`chase-side-${sideIdx}`}>
+          {sampled.map((p, i) => {
+            const matIdx = sideIdx * sampled.length + i;
+            return (
+              <group key={`bulb-${sideIdx}-${i}`} position={[x, p.y, p.z]}>
+                {/* The bulb itself — small emissive sphere */}
+                <mesh geometry={bulbGeom}>
+                  <meshStandardMaterial
+                    ref={(m) => { if (m) bulbMatRefs.current[matIdx] = m; }}
+                    color={'#3a2f12'}
+                    emissive={'#1a1408'}
+                    emissiveIntensity={0.05}
+                    roughness={0.3}
+                    metalness={0.1}
+                    toneMapped={false}
+                  />
+                </mesh>
+                {/* Halo sprite — billboarded glow that only shows when ON */}
+                <sprite scale={[0.22, 0.22, 0.22]}>
+                  <spriteMaterial
+                    ref={(m) => { if (m) haloMatRefs.current[matIdx] = m; }}
+                    map={haloTexture}
+                    transparent
+                    opacity={0}
+                    depthWrite={false}
+                    blending={THREE.AdditiveBlending}
+                    toneMapped={false}
+                  />
+                </sprite>
+              </group>
+            );
+          })}
+        </group>
+      ))}
     </group>
   );
 }
@@ -1463,28 +1941,8 @@ function Cabinet({ children, onButton, fullscreen = false }) {
           front → across the marquee top → down the back → back to the
           floor), so the line traces EVERY curve in the cabinet's
           silhouette in one continuous loop. */}
-      <mesh castShadow={false} receiveShadow={false}>
-        <tubeGeometry args={[leftEdgeCurve, 220, 0.017, 12, true]} />
-        <meshStandardMaterial
-          color={BRAND.brandLite}
-          emissive={BRAND.brandLite}
-          emissiveIntensity={2.2}
-          metalness={0.05}
-          roughness={0.4}
-          toneMapped={false}
-        />
-      </mesh>
-      <mesh castShadow={false} receiveShadow={false}>
-        <tubeGeometry args={[rightEdgeCurve, 220, 0.017, 12, true]} />
-        <meshStandardMaterial
-          color={BRAND.brandLite}
-          emissive={BRAND.brandLite}
-          emissiveIntensity={2.2}
-          metalness={0.05}
-          roughness={0.4}
-          toneMapped={false}
-        />
-      </mesh>
+      <GlowingEdgeTrim curve={leftEdgeCurve} />
+      <GlowingEdgeTrim curve={rightEdgeCurve} />
 
       {/* CROSS-CONNECTORS — short horizontal cream tubes joining the
           left and right silhouette loops at the key landmarks (top of
@@ -1780,6 +2238,10 @@ function Cabinet({ children, onButton, fullscreen = false }) {
           </mesh>
         );
       })}
+
+      {/* Side chase bulbs removed — the cream silhouette trim itself
+          now glows/pulses as the "side light" of the cabinet (see the
+          GlowingEdgeTrim component used above for left/right edges). */}
 
       {/* ===================== T-MOLDING (front edges) =====================
           The body and marquee have offset front faces, so we use two

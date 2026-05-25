@@ -712,6 +712,7 @@ function startMarqueeTick() {
   requestAnimationFrame(tick);
 }
 
+
 /* Paint one frame of the marquee at time t (seconds).
    Pure function over (ctx, W, H, t) — same input ⇒ same pixels. */
 function drawMarqueeFrame(ctx, W, H, t) {
@@ -1127,13 +1128,12 @@ export function getCabinetTextures() {
   const sidePanel = buildSidePanel();
   const kickPlate = buildKickPlate();
 
-  // Load the real side-art PNG and chroma-key its black background to
+  // Load the real side-art PNG and chroma-key its magenta background to
   // transparent so the navy cabinet paint shows through everywhere the
-  // pixel art doesn't cover. We render the PNG to an offscreen canvas,
-  // walk every pixel, and zero the alpha of pixels that are "near
-  // black" (handles JPEG-style compression noise / anti-aliased edges).
-  // The canvas is then wrapped as a CanvasTexture exactly like the
-  // procedural art, so it integrates cleanly with the existing material.
+  // pixel art doesn't cover. The chase-light frame around the side art
+  // is drawn as real 3D bulb meshes that follow the cabinet's silhouette
+  // (see <SideChaseLights /> in ArcadeCabinet.jsx), so this canvas only
+  // holds the character art itself — no procedural lightbox here.
   const sideArtCanvas = document.createElement('canvas');
   sideArtCanvas.width = 4;   // tiny placeholder until the PNG decodes
   sideArtCanvas.height = 4;
@@ -1148,27 +1148,18 @@ export function getCabinetTextures() {
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.onload = () => {
-      // Resize the canvas to match the PNG's native pixel dimensions.
       sideArtCanvas.width  = img.width;
       sideArtCanvas.height = img.height;
       const ctx = sideArtCanvas.getContext('2d');
       ctx.imageSmoothingEnabled = false;
       ctx.drawImage(img, 0, 0);
       // Knock out the MAGENTA chroma-key background (#FF00FF).
-      // Generous tolerances handle JPG compression noise around the
-      // edges — JPG smears pure magenta into nearby pixels that aren't
-      // perfectly RGB(255,0,255) anymore. We detect "magenta-ish" by:
-      //   - red is HIGH
-      //   - green is LOW
-      //   - blue is HIGH
-      // Any pixel that's clearly not magenta (e.g. the green snake, the
-      // cup hero's red, the navy outlines) fails this test and is kept.
       const data = ctx.getImageData(0, 0, img.width, img.height);
       const px = data.data;
       for (let i = 0; i < px.length; i += 4) {
         const r = px[i], g = px[i + 1], b = px[i + 2];
         if (r > 180 && g < 90 && b > 180) {
-          px[i + 3] = 0;  // alpha = 0
+          px[i + 3] = 0;
         }
       }
       ctx.putImageData(data, 0, 0);
