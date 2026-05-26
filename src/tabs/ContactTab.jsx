@@ -75,21 +75,15 @@ function useTypewriter(text, speed = 12, startDelay = 150) {
 }
 
 export default function ContactTab() {
-  const lede = 'Pick a channel. Email is the fastest start — for the code GitHub, for the story YouTube.';
+  // Short, one-line lede. Concise and clear.
+  const lede = 'Pick a channel — email is fastest.';
   const [typed, doneTyping] = useTypewriter(lede, 14, 200);
   const containerRef = useRef(null);
 
   return (
     <div className="comms-panel">
       <header className="comms-head">
-        <h2><span className="glitch" data-text="HAILING FREQUENCIES">HAILING FREQUENCIES</span></h2>
-        <div className="subhead">
-          <span className="signal-dot" aria-hidden="true"></span>
-          INCOMING TRANSMISSIONS OPEN
-          <span className="signal-bars" aria-hidden="true">
-            <span></span><span></span><span></span><span></span><span></span>
-          </span>
-        </div>
+        <h2><span className="ps-title">GET IN TOUCH</span></h2>
       </header>
 
       <p className="contact-lede typewriter" ref={containerRef}>
@@ -123,14 +117,19 @@ export default function ContactTab() {
         ))}
       </div>
 
-      <div className="recruiter-note secret-quest scanline-crawl">
-        <div className="label">
-          <PixelIcon name="coin" size={14} className="coin-spin" /> SECRET QUEST UNLOCKED — FOR RECRUITERS
+      <div className="recruiter-note secret-quest">
+        <div className="rn-head">
+          <PixelIcon name="coin" size={14} className="coin-spin" />
+          <span className="label">SECRET QUEST — FOR RECRUITERS</span>
+          <PixelIcon name="coin" size={14} className="coin-spin" />
         </div>
-        <p>
-          CS graduate · published iOS developer · front-end developer · California.
-          Open to remote and relocation. Email or LinkedIn — both work.
-        </p>
+        <div className="rn-stats">
+          <span className="rn-stat"><span className="rn-k">CLASS</span><span className="rn-v">CS Grad · Game Dev</span></span>
+          <span className="rn-stat"><span className="rn-k">SHIPPED</span><span className="rn-v">4 PC/Mac · 1 iOS</span></span>
+          <span className="rn-stat"><span className="rn-k">AUDIENCE</span><span className="rn-v">70K+ subs</span></span>
+          <span className="rn-stat"><span className="rn-k">LOCATION</span><span className="rn-v">California</span></span>
+          <span className="rn-stat"><span className="rn-k">STATUS</span><span className="rn-v ready">▸ open to remote / relocation</span></span>
+        </div>
       </div>
     </div>
   );

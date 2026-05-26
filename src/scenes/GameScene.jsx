@@ -33,6 +33,30 @@ export default function GameScene({ onExit }) {
   const Active = active.Component;
 
   useEffect(() => {
+    // ArrowUp/Down are driven by a rAF loop instead of one scrollBy
+    // per keydown. The browser fires repeat keydowns ~60ms apart while
+    // a key is held — each call to scrollBy({behavior:'smooth'}) starts
+    // a NEW smooth animation, so they queue and fight, causing the
+    // jitter. With a rAF loop we just nudge scrollTop by a fixed delta
+    // every frame for as long as the key is down: one continuous,
+    // perfectly steady scroll.
+    const held = { up: false, down: false };
+    let rafId = null;
+    const SPEED = 12; // px per frame ≈ ~720px/s — feels arcade-snappy
+
+    const loop = () => {
+      const el = panelRef.current;
+      if (!el) { rafId = null; return; }
+      if (held.up)   el.scrollTop -= SPEED;
+      if (held.down) el.scrollTop += SPEED;
+      if (held.up || held.down) {
+        rafId = requestAnimationFrame(loop);
+      } else {
+        rafId = null;
+      }
+    };
+    const start = () => { if (rafId == null) rafId = requestAnimationFrame(loop); };
+
     const onKey = (e) => {
       switch (e.key) {
         case 'Escape':
@@ -48,11 +72,13 @@ export default function GameScene({ onExit }) {
           return;
         case 'ArrowUp':
           e.preventDefault();
-          panelRef.current?.scrollBy({ top: -80, behavior: 'smooth' });
+          held.up = true;
+          start();
           return;
         case 'ArrowDown':
           e.preventDefault();
-          panelRef.current?.scrollBy({ top:  80, behavior: 'smooth' });
+          held.down = true;
+          start();
           return;
         default: {
           const idx = parseInt(e.key, 10);
@@ -60,8 +86,17 @@ export default function GameScene({ onExit }) {
         }
       }
     };
+    const onKeyUp = (e) => {
+      if (e.key === 'ArrowUp')   held.up   = false;
+      if (e.key === 'ArrowDown') held.down = false;
+    };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    window.addEventListener('keyup', onKeyUp);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('keyup', onKeyUp);
+      if (rafId != null) cancelAnimationFrame(rafId);
+    };
   }, [onExit]);
 
   // Reset scroll position when changing tabs.

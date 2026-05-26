@@ -78,8 +78,8 @@ export default function BackgroundTab() {
   return (
     <div className="quest-log">
       <header className="quest-log-head">
-        <h2><span className="glitch" data-text="WORLD MAP">WORLD MAP</span></h2>
-        <div className="subhead">PLAYER 1 — JOURNEY</div>
+        <h2><span className="ps-title">WORLD MAP</span></h2>
+        <div className="subhead ps-subhead-blink">▸ PLAYER 1 — JOURNEY</div>
       </header>
 
       <p className="bio-lede">
@@ -95,7 +95,7 @@ export default function BackgroundTab() {
         </ol>
       </div>
 
-      <div className="quest-callout scanline-crawl">
+      <div className="quest-callout">
         <div className="quest-label">
           <PixelIcon name="coin" size={16} className="coin-spin" /> ACTIVE QUEST
         </div>

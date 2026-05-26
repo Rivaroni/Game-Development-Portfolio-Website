@@ -129,6 +129,10 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
    CRT overlay — fixed, full screen
    ========================================================= */
 .crt-overlay { position: fixed; inset: 0; pointer-events: none; z-index: 9999; }
+/* Hide the body-level CRT overlay (scanlines + vignette) while the
+   cabinet is in fullscreen mode — fullscreen is meant to be the clean
+   "real screen" view; scanlines belong to the embedded arcade screen. */
+body.cabinet-fullscreen .crt-overlay { display: none; }
 .crt-overlay::before {
   content: ''; position: absolute; inset: 0;
   background: repeating-linear-gradient(
@@ -916,6 +920,22 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
   max-width: 1100px;
   margin: 0 auto;
 }
+/* When the active tab renders a panel that wants full-height layout
+   (e.g. .comms-panel for Contact), let the wrapper stretch to the
+   tab-panel's content box so flex children can fill the space. */
+.tab-panel > .tab-enter:has(.comms-panel) {
+  min-height: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.tab-panel > .tab-enter:has(.comms-panel) > .comms-panel {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+/* Contact uses an internal flex layout — the tab-panel itself doesn't
+   need to scroll on this tab. */
+.tab-panel:has(.comms-panel) { overflow: hidden; }
 
 /* Tab panel typography — vibrant PICO-8 outlines, no soft glow */
 .tab-panel h2 {
@@ -1210,10 +1230,14 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
    Contact — large card buttons
    ========================================================= */
 .contact-lede {
-  font-size: clamp(20px, 1.9vw, 26px);
-  max-width: 70ch;
-  margin: 0 auto 24px;
+  font-size: clamp(15px, 1.4vw, 19px);
+  max-width: 60ch;
+  margin: 0 auto 12px;
   text-align: center;
+  /* One-line lede — no wrapping unless viewport is genuinely tiny. */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .contact-grid {
   display: grid;
@@ -1259,27 +1283,79 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
   word-break: break-all;
 }
 .recruiter-note {
-  /* Cornflower dashed border with a thin yellow inside accent — keeps
-     the "note to recruiters" attention without doubling up on yellow
-     near the active tab. */
-  border: 3px dashed var(--brand);
-  padding: 16px 20px;
+  /* Pixel-frame stat block — fills the remaining vertical space below
+     the channel grid with a detailed but scannable recruiter card. */
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border: 2px dashed var(--accent-yellow);
+  padding: 8px 16px 10px;
   background: var(--p8-dark-blue);
-  max-width: 80ch;
-  margin: 12px auto;
+  max-width: 100%;
+  margin: 4px auto 0;
   text-align: center;
   box-shadow:
-    inset 0 0 0 1px var(--accent-yellow),
-    0 0 0 3px var(--p8-black),
-    0 0 0 6px var(--brand),
-    0 0 0 9px var(--p8-black);
+    inset 0 0 0 1px var(--p8-black),
+    0 0 0 2px var(--p8-black),
+    0 0 0 4px var(--accent-yellow),
+    0 0 0 6px var(--p8-black);
+}
+.recruiter-note .rn-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
 }
 .recruiter-note .label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font-family: var(--font-pixel);
-  font-size: 11px;
+  font-size: clamp(12px, 1.1vw, 14px);
   color: var(--accent-yellow);
   letter-spacing: 2px;
-  margin-bottom: 8px;
+  margin: 0;
+}
+.recruiter-note .rn-stats {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px 10px;
+  align-items: stretch;
+}
+@media (max-width: 1024px) {
+  .recruiter-note .rn-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .recruiter-note .rn-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.recruiter-note .rn-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 6px;
+  border: 1px solid var(--panel-border);
+  background: var(--bg-2);
+  min-width: 0;
+}
+.recruiter-note .rn-k {
+  font-family: var(--font-pixel);
+  font-size: 11px;
+  color: var(--brand-bright);
+  letter-spacing: 1.5px;
+}
+.recruiter-note .rn-v {
+  font-size: clamp(13px, 1.1vw, 15px);
+  color: var(--text);
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.recruiter-note .rn-v.ready {
+  color: var(--accent-green);
+  animation: ps-title-blink 1.6s steps(2, end) infinite;
 }
 
 /* =========================================================
@@ -2127,14 +2203,8 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
   image-rendering: crisp-edges;
   filter: contrast(1.2) saturate(1.3);
 }
-.ps-tile-thumb::after {
-  /* Subtle scanline overlay on every tile so they read as CRTs. */
-  content: '';
-  position: absolute; inset: 0;
-  background: repeating-linear-gradient(
-    to bottom, rgba(0,0,0,0.28) 0 1px, transparent 1px 3px);
-  pointer-events: none;
-}
+/* Per-tile scanline overlay removed — the body-level CRT overlay
+   now handles all scanline texture, so individual elements stay clean. */
 .ps-tile-label {
   /* Bottom band — the project code in a Street Fighter-style nameplate. */
   flex: 0 0 auto;
@@ -2604,13 +2674,7 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
   padding: 12px;
   /* Solid dim — modal is the focal point, map dims to background. */
   background: rgba(0, 0, 0, 0.72);
-  /* Light scanline texture for that CRT feel. */
-  background-image:
-    repeating-linear-gradient(
-      to bottom,
-      rgba(0, 0, 0, 0.25) 0 2px,
-      transparent 2px 4px
-    );
+  /* Scanlines are handled by the body-level CRT overlay now. */
   animation: stage-modal-backdrop-in 260ms steps(5, end) both;
 }
 /* Backdrop wipes in like CRT scanlines slamming on — quantized opacity
@@ -2794,14 +2858,7 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
   image-rendering: pixelated;
   filter: contrast(1.08) saturate(1.1) brightness(1.02);
 }
-.stage-modal-crt::after {
-  content: '';
-  position: absolute; inset: 0;
-  background: repeating-linear-gradient(
-    to bottom, rgba(0,0,0,0.22) 0 1px, transparent 1px 3px);
-  pointer-events: none;
-  z-index: 2;
-}
+/* Per-element scanline overlay removed — handled by body-level CRT now. */
 .stage-modal-crt-tag {
   position: absolute;
   /* Hug the bezel — sits inside the 10px padding so it overlays the
@@ -3145,7 +3202,7 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
 .stat-bar-fill {
   height: 100%;
   width: 0;
-  transition: width 900ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: width 600ms steps(12, end);
   background-image: repeating-linear-gradient(
     45deg, rgba(255,255,255,0.18) 0 6px, transparent 6px 12px);
   background-blend-mode: overlay;
@@ -3222,12 +3279,22 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
 /* =========================================================
    WORLD MAP (Background)
    ========================================================= */
-.quest-log { display: flex; flex-direction: column; gap: 8px; }
+.quest-log { display: flex; flex-direction: column; gap: 12px; }
+.quest-log-head { text-align: center; margin-bottom: 4px; }
+.quest-log-head h2 { margin: 0; }
+.ps-subhead-blink {
+  font-family: var(--font-pixel);
+  font-size: clamp(11px, 1.1vw, 14px);
+  color: var(--accent-yellow);
+  letter-spacing: 2px;
+  margin-top: 6px;
+  animation: ps-title-blink 1.6s steps(2, end) infinite;
+}
 .world-map {
   position: relative;
   padding: 20px 0;
   margin: 12px auto;
-  max-width: 880px;
+  max-width: 980px;
   width: 100%;
 }
 .world-path {
@@ -3235,111 +3302,157 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
   left: 50%;
   top: 12px;
   bottom: 12px;
-  width: 4px;
-  margin-left: -2px;
+  width: 6px;
+  margin-left: -3px;
   background:
     repeating-linear-gradient(
       to bottom,
-      var(--accent-yellow) 0 8px,
-      transparent 8px 16px
+      var(--accent-yellow) 0 10px,
+      transparent 10px 20px
     );
-  opacity: 0.65;
+  opacity: 0.8;
 }
-.checkpoints { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 16px; }
+.checkpoints { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 22px; }
 .checkpoints li::before { content: '' !important; }
 .checkpoint {
   position: relative;
   display: grid;
-  grid-template-columns: 1fr 60px 1fr;
+  grid-template-columns: 1fr 80px 1fr;
   align-items: center;
-  gap: 12px;
+  gap: 16px;
 }
 .checkpoint .cp-marker {
   display: flex; align-items: center; justify-content: center;
-  width: 48px; height: 48px;
+  width: 64px; height: 64px;
   background: var(--bg-1);
+  /* Chunky pixel frame instead of soft glow — 3-ring stack */
   border: 3px solid var(--brand);
-  border-radius: 50%;
+  /* Squared, not round — pixel art aesthetic */
+  border-radius: 0;
   margin: 0 auto;
   z-index: 1;
-  box-shadow: 0 0 12px rgba(130,166,214,0.4);
+  box-shadow:
+    inset 0 0 0 2px var(--p8-black),
+    0 0 0 2px var(--p8-black);
 }
 .checkpoint.current .cp-marker {
   border-color: var(--accent-yellow);
-  box-shadow: 0 0 16px rgba(249,214,90,0.7);
-  animation: pulse-marker 1.6s ease-in-out infinite;
+  box-shadow:
+    inset 0 0 0 2px var(--p8-black),
+    0 0 0 2px var(--p8-black),
+    0 0 0 4px var(--accent-yellow),
+    0 0 0 6px var(--p8-black);
+  /* Hard 2-step "lit cabinet" pulse — no smooth scale */
+  animation: cp-marker-blink 0.9s steps(2, end) infinite;
 }
-@keyframes pulse-marker {
-  0%, 100% { transform: scale(1); }
-  50%      { transform: scale(1.1); }
+@keyframes cp-marker-blink {
+  0%, 100% { background: var(--bg-1); border-color: var(--accent-yellow); }
+  50%      { background: var(--p8-orange); border-color: var(--p8-red); }
 }
 .cp-card {
-  border: 2px solid var(--panel-border);
+  border: 3px solid var(--panel-border);
+  border-bottom: 5px solid var(--panel-border);
   background: var(--bg-2);
-  padding: 10px 14px;
+  padding: 14px 18px;
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
+  /* Hard pixel frame backdrop */
+  box-shadow:
+    inset 0 0 0 1px var(--p8-black);
 }
 .checkpoint.left .cp-card { grid-column: 1; text-align: right; }
 .checkpoint.right .cp-card { grid-column: 3; text-align: left; }
-.checkpoint.current .cp-card { border-color: var(--accent-yellow); }
+.checkpoint.current .cp-card {
+  border-color: var(--accent-yellow);
+  border-bottom-color: #b89a26;
+  background: var(--p8-dark-blue);
+}
 .cp-year {
   font-family: var(--font-pixel);
-  font-size: 10px;
+  font-size: 13px;
   color: var(--accent-yellow);
   letter-spacing: 2px;
 }
 .cp-title {
   font-family: var(--font-pixel);
-  font-size: 11px;
+  font-size: 14px;
   color: var(--brand-bright);
   letter-spacing: 1px;
 }
 .cp-note {
-  font-size: clamp(16px, 1.4vw, 19px);
+  font-size: clamp(15px, 1.3vw, 18px);
   color: var(--text);
+  line-height: 1.35;
 }
 .cp-status {
   font-family: var(--font-pixel);
-  font-size: 9px;
+  font-size: 11px;
   letter-spacing: 2px;
-  margin-top: 4px;
+  margin-top: 6px;
 }
 .cp-status.cleared { color: var(--accent-green); }
-.cp-status.current { color: var(--accent-yellow); animation: blink 1.2s steps(2) infinite; }
+.cp-status.current { color: var(--accent-yellow); animation: ps-title-blink 1.0s steps(2, end) infinite; }
 
 .quest-callout {
-  border: 2px solid var(--accent-yellow);
-  background: linear-gradient(180deg, rgba(249,214,90,0.08), transparent);
-  padding: 18px 20px;
-  margin: 16px auto 0;
+  border: 3px solid var(--accent-yellow);
+  background: var(--p8-dark-blue);
+  padding: 18px 22px;
+  margin: 20px auto 0;
   max-width: 80ch;
   text-align: center;
+  box-shadow:
+    inset 0 0 0 2px var(--p8-black),
+    0 0 0 2px var(--p8-black),
+    0 0 0 4px var(--accent-yellow),
+    0 0 0 6px var(--p8-black);
+}
+.quest-callout p {
+  font-size: clamp(14px, 1.2vw, 16px);
+  line-height: 1.45;
+  margin: 0;
 }
 .quest-callout .quest-label {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   font-family: var(--font-pixel);
-  font-size: 11px;
+  font-size: clamp(12px, 1.1vw, 14px);
   color: var(--accent-yellow);
   letter-spacing: 2px;
-  margin-bottom: 8px;
+  margin-bottom: 10px;
+  animation: ps-title-blink 1.6s steps(2, end) infinite;
 }
 
 /* =========================================================
    COMMS PANEL (Contact)
    ========================================================= */
-.comms-panel { display: flex; flex-direction: column; gap: 8px; }
+.comms-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 100%;
+  height: 100%;
+  /* Hard-clip — the panel itself is the screen, no scroll. */
+  overflow: hidden;
+}
+/* The grid expands to fill remaining vertical space so the recruiter
+   stat block sits flush at the bottom — no dead space. */
+.comms-panel .comms-grid {
+  flex: 1 1 auto;
+  align-content: center;
+  min-height: 0;
+}
 .comms-head {
   display: flex;
   align-items: baseline;
-  gap: 16px;
+  gap: 12px;
   justify-content: center;
   flex-wrap: wrap;
+  margin-bottom: 2px;
 }
+.comms-head h2 { margin: 0; font-size: clamp(22px, 2.4vw, 32px); }
 .comms-head .subhead {
   display: inline-flex; align-items: center; gap: 8px;
   color: var(--accent-green);
@@ -3359,8 +3472,8 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
 .comms-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
-  margin: 16px auto 20px;
+  gap: 10px;
+  margin: 4px auto 6px;
   justify-content: center;
   max-width: 1100px;
   width: 100%;
@@ -3375,53 +3488,52 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
   display: flex;
   align-items: center;
   gap: 14px;
-  padding: 16px;
-  border: 2px solid var(--panel-border);
-  border-bottom: 4px solid var(--panel-border);
+  padding: 12px 16px;
+  border: 3px solid var(--panel-border);
+  border-bottom: 5px solid var(--panel-border);
   background: var(--bg-2);
   color: var(--text);
-  transition: transform 140ms, border-color 140ms, background 140ms;
+  /* Hard retro hover — NO transitions. The selected state snaps in
+     instantly like a menu cursor moving onto a row. */
+  transition: none;
   overflow: hidden;
 }
-.comms-card:hover {
-  transform: translate(-2px, -3px);
-  border-color: var(--brand);
-  border-bottom-color: var(--brand);
-  background: var(--bg-3);
+.comms-card:hover,
+.comms-card:focus-visible {
+  outline: none;
+  border-color: var(--accent-yellow);
+  border-bottom-color: var(--accent-yellow);
+  background: var(--p8-dark-blue);
   color: var(--text);
-  box-shadow: 0 6px 0 var(--brand-deep), 0 0 20px rgba(130,166,214,0.3);
+  /* Chunky pixel "selected" frame: black > yellow > black */
+  box-shadow:
+    inset 0 0 0 2px var(--p8-black),
+    0 0 0 2px var(--p8-black);
 }
-.comms-card::before {
-  content: '';
-  position: absolute;
-  top: 0; bottom: 0; left: -60%;
-  width: 30%;
-  background: linear-gradient(90deg, transparent, rgba(180,208,240,0.18), transparent);
-  transition: left 600ms ease-out;
-  pointer-events: none;
-}
-.comms-card:hover::before { left: 130%; }
-.comms-card:hover .pixel-icon { animation: icon-pulse 0.6s ease-in-out infinite alternate; }
-@keyframes icon-pulse {
-  from { transform: translateY(0); }
-  to   { transform: translateY(-2px); }
-}
+.comms-card:hover .comms-label,
+.comms-card:focus-visible .comms-label { color: var(--p8-orange); }
+.comms-card:hover .comms-handle,
+.comms-card:focus-visible .comms-handle { color: var(--accent-yellow); }
+.comms-card:hover .comms-icon,
+.comms-card:focus-visible .comms-icon { border-color: var(--accent-yellow); background: var(--bg-1); }
 .comms-card.primary { border-color: var(--accent-yellow); border-bottom-color: #b89a26; }
 .comms-icon {
   flex-shrink: 0;
   background: var(--bg-0);
   border: 2px solid var(--panel-border);
-  padding: 8px;
+  padding: 10px;
   display: flex;
   align-items: center;
   justify-content: center;
 }
+/* Big, prominent icon — the cards are the centerpiece. */
+.comms-icon .pixel-icon { width: 56px !important; height: 56px !important; }
 .comms-card.primary .comms-icon { border-color: var(--accent-yellow); }
-.comms-body { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.comms-body { flex: 1; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .comms-row { display: flex; align-items: center; gap: 10px; }
 .comms-label {
   font-family: var(--font-pixel);
-  font-size: 10px;
+  font-size: 14px;
   color: var(--accent-yellow);
   letter-spacing: 2px;
 }
@@ -3433,26 +3545,35 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
   animation: blink 1.4s steps(2) infinite;
 }
 .comms-handle {
-  font-size: clamp(17px, 1.5vw, 21px);
+  font-size: clamp(17px, 1.5vw, 20px);
   color: var(--brand-bright);
   word-break: break-all;
+  line-height: 1.2;
+  font-weight: 500;
 }
 .comms-blurb {
-  font-size: clamp(15px, 1.2vw, 18px);
+  font-size: clamp(13px, 1.1vw, 15px);
   color: var(--text-dim);
+  line-height: 1.25;
+  /* One-line blurb so cards stay compact. */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .comms-arrow {
   font-family: var(--font-pixel);
-  font-size: 18px;
+  font-size: 26px;
   color: var(--brand);
   align-self: center;
 }
-.comms-card:hover .comms-arrow { color: var(--accent-yellow); }
-
-.recruiter-note .label {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+.comms-card:hover .comms-arrow,
+.comms-card:focus-visible .comms-arrow {
+  color: var(--accent-yellow);
+  animation: ps-arrow-blink 0.5s steps(2, end) infinite;
+}
+@keyframes ps-arrow-blink {
+  0%, 100% { color: var(--accent-yellow); opacity: 1; }
+  50%      { color: var(--p8-orange);     opacity: 0.4; }
 }
 
 /* =========================================================
@@ -3669,7 +3790,7 @@ body:not(.cabinet-fullscreen) canvas {
     transparent 0%, transparent 48%,
     rgba(255,255,255,0.95) 50%,
     transparent 52%, transparent 100%);
-  animation: screen-wipe-anim 520ms cubic-bezier(0.3,0.7,0.2,1) forwards;
+  animation: screen-wipe-anim 360ms steps(6, end) forwards;
   mix-blend-mode: screen;
 }
 @keyframes screen-wipe-anim {
@@ -3690,7 +3811,7 @@ body:not(.cabinet-fullscreen) canvas {
     radial-gradient(2px 2px at 30% 80%, var(--accent-pink)  50%, transparent 51%),
     radial-gradient(2px 2px at 70% 70%, var(--accent-yellow) 50%, transparent 51%),
     radial-gradient(2px 2px at 50% 50%, var(--brand-bright) 50%, transparent 51%);
-  animation: pixel-burst 600ms ease-out forwards;
+  animation: pixel-burst 360ms steps(6, end) forwards;
 }
 @keyframes pixel-burst {
   0%   { transform: scale(0.3); opacity: 1; }
@@ -3700,7 +3821,7 @@ body:not(.cabinet-fullscreen) canvas {
 /* --- 6. Number ticker (used for STAGE 04 / 06 counter) --- */
 .ticker {
   display: inline-block;
-  animation: ticker-flip 320ms cubic-bezier(0.3,0.7,0.2,1) both;
+  animation: ticker-flip 180ms steps(3, end) both;
   color: var(--accent-yellow);
   text-shadow: 0 0 10px rgba(249,214,90,0.7);
 }
@@ -3764,13 +3885,17 @@ body:not(.cabinet-fullscreen) canvas {
   100% { transform: translateY(100%); }
 }
 
-/* --- 10. Pop-in for cards (staggered when grids appear) --- */
+/* --- 10. Pop-in for cards (staggered when grids appear) ---
+   Clunky retro 3-step stamp: nothing → tiny → almost-full → settle.
+   Pure steps(), no smoothing. Mirrors the Projects modal pop. */
 .pop-in {
-  animation: pop-in 380ms cubic-bezier(0.34,1.56,0.64,1) both;
+  animation: pop-in 180ms steps(3, end) both;
 }
 @keyframes pop-in {
-  0%   { opacity: 0; transform: translateY(10px) scale(0.92); }
-  100% { opacity: 1; transform: translateY(0)    scale(1); }
+  0%   { opacity: 0; transform: scale(0.3); }
+  33%  { opacity: 1; transform: scale(0.7); }
+  66%  { opacity: 1; transform: scale(0.95); }
+  100% { opacity: 1; transform: scale(1); }
 }
 
 /* =========================================================
@@ -3858,10 +3983,11 @@ body:not(.cabinet-fullscreen) canvas {
   background: var(--accent-yellow);
   border-color: var(--accent-yellow);
   box-shadow: 0 0 6px rgba(249,214,90,0.7);
-  animation: diff-fill 320ms ease-out both;
+  animation: diff-fill 180ms steps(3, end) both;
 }
 @keyframes diff-fill {
-  0%   { transform: scale(0.4); opacity: 0; }
+  0%   { transform: scale(0.3); opacity: 0; }
+  50%  { transform: scale(0.8); opacity: 1; }
   100% { transform: scale(1);   opacity: 1; }
 }
 
@@ -4055,7 +4181,9 @@ body:not(.cabinet-fullscreen) canvas {
   display: inline-block;
   flex-shrink: 0;
 }
-.idle-bob { animation: idle-bob 2.6s ease-in-out infinite; }
+/* idle-bob disabled — avatar stays still. Keep keyframe def around in
+   case some other element references it, but the class is a no-op. */
+.idle-bob { animation: none; }
 @keyframes idle-bob {
   0%, 100% { transform: translateY(0)    rotate(0deg); }
   50%      { transform: translateY(-4px) rotate(-1.5deg); }
@@ -4072,11 +4200,13 @@ body:not(.cabinet-fullscreen) canvas {
   letter-spacing: 1px;
   border: 2px solid var(--bg-0);
   box-shadow: 0 0 10px rgba(249,214,90,0.7);
-  animation: lv-pulse 1.6s ease-in-out infinite;
+  /* Clunky stepped pulse — 2 hard frames, no easing. Snaps between
+     small/dim and big/bright like an arcade indicator light. */
+  animation: lv-pulse 1.2s steps(2, end) infinite;
 }
 @keyframes lv-pulse {
-  0%, 100% { transform: scale(1);    box-shadow: 0 0 8px  rgba(249,214,90,0.5); }
-  50%      { transform: scale(1.07); box-shadow: 0 0 18px rgba(249,214,90,0.95); }
+  0%, 100% { transform: scale(1);    box-shadow: 0 0 6px  rgba(249,214,90,0.4); }
+  50%      { transform: scale(1.12); box-shadow: 0 0 22px rgba(249,214,90,1); }
 }
 .player-card {
   position: relative;
@@ -4088,19 +4218,24 @@ body:not(.cabinet-fullscreen) canvas {
   top: 0; bottom: 0; left: -60%;
   width: 30%;
   background: linear-gradient(110deg, transparent, rgba(180,208,240,0.25), transparent);
-  animation: card-shimmer 4s ease-in-out infinite;
+  /* Faster stepped CRT shine — sweep moves in visible chunks across
+     the card, with a short pause between passes. */
+  animation: card-shimmer 3s steps(10, end) infinite;
   pointer-events: none;
 }
 @keyframes card-shimmer {
-  0%, 100% { left: -60%; }
-  60%, 100% { left: 130%; }
+  /* Brief off-screen pause, then chunk across, then loop. */
+  0%   { left: -60%; }
+  15%  { left: -60%; }
+  85%  { left: 130%; }
+  100% { left: 130%; }
 }
 
-/* Rank flip badges */
+/* Rank flip badges — chunky 4-step rotation, no easing. */
 .rank-flip {
   position: relative;
   perspective: 200px;
-  transition: transform 200ms;
+  transition: transform 120ms steps(2, end);
   cursor: default;
   overflow: visible;
 }
@@ -4112,7 +4247,7 @@ body:not(.cabinet-fullscreen) canvas {
   align-items: center;
   justify-content: center;
   backface-visibility: hidden;
-  transition: transform 380ms cubic-bezier(0.34,1.56,0.64,1);
+  transition: transform 240ms steps(4, end);
 }
 .rank-flip .rank-back { transform: rotateY(180deg); }
 .rank-flip:hover .rank-front { transform: rotateY(180deg); }
@@ -4129,82 +4264,74 @@ body:not(.cabinet-fullscreen) canvas {
   background:
     repeating-linear-gradient(
       to bottom,
-      var(--accent-yellow) 0 8px,
-      transparent 8px 16px
+      var(--accent-yellow) 0 10px,
+      transparent 10px 20px
     );
-  animation: path-flow 1.6s linear infinite;
+  /* Hard 4-frame chunk scroll — chases like a marquee, not a smooth glide */
+  animation: path-flow 0.5s steps(4, end) infinite;
 }
 @keyframes path-flow {
   0%   { background-position: 0 0; }
-  100% { background-position: 0 16px; }
+  100% { background-position: 0 20px; }
 }
 
-/* Reveal-on-scroll for checkpoints */
+/* Reveal-on-scroll for checkpoints — chunky 2-step pop, no soft easing. */
 .checkpoint {
   opacity: 0;
-  transform: translateY(20px);
-  transition: opacity 480ms ease-out, transform 480ms cubic-bezier(0.2,0.7,0.2,1);
+  transform: translateY(20px) scale(0.92);
+  transition:
+    opacity   180ms steps(2, end),
+    transform 180ms steps(2, end);
 }
 .checkpoint.is-visible {
   opacity: 1;
-  transform: translateY(0);
+  transform: translateY(0) scale(1);
 }
 
-/* CLEARED stamp animation — slams in like a rubber stamp */
+/* CLEARED stamp — hard 3-step retro stamp, no cubic-bezier overshoot. */
 .cp-status.cleared .stamp {
   display: inline-block;
   font-family: var(--font-pixel);
   color: var(--accent-green);
   border: 2px solid var(--accent-green);
-  padding: 2px 6px;
+  padding: 3px 8px;
   letter-spacing: 2px;
   transform: rotate(-6deg) scale(1);
-  animation: stamp-slam 600ms cubic-bezier(0.36,0,0.66,-0.56) both;
-  animation-delay: 480ms;
-  text-shadow: 0 0 6px rgba(127,219,139,0.5);
-  box-shadow: 0 0 12px rgba(127,219,139,0.25);
+  animation: stamp-slam 360ms steps(3, end) both;
+  animation-delay: 420ms;
+  box-shadow:
+    inset 0 0 0 1px var(--p8-black),
+    0 0 0 1px var(--p8-black);
 }
 @keyframes stamp-slam {
-  0%   { transform: rotate(-30deg) scale(3); opacity: 0; }
-  60%  { transform: rotate(-4deg)  scale(0.85); opacity: 1; }
-  80%  { transform: rotate(-7deg)  scale(1.05); }
-  100% { transform: rotate(-6deg)  scale(1); opacity: 1; }
+  0%   { transform: rotate(-22deg) scale(2.4); opacity: 0; }
+  50%  { transform: rotate(-3deg)  scale(0.85); opacity: 1; }
+  100% { transform: rotate(-6deg)  scale(1);    opacity: 1; }
 }
 
-/* Sparkles around current checkpoint marker */
+/* Sparkles around current checkpoint marker — hard square pixels that
+   blink on/off in 2 frames instead of scaling smoothly. */
 .cp-marker { position: relative; }
 .sparkle {
   position: absolute;
-  width: 4px; height: 4px;
+  width: 6px; height: 6px;
   background: var(--accent-yellow);
-  box-shadow: 0 0 8px var(--accent-yellow);
   pointer-events: none;
-  animation: sparkle 1.6s ease-in-out infinite;
+  animation: sparkle 0.9s steps(2, end) infinite;
 }
-.sparkle-1 { top: -10px; left: 50%;  animation-delay: 0s;    }
-.sparkle-2 { top: 50%;   right: -12px; animation-delay: 0.4s;}
-.sparkle-3 { bottom: -10px; left: 50%; animation-delay: 0.8s;}
-.sparkle-4 { top: 50%;   left: -12px;  animation-delay: 1.2s;}
+.sparkle-1 { top: -12px; left: 50%;   animation-delay: 0s;    }
+.sparkle-2 { top: 50%;   right: -14px; animation-delay: 0.22s;}
+.sparkle-3 { bottom: -12px; left: 50%; animation-delay: 0.44s;}
+.sparkle-4 { top: 50%;   left: -14px;  animation-delay: 0.66s;}
 @keyframes sparkle {
-  0%, 100% { opacity: 0; transform: scale(0.4); }
-  50%      { opacity: 1; transform: scale(1.4); }
+  0%, 100% { opacity: 0; background: var(--accent-yellow); }
+  50%      { opacity: 1; background: var(--p8-orange); }
 }
 
-.quest-callout {
-  position: relative;
-  overflow: hidden;
-}
-.quest-callout::before {
-  content: '';
-  position: absolute;
-  top: 0; bottom: 0; left: -50%;
-  width: 40%;
-  background: linear-gradient(90deg, transparent, rgba(249,214,90,0.18), transparent);
-  animation: sweep 3.2s ease-in-out infinite;
-  pointer-events: none;
-  z-index: 0;
-}
-.quest-callout > * { position: relative; z-index: 1; }
+/* No smooth shimmer sweep on the quest callout — the chunky pixel frame
+   + blinking ACTIVE QUEST label carry the retro look. */
+.quest-callout { position: relative; overflow: hidden; }
+.quest-callout::before { content: none; }
 
 /* ----- CONTACT: typewriter + signal bars + float-bob + secret quest ----- */
 .typewriter {
@@ -4246,52 +4373,25 @@ body:not(.cabinet-fullscreen) canvas {
   50%      { transform: scaleY(1);   opacity: 1; }
 }
 
-.float-bob { animation: float-bob 3.2s ease-in-out infinite; }
-@keyframes float-bob {
-  0%, 100% { transform: translateY(0); }
-  50%      { transform: translateY(-3px); }
-}
+/* float-bob disabled — the cards are stationary "menu rows". The icon
+   sits still; the cursor moving onto a row is the animation. */
+.float-bob { animation: none; }
+.comms-card:hover .float-bob,
+.comms-card:focus-visible .float-bob { animation: none; }
 
-/* Stagger the bob across cards so they don't all bob together */
-.comms-card:nth-child(2) .float-bob { animation-delay: 0.3s; }
-.comms-card:nth-child(3) .float-bob { animation-delay: 0.6s; }
-.comms-card:nth-child(4) .float-bob { animation-delay: 0.9s; }
-.comms-card:nth-child(5) .float-bob { animation-delay: 1.2s; }
-.comms-card:nth-child(6) .float-bob { animation-delay: 1.5s; }
-
-.comms-card:hover .float-bob {
-  animation: icon-wobble 0.6s ease-in-out infinite;
-}
-@keyframes icon-wobble {
-  0%, 100% { transform: translateY(-2px) rotate(-4deg); }
-  50%      { transform: translateY(-4px) rotate(4deg); }
-}
-
-/* Secret quest callout — animated dashed border + glow + shimmer */
+/* Secret quest callout — chunky pixel-frame stat block, dashed yellow
+   border, hard 2-step blink on the label (no smooth glow / sweep). */
 .secret-quest {
   position: relative;
   border: 2px dashed var(--accent-yellow);
-  background: linear-gradient(180deg, rgba(249,214,90,0.10), transparent);
-  animation: secret-glow 2.4s ease-in-out infinite;
+  background: var(--p8-dark-blue);
   overflow: hidden;
 }
 .secret-quest .label {
   color: var(--accent-yellow);
-  text-shadow: 0 0 8px rgba(249,214,90,0.6);
+  animation: ps-title-blink 1.6s steps(2, end) infinite;
 }
-@keyframes secret-glow {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(249,214,90,0.0); }
-  50%      { box-shadow: 0 0 24px 2px rgba(249,214,90,0.35); }
-}
-.secret-quest::before {
-  content: '';
-  position: absolute;
-  top: 0; bottom: 0; left: -50%;
-  width: 40%;
-  background: linear-gradient(90deg, transparent, rgba(249,214,90,0.20), transparent);
-  animation: sweep 4s ease-in-out infinite;
-  pointer-events: none;
-}
+.secret-quest::before { content: none; }
 
 @media (prefers-reduced-motion: reduce) {
   .idle-bob, .lv-badge, .float-bob, .signal-bars span,

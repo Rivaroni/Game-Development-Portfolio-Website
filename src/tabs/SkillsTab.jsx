@@ -116,7 +116,7 @@ export default function SkillsTab() {
       </header>
 
       <div className="stat-sheet-top">
-        <div className="player-card scanline-crawl">
+        <div className="player-card">
           <div className="player-avatar-wrap">
             <img src="/rivaroni-pixelLogo.svg" alt="" className="player-avatar idle-bob" aria-hidden="true" />
             <span className="lv-badge" aria-hidden="true">LV.25</span>

@@ -346,7 +346,7 @@ export default function ProjectsTab() {
              Locked ("coming soon") tiles show a silhouette panel
              instead of the screenshot. */}
         <div className={`ps-featured ${focused.comingSoon ? 'is-locked' : ''}`}>
-          <div className="ps-featured-frame scanline-crawl">
+          <div className="ps-featured-frame">
             {focused.comingSoon ? (
               <div className="ps-featured-locked" aria-hidden="true">
                 <div className="ps-locked-glyph">?</div>
@@ -459,7 +459,7 @@ export default function ProjectsTab() {
             </div>
 
             {/* CRT screen inside the modal */}
-            <div className="stage-modal-crt scanline-crawl">
+            <div className="stage-modal-crt">
               <img
                 src={openStageData.shot}
                 alt={`${openStageData.title} screenshot`}
