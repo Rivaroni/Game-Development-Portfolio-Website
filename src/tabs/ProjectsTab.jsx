@@ -264,13 +264,24 @@ export default function ProjectsTab() {
       const total = STAGES.length;
 
       if (e.key === 'ArrowRight') {
+        // Walks the cursor 0 → 8 across all rows. ONLY when sitting on
+        // the very last tile does the key bubble out to GameScene so it
+        // can switch to the next tab.
+        if (cursorIdx === total - 1) return;
         e.preventDefault();
-        setCursorIdx((i) => (i + 1) % total);
+        e.stopImmediatePropagation();
+        setCursorIdx((i) => i + 1);
       } else if (e.key === 'ArrowLeft') {
+        // Walks the cursor 8 → 0 across all rows. ONLY when sitting on
+        // tile 0 does the key bubble out to GameScene so it can switch
+        // to the previous tab.
+        if (cursorIdx === 0) return;
         e.preventDefault();
-        setCursorIdx((i) => (i - 1 + total) % total);
+        e.stopImmediatePropagation();
+        setCursorIdx((i) => i - 1);
       } else if (e.key === 'ArrowDown') {
         e.preventDefault();
+        e.stopImmediatePropagation();
         setCursorIdx((i) => {
           // Step down one row; if we'd run off the bottom, wrap to the
           // same column in the top row.
@@ -279,6 +290,7 @@ export default function ProjectsTab() {
         });
       } else if (e.key === 'ArrowUp') {
         e.preventDefault();
+        e.stopImmediatePropagation();
         setCursorIdx((i) => {
           // Step up one row; if we'd run off the top, wrap to the same
           // column in the LAST row that has a tile.
@@ -292,6 +304,7 @@ export default function ProjectsTab() {
         });
       } else if (e.key === 'Enter') {
         e.preventDefault();
+        e.stopImmediatePropagation();
         openStage(cursorIdx);
       }
     };
