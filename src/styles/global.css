@@ -284,10 +284,23 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
   100% { -webkit-mask-size: 100% 100%, 600%; mask-size: 100% 100%, 600%; }
 }
 
-.tab-enter { animation: tab-enter 220ms ease-out both; }
+/* Retro CRT power-on for tab content. Chunky stepped flash → vertical
+   line expand → settle. Uses steps() everywhere so the motion stays
+   pixel-perfect with no smooth easing. */
+.tab-enter { animation: tab-enter 360ms steps(6, end) both; }
 @keyframes tab-enter {
-  0%   { opacity: 0; transform: translateY(8px); }
-  100% { opacity: 1; transform: translateY(0); }
+  /* 0%: invisible (CRT off) */
+  0%   { opacity: 0; transform: scaleY(0.02); filter: brightness(2.4) contrast(0.4); }
+  /* 16%: horizontal line of light snaps on */
+  16%  { opacity: 1; transform: scaleY(0.04); filter: brightness(2.6) contrast(0.6); }
+  /* 33%: vertical sweep expanding (overshoot for the CRT bloom feel) */
+  33%  { opacity: 1; transform: scaleY(0.6);  filter: brightness(1.8) contrast(0.85); }
+  /* 50%: nearly full, washed out */
+  50%  { opacity: 1; transform: scaleY(1.02); filter: brightness(1.4) contrast(1); }
+  /* 66%: brief over-scan flicker */
+  66%  { opacity: 1; transform: scaleY(0.98); filter: brightness(1.1) contrast(1.05); }
+  /* 100%: settled */
+  100% { opacity: 1; transform: scaleY(1);    filter: brightness(1)   contrast(1); }
 }
 
 /* =========================================================
@@ -1393,22 +1406,19 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
   padding: 4px 8px;
 }
 
-/* Stepped CRT power-on flash — re-fires every selection.
-   4 hard frames: bright flash → quick contract → settle.
-   Pure pixel-stepped motion, no smoothing. */
+/* Clean stepped flash — single white pop that fades. No transforms,
+   no color cycling. Just a chunky 3-step opacity step. */
 .crt-power-on {
   position: absolute;
   inset: 0;
   pointer-events: none;
   background: var(--p8-white);
-  animation: crt-power-on 360ms steps(4, end) forwards;
+  animation: crt-power-on 180ms steps(3, end) forwards;
   z-index: 3;
 }
 @keyframes crt-power-on {
-  0%   { opacity: 1; transform: scaleY(0.06) scaleX(1); background: var(--p8-white); }
-  35%  { opacity: 1; transform: scaleY(1)    scaleX(1); background: var(--brand-bright); }
-  70%  { opacity: 0.55; transform: scaleY(1) scaleX(1); background: var(--accent-yellow); }
-  100% { opacity: 0;   transform: scaleY(1)  scaleX(1); background: transparent; }
+  0%   { opacity: 1; }
+  100% { opacity: 0; }
 }
 
 /* ── 3. Project info block ───────────────────────────────── */
@@ -1952,12 +1962,8 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
   height: 100%;
   min-height: 0;
   gap: 8px;
-  /* Slight stepped fade-in on focus change — keyed by cursorIdx in JSX. */
-  animation: ps-featured-in 220ms steps(4, end) both;
-}
-@keyframes ps-featured-in {
-  0%   { opacity: 0; transform: translateX(-4px); }
-  100% { opacity: 1; transform: translateX(0); }
+  /* Instant switch on cursor change — no fade, no flash. The featured
+     panel just snaps to the new project. Clunky and fast. */
 }
 .ps-featured-frame {
   position: relative;
@@ -2096,10 +2102,8 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
     inset 0 0 0 2px var(--brand-deep),
     0 0 0 2px var(--p8-black),
     0 3px 0 0 var(--p8-black);
-  transition:
-    transform 80ms steps(2, end),
-    box-shadow 80ms steps(2, end),
-    filter    80ms steps(2, end);
+  /* Instant snap on hover — no transition, ring + filter just flip. */
+  transition: none;
 }
 .ps-tile-thumb {
   display: block;
@@ -2147,14 +2151,13 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
     inset 0 -1px 0 0 var(--brand-deep);
 }
 
-/* Hover — slight lift + brighter ring (Street Fighter "hover" pulse). */
+/* Hover — clean instant ring swap. No motion, no jitter. Just the
+   border flips to brand-bright so you know you're on a tile. */
 .ps-tile:hover {
-  transform: translateY(-2px);
   box-shadow:
     inset 0 0 0 2px var(--brand-bright),
     0 0 0 2px var(--p8-black),
-    0 5px 0 0 var(--p8-black);
-  filter: brightness(1.08);
+    0 3px 0 0 var(--p8-black);
 }
 
 /* Inactive — slightly desaturated/dimmed so the active tile pops. */
@@ -2608,11 +2611,25 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
       rgba(0, 0, 0, 0.25) 0 2px,
       transparent 2px 4px
     );
-  animation: stage-modal-backdrop-in 200ms steps(4, end) both;
+  animation: stage-modal-backdrop-in 260ms steps(5, end) both;
 }
+/* Backdrop wipes in like CRT scanlines slamming on — quantized opacity
+   steps + tiny scanline shift so the dim arrives in chunks. */
 @keyframes stage-modal-backdrop-in {
-  0%   { opacity: 0; }
-  100% { opacity: 1; }
+  0%   { opacity: 0;    background-position: 0 0; }
+  20%  { opacity: 0.2;  background-position: 0 2px; }
+  40%  { opacity: 0.45; background-position: 0 0; }
+  60%  { opacity: 0.65; background-position: 0 2px; }
+  80%  { opacity: 0.85; background-position: 0 0; }
+  100% { opacity: 1;    background-position: 0 0; }
+}
+/* Stepped reverse for the close animation. */
+.stage-modal-backdrop.is-closing {
+  animation: stage-modal-backdrop-out 220ms steps(4, end) both;
+}
+@keyframes stage-modal-backdrop-out {
+  0%   { opacity: 1;   }
+  100% { opacity: 0;   }
 }
 
 /* ── Modal frame ──────────────────────────────────────────── */
@@ -2637,8 +2654,9 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
     0 0 0 3px var(--p8-black),
     0 0 0 6px var(--brand),
     0 0 0 9px var(--p8-black);
-  /* 4-step CRT pop-on — pure stepped motion, no easing. */
-  animation: stage-modal-in 360ms steps(4, end) both;
+  /* Clunky 2-step pop-in. Pure steps(), no smoothing. */
+  animation: stage-modal-in 160ms steps(2, end) both;
+  transform-origin: 50% 50%;
   /* Custom thin pixel scrollbar so deep modals still feel arcade. */
   scrollbar-width: thin;
   scrollbar-color: var(--brand) var(--bg-0);
@@ -2649,11 +2667,23 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
   background: var(--brand);
   border: 2px solid var(--p8-black);
 }
+/* Clunky retro pop-in — 3 hard frames: tiny → almost-full → full.
+   No bouncing, no shaking, no easing. Just chunky pixel growth like a
+   classic NES/Game Boy dialog appearing instantly in a couple of beats. */
 @keyframes stage-modal-in {
-  0%   { transform: scaleY(0.06) scaleX(0.9); opacity: 0; }
-  35%  { transform: scaleY(1)    scaleX(1);   opacity: 1; }
-  70%  { transform: scaleY(0.96) scaleX(1.02); opacity: 1; }
-  100% { transform: scaleY(1)    scaleX(1);   opacity: 1; }
+  0%   { transform: scale(0.4); opacity: 0; }
+  50%  { transform: scale(0.85); opacity: 1; }
+  100% { transform: scale(1);   opacity: 1; }
+}
+
+/* Close: same idea in reverse — two chunky steps then gone. */
+.stage-modal.is-closing {
+  animation: stage-modal-out 140ms steps(2, end) both;
+}
+@keyframes stage-modal-out {
+  0%   { transform: scale(1);   opacity: 1; }
+  50%  { transform: scale(0.7); opacity: 1; }
+  100% { transform: scale(0.4); opacity: 0; }
 }
 
 /* ── Title bar ────────────────────────────────────────────── */

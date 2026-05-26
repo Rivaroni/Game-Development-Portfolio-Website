@@ -169,14 +169,23 @@ const GRID_COLS = 3;
 export default function ProjectsTab() {
   // `cursorIdx` = which tile is currently focused (drives the big portrait)
   // `openIdx`   = which tile's modal is open (null = no modal)
+  // `isClosing` = the modal is playing its CRT power-off animation before
+  //               unmounting. While true we keep rendering `openIdx`'s
+  //               stage data so the exit animation has something to draw.
   const [cursorIdx, setCursorIdx] = useState(0);
   const [openIdx, setOpenIdx] = useState(null);
+  const [isClosing, setIsClosing] = useState(false);
+
+  // How long the modal close animation takes. Must match the
+  // `stage-modal-out` keyframe duration in global.css (140ms).
+  const CLOSE_ANIM_MS = 140;
 
   // Cache the node that triggered the modal so we can restore focus on
   // close — standard modal a11y pattern.
   const triggerRef = useRef(null);
   const closeBtnRef = useRef(null);
   const nodeRefs = useRef([]);
+  const closeTimerRef = useRef(null);
 
   // Open the modal — also moves the cursor so the grid shows you which
   // tile is currently being inspected. Locked ("coming soon") tiles
@@ -186,15 +195,37 @@ export default function ProjectsTab() {
     triggerRef.current = nodeRefs.current[i] ?? null;
     setCursorIdx(i);
     if (STAGES[i]?.comingSoon) return;
+    // If we're mid-close, cancel the pending unmount and reopen.
+    if (closeTimerRef.current) {
+      clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+    setIsClosing(false);
     setOpenIdx(i);
   };
 
+  // CRT power-off close: flip `isClosing` so the CSS exit animation
+  // plays, then unmount the modal once it finishes. Guards against
+  // double-fires (Esc + button click) by checking the timer ref.
   const closeStage = () => {
-    setOpenIdx(null);
-    // Defer focus restoration until after React's commit so the modal
-    // is actually unmounted and the node is back in the tab order.
-    requestAnimationFrame(() => triggerRef.current?.focus());
+    if (closeTimerRef.current || openIdx === null) return;
+    setIsClosing(true);
+    closeTimerRef.current = setTimeout(() => {
+      setOpenIdx(null);
+      setIsClosing(false);
+      closeTimerRef.current = null;
+      // Defer focus restoration until after React's commit so the modal
+      // is actually unmounted and the node is back in the tab order.
+      requestAnimationFrame(() => triggerRef.current?.focus());
+    }, CLOSE_ANIM_MS);
   };
+
+  // Tidy up the close timer if ProjectsTab unmounts mid-animation.
+  useEffect(() => {
+    return () => {
+      if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+    };
+  }, []);
 
   // Focus the close button when the modal opens so Esc / Enter feel
   // immediately responsive.
@@ -284,8 +315,6 @@ export default function ProjectsTab() {
       <header className="world-head ps-head">
         <h2><span className="ps-title">STAGE SELECT</span></h2>
         <div className="world-subhead ps-subhead">
-          <span className="ps-free-play">FREE PLAY</span>
-          <span className="world-divider">•</span>
           STAGE <span className="ticker" key={`t-${cursorIdx}`}>
             {String(cursorIdx + 1).padStart(2, '0')}
           </span>
@@ -303,7 +332,7 @@ export default function ProjectsTab() {
              each time you move the cursor.
              Locked ("coming soon") tiles show a silhouette panel
              instead of the screenshot. */}
-        <div className={`ps-featured ${focused.comingSoon ? 'is-locked' : ''}`} key={`feat-${cursorIdx}`}>
+        <div className={`ps-featured ${focused.comingSoon ? 'is-locked' : ''}`}>
           <div className="ps-featured-frame scanline-crawl">
             {focused.comingSoon ? (
               <div className="ps-featured-locked" aria-hidden="true">
@@ -317,8 +346,6 @@ export default function ProjectsTab() {
                 className="ps-featured-img"
               />
             )}
-            {/* CRT power-on flash — fires once per cursor change. */}
-            <div className="crt-power-on" aria-hidden="true" />
             {/* Code badge in the corner */}
             <span className="ps-featured-badge">{focused.code}</span>
           </div>
@@ -388,15 +415,15 @@ export default function ProjectsTab() {
         </div>
       </div>
 
-      {/* ── STAGE INFO MODAL — unchanged from the previous layout ── */}
+      {/* ── STAGE INFO MODAL — CRT power-on/off animations ── */}
       {openStageData && (
         <div
-          className="stage-modal-backdrop"
+          className={`stage-modal-backdrop ${isClosing ? 'is-closing' : ''}`}
           role="presentation"
           onClick={closeStage}
         >
           <div
-            className="stage-modal"
+            className={`stage-modal ${isClosing ? 'is-closing' : ''}`}
             role="dialog"
             aria-modal="true"
             aria-labelledby="stage-modal-title"
