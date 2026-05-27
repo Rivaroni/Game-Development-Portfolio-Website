@@ -28,9 +28,41 @@ const TABS = [
  */
 export default function GameScene({ onExit }) {
   const [activeIdx, setActiveIdx] = useState(1); // lead with PROJECTS — the strongest section
+  // `pendingProjectCode` lets other tabs (BackgroundTab's clickable
+  // flags, for instance) ask the PROJECTS tab to open a specific stage
+  // when it mounts. The Projects tab reads it via the `initialOpenCode`
+  // prop, opens that modal, and we then clear the request.
+  const [pendingProjectCode, setPendingProjectCode] = useState(null);
   const panelRef = useRef(null);
   const active = TABS[activeIdx];
   const Active = active.Component;
+
+  // Called by BackgroundTab when a checkpoint flag is clicked. Switch
+  // to the PROJECTS tab and queue up the stage to open. ProjectsTab
+  // owns the modal animation, so we just hand it a code.
+  const openProjectByCode = (code) => {
+    setPendingProjectCode(code);
+    // PROJECTS is index 1 in the TABS array (see definition above).
+    setActiveIdx(1);
+  };
+
+  // After ProjectsTab has consumed the request and opened the modal,
+  // it calls this to clear the pending code — otherwise re-renders
+  // would re-trigger the modal open.
+  const clearPendingProject = () => setPendingProjectCode(null);
+
+  // BackgroundTab's IN PROGRESS star routes here. CONTACT is index 3
+  // in TABS (see the array up top). No follow-up state needed — the
+  // contact tab is self-contained.
+  const openContact = () => setActiveIdx(3);
+
+  // Build the props each tab gets. Only Projects + Background need
+  // these — everything else just renders with no props.
+  const tabProps = active.id === 'projects'
+    ? { initialOpenCode: pendingProjectCode, onConsumeInitialOpen: clearPendingProject }
+    : active.id === 'background'
+      ? { onOpenProject: openProjectByCode, onOpenContact: openContact }
+      : {};
 
   useEffect(() => {
     // ArrowUp/Down are driven by a rAF loop instead of one scrollBy
@@ -138,7 +170,7 @@ export default function GameScene({ onExit }) {
       <div className="tab-panel" role="tabpanel" ref={panelRef}>
         <div key={active.id} className="tab-enter">
           <Suspense fallback={<div style={{ padding: '1rem' }}>LOADING...</div>}>
-            <Active />
+            <Active {...tabProps} />
           </Suspense>
         </div>
       </div>

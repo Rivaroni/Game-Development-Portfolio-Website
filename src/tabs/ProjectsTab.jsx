@@ -166,7 +166,7 @@ const STAGES = [
    or wrap to a third row. */
 const GRID_COLS = 3;
 
-export default function ProjectsTab() {
+export default function ProjectsTab({ initialOpenCode, onConsumeInitialOpen }) {
   // `cursorIdx` = which tile is currently focused (drives the big portrait)
   // `openIdx`   = which tile's modal is open (null = no modal)
   // `isClosing` = the modal is playing its CRT power-off animation before
@@ -226,6 +226,29 @@ export default function ProjectsTab() {
       if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
     };
   }, []);
+
+  // External deep-link: if a sibling tab (e.g. BackgroundTab's flag
+  // buttons) hands us a stage code, find that stage, move the cursor
+  // to it, and open the modal. We then notify the parent to clear the
+  // request so re-renders don't re-trigger the open. Runs once per
+  // unique non-null code.
+  useEffect(() => {
+    if (!initialOpenCode) return;
+    const i = STAGES.findIndex((s) => s.code === initialOpenCode);
+    if (i === -1) {
+      onConsumeInitialOpen?.();
+      return;
+    }
+    // Defer one frame so the grid + node refs are in the DOM, then
+    // open the stage. openStage handles the closing-state cancel +
+    // cursor move for us.
+    const raf = requestAnimationFrame(() => {
+      openStage(i);
+      onConsumeInitialOpen?.();
+    });
+    return () => cancelAnimationFrame(raf);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialOpenCode]);
 
   // Focus the close button when the modal opens so Esc / Enter feel
   // immediately responsive.

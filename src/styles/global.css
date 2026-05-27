@@ -1163,10 +1163,12 @@ body.cabinet-fullscreen .crt-overlay { display: none; }
    Background — visual timeline + callout
    ========================================================= */
 .bio-lede {
-  font-size: clamp(20px, 1.9vw, 26px);
-  color: var(--text);
-  max-width: 70ch;
-  margin: 0 auto 24px;
+  font-family: var(--font-mono);
+  font-size: clamp(22px, 1.95vw, 28px);
+  line-height: 1.55;
+  color: var(--p8-white, #fff);
+  max-width: 64ch;
+  margin: 0 auto 28px;
   text-align: center;
 }
 .timeline {
@@ -3279,21 +3281,23 @@ body.cabinet-fullscreen .crt-overlay { display: none; }
 /* =========================================================
    WORLD MAP (Background)
    ========================================================= */
-.quest-log { display: flex; flex-direction: column; gap: 12px; }
+.quest-log { display: flex; flex-direction: column; gap: 14px; }
 .quest-log-head { text-align: center; margin-bottom: 4px; }
 .quest-log-head h2 { margin: 0; }
 .ps-subhead-blink {
   font-family: var(--font-pixel);
-  font-size: clamp(11px, 1.1vw, 14px);
+  font-size: clamp(13px, 1.2vw, 16px);
   color: var(--accent-yellow);
   letter-spacing: 2px;
-  margin-top: 6px;
+  margin-top: 8px;
+  /* Hard pixel shadow keeps the blink readable on the dark blue panel. */
+  text-shadow: 2px 2px 0 var(--p8-black);
   animation: ps-title-blink 1.6s steps(2, end) infinite;
 }
 .world-map {
   position: relative;
   padding: 20px 0;
-  margin: 12px auto;
+  margin: 14px auto;
   max-width: 980px;
   width: 100%;
 }
@@ -3312,14 +3316,14 @@ body.cabinet-fullscreen .crt-overlay { display: none; }
     );
   opacity: 0.8;
 }
-.checkpoints { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 22px; }
+.checkpoints { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 28px; }
 .checkpoints li::before { content: '' !important; }
 .checkpoint {
   position: relative;
   display: grid;
   grid-template-columns: 1fr 80px 1fr;
   align-items: center;
-  gap: 16px;
+  gap: 18px;
 }
 .checkpoint .cp-marker {
   display: flex; align-items: center; justify-content: center;
@@ -3335,29 +3339,137 @@ body.cabinet-fullscreen .crt-overlay { display: none; }
     inset 0 0 0 2px var(--p8-black),
     0 0 0 2px var(--p8-black);
 }
+
+/* Clickable variant — same size + chunky frame, but it's a real
+   <button> so it can take focus and respond to hover. The flag
+   "lifts" 2px on hover with a hard pixel shadow drop underneath,
+   making it read as a pressable arcade key. */
+.checkpoint .cp-marker.cp-marker-btn {
+  /* Reset the default button chrome */
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  padding: 0;
+  position: relative;
+  /* Same chunky frame as the non-clickable marker, plus a green
+     accent ring so users can tell at a glance which flags are
+     interactive. */
+  border-color: var(--accent-green);
+  box-shadow:
+    inset 0 0 0 2px var(--p8-black),
+    0 0 0 2px var(--p8-black),
+    3px 3px 0 0 var(--p8-black);
+  transition:
+    transform   80ms steps(2, end),
+    box-shadow  80ms steps(2, end),
+    background  80ms steps(2, end),
+    outline     80ms steps(2, end);
+}
+/* The hover ring uses `outline` instead of another box-shadow ring,
+   because outline wraps the entire post-transform box uniformly and
+   never gets clipped by neighboring shadows. The 2px offset puts a
+   small gap between the marker and the ring so it reads as a halo
+   instead of a thicker border. */
+.checkpoint .cp-marker.cp-marker-btn:hover,
+.checkpoint .cp-marker.cp-marker-btn:focus-visible {
+  background: var(--p8-dark-blue);
+  border-color: var(--accent-yellow);
+  transform: translate(-2px, -2px);
+  outline: 4px solid var(--accent-yellow);
+  outline-offset: 2px;
+  box-shadow:
+    inset 0 0 0 2px var(--p8-black),
+    0 0 0 2px var(--p8-black),
+    5px 5px 0 0 var(--p8-black);
+}
+.checkpoint .cp-marker.cp-marker-btn:active {
+  /* Press-in: drop the shadow and shove down + right so it reads
+     as the key bottoming out. */
+  transform: translate(1px, 1px);
+  outline: 4px solid var(--accent-yellow);
+  outline-offset: 1px;
+  box-shadow:
+    inset 0 0 0 2px var(--p8-black),
+    0 0 0 2px var(--p8-black),
+    1px 1px 0 0 var(--p8-black);
+}
+
+/* The IN PROGRESS star variant uses a yellow accent ring instead of
+   green — it's a different action (jump to Contact, not Projects), so
+   we color-code it. The star glyph inside also gets a pulsing
+   drop-shadow halo so the icon itself glows. */
+.checkpoint .cp-marker.cp-marker-btn.cp-marker-star {
+  border-color: var(--accent-yellow);
+}
+.checkpoint.current .cp-marker svg {
+  /* Stepped drop-shadow halo on the star glyph — same 2-step cycle
+     as the marker box so the whole thing pulses together. */
+  filter: drop-shadow(0 0 4px rgba(255, 230, 90, 0.95));
+  animation: cp-star-glyph-glow 0.9s steps(2, end) infinite;
+}
+@keyframes cp-star-glyph-glow {
+  0%, 100% { filter: drop-shadow(0 0 6px rgba(255, 230, 90, 0.95)); }
+  50%      { filter: drop-shadow(0 0 2px rgba(255, 160, 40, 0.65)); }
+}
 .checkpoint.current .cp-marker {
   border-color: var(--accent-yellow);
+  /* The chunky ring stack PLUS a stepped soft glow behind it. The
+     box-shadow blur radius is left in a non-zero value so a real
+     halo of light spreads out around the marker — but the whole
+     thing is driven by a steps()-based @keyframes so it pops on/off
+     in two states instead of breathing smoothly. That keeps the
+     glow visible but still feels 8-bit. */
   box-shadow:
     inset 0 0 0 2px var(--p8-black),
     0 0 0 2px var(--p8-black),
     0 0 0 4px var(--accent-yellow),
-    0 0 0 6px var(--p8-black);
-  /* Hard 2-step "lit cabinet" pulse — no smooth scale */
-  animation: cp-marker-blink 0.9s steps(2, end) infinite;
+    0 0 0 6px var(--p8-black),
+    /* Outer aura — colored, blurred, pulses via the animation. */
+    0 0 18px 6px rgba(255, 230, 90, 0.55);
+  /* Hard 3-step palette swap (yellow → orange → red) running
+     alongside a 2-step "lit / dim" glow animation. The aura
+     intensity changes with the palette swap so the marker reads as
+     a single object pulsing, not two layered effects. */
+  animation:
+    cp-marker-blink 0.9s steps(3, end) infinite,
+    cp-marker-glow  0.9s steps(2, end) infinite;
 }
 @keyframes cp-marker-blink {
-  0%, 100% { background: var(--bg-1); border-color: var(--accent-yellow); }
-  50%      { background: var(--p8-orange); border-color: var(--p8-red); }
+  0%   { background: var(--bg-1);      border-color: var(--accent-yellow); }
+  33%  { background: var(--p8-orange); border-color: var(--p8-orange);     }
+  66%  { background: var(--p8-red);    border-color: var(--p8-red);        }
+  100% { background: var(--bg-1);      border-color: var(--accent-yellow); }
+}
+/* 2-step glow — "lit" frame has a bright wide yellow aura, "dim"
+   frame pulls it in tight so the marker visibly throbs without ever
+   easing. Keeps the chunky frame stack intact on every frame. */
+@keyframes cp-marker-glow {
+  0%, 100% {
+    box-shadow:
+      inset 0 0 0 2px var(--p8-black),
+      0 0 0 2px var(--p8-black),
+      0 0 0 4px var(--accent-yellow),
+      0 0 0 6px var(--p8-black),
+      0 0 22px 8px rgba(255, 230, 90, 0.75);
+  }
+  50% {
+    box-shadow:
+      inset 0 0 0 2px var(--p8-black),
+      0 0 0 2px var(--p8-black),
+      0 0 0 4px var(--accent-yellow),
+      0 0 0 6px var(--p8-black),
+      0 0 10px 3px rgba(255, 120, 40, 0.55);
+  }
 }
 .cp-card {
   border: 3px solid var(--panel-border);
   border-bottom: 5px solid var(--panel-border);
   background: var(--bg-2);
-  padding: 14px 18px;
+  padding: 16px 20px;
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 8px;
   /* Hard pixel frame backdrop */
   box-shadow:
     inset 0 0 0 1px var(--p8-black);
@@ -3371,26 +3483,35 @@ body.cabinet-fullscreen .crt-overlay { display: none; }
 }
 .cp-year {
   font-family: var(--font-pixel);
-  font-size: 13px;
+  font-size: clamp(13px, 1.1vw, 15px);
   color: var(--accent-yellow);
   letter-spacing: 2px;
+  text-shadow: 2px 2px 0 var(--p8-black);
 }
 .cp-title {
   font-family: var(--font-pixel);
-  font-size: 14px;
-  color: var(--brand-bright);
+  font-size: clamp(15px, 1.3vw, 17px);
+  /* Crisper near-white instead of the dim cornflower tint — much
+     easier to read at small pixel sizes on the dark blue card. */
+  color: var(--p8-white, #fff);
   letter-spacing: 1px;
+  line-height: 1.5;
+  text-shadow: 2px 2px 0 var(--p8-black);
 }
 .cp-note {
-  font-size: clamp(15px, 1.3vw, 18px);
+  /* Body copy is plain (non-pixel) for legibility — bumped up size,
+     looser line-height. */
+  font-family: var(--font-mono);
+  font-size: clamp(20px, 1.7vw, 24px);
   color: var(--text);
-  line-height: 1.35;
+  line-height: 1.5;
 }
 .cp-status {
   font-family: var(--font-pixel);
-  font-size: 11px;
+  font-size: clamp(12px, 1.05vw, 14px);
   letter-spacing: 2px;
-  margin-top: 6px;
+  margin-top: 8px;
+  text-shadow: 2px 2px 0 var(--p8-black);
 }
 .cp-status.cleared { color: var(--accent-green); }
 .cp-status.current { color: var(--accent-yellow); animation: ps-title-blink 1.0s steps(2, end) infinite; }
@@ -3398,9 +3519,9 @@ body.cabinet-fullscreen .crt-overlay { display: none; }
 .quest-callout {
   border: 3px solid var(--accent-yellow);
   background: var(--p8-dark-blue);
-  padding: 18px 22px;
-  margin: 20px auto 0;
-  max-width: 80ch;
+  padding: 22px 26px;
+  margin: 24px auto 0;
+  max-width: 64ch;
   text-align: center;
   box-shadow:
     inset 0 0 0 2px var(--p8-black),
@@ -3409,19 +3530,24 @@ body.cabinet-fullscreen .crt-overlay { display: none; }
     0 0 0 6px var(--p8-black);
 }
 .quest-callout p {
-  font-size: clamp(14px, 1.2vw, 16px);
-  line-height: 1.45;
+  /* Plain font + larger size for instant readability. The pixel
+     label above carries the retro tone. */
+  font-family: var(--font-mono);
+  font-size: clamp(21px, 1.85vw, 26px);
+  line-height: 1.55;
+  color: var(--p8-white, #fff);
   margin: 0;
 }
 .quest-callout .quest-label {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   font-family: var(--font-pixel);
-  font-size: clamp(12px, 1.1vw, 14px);
+  font-size: clamp(14px, 1.2vw, 16px);
   color: var(--accent-yellow);
   letter-spacing: 2px;
-  margin-bottom: 10px;
+  margin-bottom: 14px;
+  text-shadow: 2px 2px 0 var(--p8-black);
   animation: ps-title-blink 1.6s steps(2, end) infinite;
 }
 
@@ -4259,73 +4385,179 @@ body:not(.cabinet-fullscreen) canvas {
 /* Keep the rank visible when not hovered — back is hidden */
 .rank-flip .rank-front { transform: rotateY(0); }
 
-/* ----- BACKGROUND: flowing path + reveal + sparkles + stamp ----- */
+/* ----- BACKGROUND: flowing path + reveal + sparkles + stamp -----
+   Retro pass — every animation is locked to a low frame count via
+   steps(), uses pure 8-bit palette swaps, and avoids any smooth
+   easing or scale transitions. Think NES title-screen / Mario 3
+   world map vibes. */
 .world-path.flowing {
+  /* Bigger, chunkier dashes — reads as a tile-row, not a stripe.
+     Two-tone yellow→orange swap so the dashes feel like blinking
+     light bulbs on a marquee instead of static paint. */
   background:
     repeating-linear-gradient(
       to bottom,
-      var(--accent-yellow) 0 10px,
-      transparent 10px 20px
+      var(--accent-yellow) 0 14px,
+      var(--p8-orange)     14px 18px,
+      transparent          18px 28px
     );
-  /* Hard 4-frame chunk scroll — chases like a marquee, not a smooth glide */
-  animation: path-flow 0.5s steps(4, end) infinite;
+  width: 8px;
+  margin-left: -4px;
+  opacity: 1;
+  image-rendering: pixelated;
+  /* 3-frame chunky scroll — visibly tick-tick-ticks down the path. */
+  animation:
+    path-flow  0.6s steps(3, end) infinite,
+    path-blink 0.9s steps(2, end) infinite;
 }
 @keyframes path-flow {
   0%   { background-position: 0 0; }
-  100% { background-position: 0 20px; }
+  100% { background-position: 0 28px; }
+}
+@keyframes path-blink {
+  0%, 100% { filter: none; }
+  50%      { filter: hue-rotate(-25deg) saturate(1.3); }
 }
 
-/* Reveal-on-scroll for checkpoints — chunky 2-step pop, no soft easing. */
-.checkpoint {
+/* Reveal-on-scroll for checkpoints — flags drop down from the path
+   and cards slide in from the outside edge. Pure stepped motion so
+   it reads like a sprite hop, not a CSS tween. */
+
+/* Hide children until the row is in view. We grid in two pieces
+   (.cp-marker = the flag, .cp-card = the box) and animate them
+   independently with their own delays. */
+.checkpoint .cp-marker,
+.checkpoint .cp-card {
   opacity: 0;
-  transform: translateY(20px) scale(0.92);
-  transition:
-    opacity   180ms steps(2, end),
-    transform 180ms steps(2, end);
-}
-.checkpoint.is-visible {
-  opacity: 1;
-  transform: translateY(0) scale(1);
+  /* will-change keeps the stepped transform from sub-pixel-blurring
+     on retina. */
+  will-change: transform, opacity;
 }
 
-/* CLEARED stamp — hard 3-step retro stamp, no cubic-bezier overshoot. */
+/* The flag (.cp-marker) drops down out of the path, then settles
+   with a one-frame bounce — 4 hard frames, 320ms total. */
+.checkpoint.is-visible .cp-marker {
+  animation: cp-flag-drop 320ms steps(4, end) both;
+}
+@keyframes cp-flag-drop {
+  0%   { opacity: 0; transform: translateY(-36px) scale(0.6); }
+  50%  { opacity: 1; transform: translateY(0)     scale(1.15); }
+  75%  { opacity: 1; transform: translateY(-4px)  scale(0.95); }
+  100% { opacity: 1; transform: translateY(0)     scale(1);    }
+}
+
+/* The box (.cp-card) slides in from the outside edge — left-side
+   cards slide in from the left, right-side cards from the right.
+   Stepped in 5 chunky frames (~280ms) so you can see each "tile"
+   land. Starts ~80ms after the flag drops so the row reads
+   marker-first, then text. */
+.checkpoint.is-visible.left  .cp-card {
+  animation: cp-box-slide-left  280ms steps(5, end) both;
+  animation-delay: 80ms;
+}
+.checkpoint.is-visible.right .cp-card {
+  animation: cp-box-slide-right 280ms steps(5, end) both;
+  animation-delay: 80ms;
+}
+@keyframes cp-box-slide-left {
+  0%   { opacity: 0; transform: translateX(-80px); }
+  80%  { opacity: 1; transform: translateX(6px);   }
+  100% { opacity: 1; transform: translateX(0);     }
+}
+@keyframes cp-box-slide-right {
+  0%   { opacity: 0; transform: translateX(80px); }
+  80%  { opacity: 1; transform: translateX(-6px); }
+  100% { opacity: 1; transform: translateX(0);    }
+}
+
+/* Mobile collapses to a single column — every card sits on the right
+   of the marker, so use the right-slide for all of them. */
+@media (max-width: 900px) {
+  .checkpoint.is-visible.left  .cp-card,
+  .checkpoint.is-visible.right .cp-card {
+    animation: cp-box-slide-right 280ms steps(5, end) both;
+    animation-delay: 80ms;
+  }
+}
+
+/* CLEARED stamp — beefier retro stamp. The stamp first hangs above
+   the row tilted way back at huge scale, slams down past the resting
+   size with a one-frame palette flash (the badge inverts to a green
+   block), then shakes left/right in two pixel-stepped frames before
+   settling at -6deg. 7 hard steps, ~640ms total. Fires AFTER the
+   card slide-in (delay 360ms + 80ms box-delay = ~440ms).
+
+   The animation is gated on .is-visible so it RE-PLAYS every time
+   the checkpoint scrolls back into view alongside the card slide-in,
+   instead of firing once and locking. While off-screen the stamp is
+   hidden so it doesn't sit pre-rendered behind the sliding card. */
 .cp-status.cleared .stamp {
   display: inline-block;
   font-family: var(--font-pixel);
   color: var(--accent-green);
+  background: rgba(0, 0, 0, 0.35);
   border: 2px solid var(--accent-green);
-  padding: 3px 8px;
+  padding: 4px 9px;
   letter-spacing: 2px;
-  transform: rotate(-6deg) scale(1);
-  animation: stamp-slam 360ms steps(3, end) both;
-  animation-delay: 420ms;
+  /* Default (off-screen) state — hidden, mirrors the 0% keyframe so
+     there's no flash before the animation starts. */
+  opacity: 0;
+  transform: rotate(-28deg) scale(2.8) translateY(-12px);
+  /* Position relative so the slam shake doesn't shift surrounding
+     layout. */
+  position: relative;
   box-shadow:
     inset 0 0 0 1px var(--p8-black),
-    0 0 0 1px var(--p8-black);
+    0 0 0 1px var(--p8-black),
+    2px 2px 0 0 var(--p8-black);
+}
+.checkpoint.is-visible .cp-status.cleared .stamp {
+  animation: stamp-slam 640ms steps(7, end) both;
+  animation-delay: 440ms;
 }
 @keyframes stamp-slam {
-  0%   { transform: rotate(-22deg) scale(2.4); opacity: 0; }
-  50%  { transform: rotate(-3deg)  scale(0.85); opacity: 1; }
-  100% { transform: rotate(-6deg)  scale(1);    opacity: 1; }
+  /* 0–28%   — wind-up: huge, tilted way back, invisible */
+  0%   { opacity: 0; transform: rotate(-28deg) scale(2.8) translateY(-12px); background: rgba(0,0,0,0); color: var(--accent-green); }
+  28%  { opacity: 1; transform: rotate(-22deg) scale(2.2) translateY(-6px);  background: rgba(0,0,0,0.15); color: var(--accent-green); }
+  /* 42%    — IMPACT: overshoot smaller than resting, flash inverts
+     (badge becomes a solid green block with black text — that
+     one-frame palette swap reads as a stamp hitting paper). */
+  42%  { opacity: 1; transform: rotate(-4deg)  scale(0.75) translateY(0);    background: var(--accent-green); color: var(--p8-black); }
+  /* 56–84% — shake: bounce -3°/-9° as if recoiling from the slam */
+  56%  { opacity: 1; transform: rotate(-9deg)  scale(1.08) translateX(-3px); background: rgba(0,0,0,0.35); color: var(--accent-green); }
+  70%  { opacity: 1; transform: rotate(-3deg)  scale(0.98) translateX(3px);  background: rgba(0,0,0,0.35); color: var(--accent-green); }
+  84%  { opacity: 1; transform: rotate(-7deg)  scale(1.02) translateX(-1px); background: rgba(0,0,0,0.35); color: var(--accent-green); }
+  /* 100%   — rest */
+  100% { opacity: 1; transform: rotate(-6deg)  scale(1)    translateX(0);    background: rgba(0,0,0,0.35); color: var(--accent-green); }
 }
 
-/* Sparkles around current checkpoint marker — hard square pixels that
-   blink on/off in 2 frames instead of scaling smoothly. */
+/* Sparkles around the current checkpoint marker — chunkier squares,
+   palette-cycle through 3 NES colors on a 3-frame step so it reads
+   like a coin/star pickup, not a CSS glow. */
 .cp-marker { position: relative; }
 .sparkle {
   position: absolute;
-  width: 6px; height: 6px;
+  width: 8px; height: 8px;
   background: var(--accent-yellow);
   pointer-events: none;
-  animation: sparkle 0.9s steps(2, end) infinite;
+  box-shadow:
+    0 0 0 1px var(--p8-black),
+    2px 0 0 0 var(--accent-yellow),
+    -2px 0 0 0 var(--accent-yellow),
+    0 2px 0 0 var(--accent-yellow),
+    0 -2px 0 0 var(--accent-yellow);
+  image-rendering: pixelated;
+  animation: sparkle 0.75s steps(3, end) infinite;
 }
-.sparkle-1 { top: -12px; left: 50%;   animation-delay: 0s;    }
-.sparkle-2 { top: 50%;   right: -14px; animation-delay: 0.22s;}
-.sparkle-3 { bottom: -12px; left: 50%; animation-delay: 0.44s;}
-.sparkle-4 { top: 50%;   left: -14px;  animation-delay: 0.66s;}
+.sparkle-1 { top: -14px; left: 50%;    margin-left: -4px; animation-delay: 0s;    }
+.sparkle-2 { top: 50%;    right: -16px; margin-top: -4px;  animation-delay: 0.18s; }
+.sparkle-3 { bottom: -14px; left: 50%;  margin-left: -4px; animation-delay: 0.36s; }
+.sparkle-4 { top: 50%;    left: -16px;  margin-top: -4px;  animation-delay: 0.54s; }
 @keyframes sparkle {
-  0%, 100% { opacity: 0; background: var(--accent-yellow); }
-  50%      { opacity: 1; background: var(--p8-orange); }
+  0%   { opacity: 1; background: var(--accent-yellow); }
+  33%  { opacity: 1; background: var(--p8-orange);     }
+  66%  { opacity: 0; background: var(--p8-red);        }
+  100% { opacity: 1; background: var(--accent-yellow); }
 }
 
 /* No smooth shimmer sweep on the quest callout — the chunky pixel frame
@@ -4397,8 +4629,11 @@ body:not(.cabinet-fullscreen) canvas {
   .idle-bob, .lv-badge, .float-bob, .signal-bars span,
   .world-path.flowing, .cp-status.cleared .stamp,
   .sparkle, .player-card::before, .secret-quest, .secret-quest::before,
-  .quest-callout::before, .type-cursor { animation: none !important; }
-  .checkpoint { opacity: 1; transform: none; }
+  .quest-callout::before, .type-cursor,
+  .checkpoint .cp-marker, .checkpoint .cp-card { animation: none !important; }
+  .checkpoint, .checkpoint .cp-marker, .checkpoint .cp-card {
+    opacity: 1; transform: none;
+  }
 }
 
 @media (max-width: 480px) {

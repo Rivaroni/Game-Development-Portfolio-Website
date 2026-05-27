@@ -4,20 +4,25 @@
  * - Checkpoint cards reveal as they scroll into view (IntersectionObserver)
  * - Cleared checkpoints get a stamped "CLEARED" mark animation
  * - Current checkpoint sparkles + pulses
- * - Quest callout has a shimmer sweep
+ * - Cleared checkpoints that map to a Stage in the PROJECTS tab have a
+ *   clickable flag — clicking it jumps to the PROJECTS tab and opens the
+ *   stage's modal automatically.
  */
 import { useEffect, useRef, useState } from 'react';
 import PixelIcon from '../components/PixelIcon.jsx';
 
+// `projectCode` ties a checkpoint to a STAGE in ProjectsTab. When set,
+// the flag becomes a clickable button that jumps to that stage's modal.
+// Codes mirror STAGES[].code in src/tabs/ProjectsTab.jsx.
 const CHECKPOINTS = [
   { year: '~2020', title: 'TUTORIAL ZONE',          note: 'Started @MichaelRivaroni — now 70K+ subs',      cleared: true  },
-  { year: '2022',  title: 'WORLD 1 — BRAWL',        note: 'Brawl Stars FPS — first 3D Unity build',        cleared: true  },
-  { year: '2022',  title: 'WORLD 1 BOSS — CUPHEAD', note: 'Cuphead FPS shipped · ★ 5.0',                   cleared: true  },
+  { year: '2022',  title: 'WORLD 1 — BRAWL',        note: 'Brawl Stars FPS — first 3D Unity build',        cleared: true,  projectCode: 'BRWL' },
+  { year: '2022',  title: 'WORLD 1 BOSS — CUPHEAD', note: 'Cuphead FPS shipped · ★ 5.0',                   cleared: true,  projectCode: 'CPHD' },
   { year: '2023',  title: 'WORLD 2 — WEB / 349',    note: 'CPSC 349 — final web project shipped',          cleared: true  },
-  { year: '2024',  title: 'WORLD 2 — LEARNLOOP',    note: 'iOS app — Swift + Xcode',                       cleared: true  },
+  { year: '2024',  title: 'WORLD 2 — LEARNLOOP',    note: 'iOS app — Swift + Xcode',                       cleared: true,  projectCode: 'LRNL' },
   { year: '2024',  title: 'WORLD 2 BOSS — BEARWEAR',note: 'CPSC 362 Software Engineering team project',    cleared: true  },
-  { year: '2025',  title: 'WORLD 3 — GRAVEYARD',    note: 'Graveyard Shift · ★ 4.4',                       cleared: true  },
-  { year: '2025',  title: 'WORLD 3 BOSS — NEW LEAD',note: 'Animal Crossing: New Lead · ★ 5.0',             cleared: true  },
+  { year: '2025',  title: 'WORLD 3 — GRAVEYARD',    note: 'Graveyard Shift · ★ 4.4',                       cleared: true,  projectCode: 'GHST' },
+  { year: '2025',  title: 'WORLD 3 BOSS — NEW LEAD',note: 'Animal Crossing: New Lead · ★ 5.0',             cleared: true,  projectCode: 'ACNL' },
   { year: '2026',  title: 'FINAL EXAM',             note: 'B.S. Computer Science — graduated',             cleared: true  },
   { year: 'NOW',   title: 'NEXT LEVEL — ???',       note: 'Looking for the right team. Hire me?',          cleared: false },
 ];
@@ -30,8 +35,11 @@ function useReveal() {
     if (!el) return;
     // If IO unavailable, just show.
     if (typeof IntersectionObserver === 'undefined') { setVisible(true); return; }
+    // Toggle visibility every time the row enters/leaves the viewport
+    // so the slide-in and CLEARED stamp animations re-run on each
+    // scroll-in (instead of firing once and then locking on).
     const io = new IntersectionObserver(
-      (entries) => entries.forEach((e) => { if (e.isIntersecting) { setVisible(true); io.unobserve(el); } }),
+      (entries) => entries.forEach((e) => { setVisible(e.isIntersecting); }),
       { threshold: 0.18, rootMargin: '0px 0px -10% 0px' },
     );
     io.observe(el);
@@ -40,26 +48,64 @@ function useReveal() {
   return [ref, visible];
 }
 
-function Checkpoint({ c, i }) {
+function Checkpoint({ c, i, onOpenProject, onOpenContact }) {
   const side = i % 2 === 0 ? 'left' : 'right';
   const [ref, visible] = useReveal();
+  const isProjectLinked = c.cleared && c.projectCode && typeof onOpenProject === 'function';
+  // The current (IN PROGRESS) star is the "next step" — clicking it
+  // jumps to the CONTACT tab so a recruiter can immediately reach out.
+  const isContactLinked = !c.cleared && typeof onOpenContact === 'function';
+
+  // The flag/star glyph. When the checkpoint maps to a real project
+  // (cleared flags with a projectCode) OR is the current star (which
+  // routes to Contact), we wrap it in a real <button> for keyboard /
+  // focus / SR support + cursor-hover affordance. Pure decorative
+  // markers stay as divs.
+  const markerInner = (
+    <>
+      {c.cleared ? <PixelIcon name="flag" size={28} /> : <PixelIcon name="star" size={28} />}
+      {!c.cleared && (
+        <>
+          <span className="sparkle sparkle-1" />
+          <span className="sparkle sparkle-2" />
+          <span className="sparkle sparkle-3" />
+          <span className="sparkle sparkle-4" />
+        </>
+      )}
+    </>
+  );
+
   return (
     <li
       ref={ref}
       className={`checkpoint ${side} ${c.cleared ? 'cleared' : 'current'} ${visible ? 'is-visible' : ''}`}
       style={{ transitionDelay: `${i * 50}ms` }}
     >
-      <div className="cp-marker" aria-hidden="true">
-        {c.cleared ? <PixelIcon name="flag" size={28} /> : <PixelIcon name="star" size={28} />}
-        {!c.cleared && (
-          <>
-            <span className="sparkle sparkle-1" />
-            <span className="sparkle sparkle-2" />
-            <span className="sparkle sparkle-3" />
-            <span className="sparkle sparkle-4" />
-          </>
-        )}
-      </div>
+      {isProjectLinked ? (
+        <button
+          type="button"
+          className="cp-marker cp-marker-btn"
+          onClick={() => onOpenProject(c.projectCode)}
+          aria-label={`Open ${c.title} in PROJECTS`}
+          title="View this project"
+        >
+          {markerInner}
+        </button>
+      ) : isContactLinked ? (
+        <button
+          type="button"
+          className="cp-marker cp-marker-btn cp-marker-star"
+          onClick={() => onOpenContact()}
+          aria-label="Go to CONTACT tab"
+          title="Get in touch"
+        >
+          {markerInner}
+        </button>
+      ) : (
+        <div className="cp-marker" aria-hidden="true">
+          {markerInner}
+        </div>
+      )}
       <div className="cp-card">
         <div className="cp-year">{c.year}</div>
         <div className="cp-title">{c.title}</div>
@@ -74,7 +120,7 @@ function Checkpoint({ c, i }) {
   );
 }
 
-export default function BackgroundTab() {
+export default function BackgroundTab({ onOpenProject, onOpenContact }) {
   return (
     <div className="quest-log">
       <header className="quest-log-head">
@@ -83,15 +129,25 @@ export default function BackgroundTab() {
       </header>
 
       <p className="bio-lede">
-        Computer Science grad, published iOS developer, 70K+ subscriber game-dev creator.
-        I remake games in unexpected ways — Animal Crossing as an FPS, Cuphead in first person,
-        SpongeBob as stealth horror. Every project ships end-to-end with a public devlog.
+        Computer Science graduate, published iOS developer, and game-dev
+        creator with 70,000+ subscribers. I reimagine familiar games in
+        unexpected ways — Animal Crossing as an FPS, Cuphead in first
+        person, SpongeBob as stealth horror — and ship every project
+        end-to-end with a public devlog.
       </p>
 
       <div className="world-map">
         <div className="world-path flowing" aria-hidden="true"></div>
         <ol className="checkpoints">
-          {CHECKPOINTS.map((c, i) => <Checkpoint key={i} c={c} i={i} />)}
+          {CHECKPOINTS.map((c, i) => (
+            <Checkpoint
+              key={i}
+              c={c}
+              i={i}
+              onOpenProject={onOpenProject}
+              onOpenContact={onOpenContact}
+            />
+          ))}
         </ol>
       </div>
 
@@ -100,9 +156,9 @@ export default function BackgroundTab() {
           <PixelIcon name="coin" size={16} className="coin-spin" /> ACTIVE QUEST
         </div>
         <p>
-          Gameplay programming, engine, or tools roles at studios shipping real games.
-          Equally comfortable on a graphics / AI feature, an iOS app, or a front-end web app.
-          Based in California — open to remote and to relocation for the right team.
+          Seeking gameplay, engine, or tools engineering roles at studios
+          shipping real games. Based in California and open to remote work
+          or relocation for the right team.
         </p>
       </div>
     </div>
