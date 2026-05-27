@@ -1164,10 +1164,15 @@ body.cabinet-fullscreen .crt-overlay { display: none; }
    ========================================================= */
 .bio-lede {
   font-family: var(--font-mono);
-  font-size: clamp(22px, 1.95vw, 28px);
-  line-height: 1.55;
+  /* Bumped again — the WORLD MAP description should read at-a-glance
+     on the CRT panel. */
+  font-size: clamp(28px, 2.55vw, 36px);
+  line-height: 1.45;
   color: var(--p8-white, #fff);
-  max-width: 64ch;
+  /* Wider measure so the text wraps as a landscape rectangle (more
+     horizontal, fewer vertical lines) instead of a tall column. */
+  max-width: 86ch;
+  text-wrap: balance;
   margin: 0 auto 28px;
   text-align: center;
 }
@@ -3397,68 +3402,112 @@ body.cabinet-fullscreen .crt-overlay { display: none; }
 /* The IN PROGRESS star variant uses a yellow accent ring instead of
    green — it's a different action (jump to Contact, not Projects), so
    we color-code it. The star glyph inside also gets a pulsing
-   drop-shadow halo so the icon itself glows. */
+   drop-shadow halo so the icon itself glows.
+
+   Click affordance — a separate expanding/fading yellow ring rides
+   on a ::after pseudo-element, layered behind the marker. It pulses
+   outward like a sonar ping so the star reads as a live, tappable
+   target instead of a passive decoration. Stepped to 4 frames so
+   the pulse feels mechanical, not silky. */
 .checkpoint .cp-marker.cp-marker-btn.cp-marker-star {
   border-color: var(--accent-yellow);
+  /* The pulse ring sits absolutely positioned just outside the
+     marker — let it overflow the box. */
+  overflow: visible;
+}
+.checkpoint .cp-marker.cp-marker-btn.cp-marker-star::after {
+  content: '';
+  position: absolute;
+  /* Slightly outside the marker frame so the pulse starts visible
+     beyond the chunky 4px yellow ring. */
+  top: -6px; left: -6px; right: -6px; bottom: -6px;
+  border: 3px solid var(--accent-yellow);
+  border-radius: 0;
+  pointer-events: none;
+  opacity: 0;
+  animation: cp-star-pulse 1.6s steps(4, end) infinite;
+  /* Match the title-blink phase so the pulse syncs with the
+     yellow→orange color swap underneath. */
+  animation-delay: 0s;
+}
+/* Sonar-style ping — ring starts tight + bright, expands outward
+   and fades. Hard 4-step staircase. */
+@keyframes cp-star-pulse {
+  0%   { transform: scale(1);    opacity: 0.95; border-color: var(--accent-yellow); }
+  33%  { transform: scale(1.14); opacity: 0.65; border-color: var(--accent-yellow); }
+  66%  { transform: scale(1.28); opacity: 0.35; border-color: var(--p8-orange);     }
+  100% { transform: scale(1.42); opacity: 0;    border-color: var(--p8-orange);     }
+}
+/* On hover the pulse intensifies — faster cadence + a second ring */
+.checkpoint .cp-marker.cp-marker-btn.cp-marker-star:hover::after,
+.checkpoint .cp-marker.cp-marker-btn.cp-marker-star:focus-visible::after {
+  animation-duration: 0.9s;
 }
 .checkpoint.current .cp-marker svg {
-  /* Stepped drop-shadow halo on the star glyph — same 2-step cycle
-     as the marker box so the whole thing pulses together. */
-  filter: drop-shadow(0 0 4px rgba(255, 230, 90, 0.95));
-  animation: cp-star-glyph-glow 0.9s steps(2, end) infinite;
+  /* Star glyph wears the same yellow/orange-cycling pixel drop
+     shadow the marquee title uses — 2 hard offset shadows stacked
+     (yellow halo + black backdrop) cycling on the same 1.6s 2-step
+     cadence as .ps-title-blink. */
+  filter:
+    drop-shadow(2px 2px 0 var(--p8-red))
+    drop-shadow(0 0 4px rgba(255, 230, 90, 0.95));
+  animation: cp-star-glyph-glow 1.6s steps(2, end) infinite;
 }
 @keyframes cp-star-glyph-glow {
-  0%, 100% { filter: drop-shadow(0 0 6px rgba(255, 230, 90, 0.95)); }
-  50%      { filter: drop-shadow(0 0 2px rgba(255, 160, 40, 0.65)); }
+  0%, 100% {
+    filter:
+      drop-shadow(2px 2px 0 var(--p8-red))
+      drop-shadow(0 0 6px rgba(255, 230, 90, 0.95));
+  }
+  50% {
+    filter:
+      drop-shadow(2px 2px 0 var(--p8-red))
+      drop-shadow(0 0 4px rgba(255, 163, 0, 0.85));
+  }
 }
 .checkpoint.current .cp-marker {
   border-color: var(--accent-yellow);
-  /* The chunky ring stack PLUS a stepped soft glow behind it. The
-     box-shadow blur radius is left in a non-zero value so a real
-     halo of light spreads out around the marker — but the whole
-     thing is driven by a steps()-based @keyframes so it pops on/off
-     in two states instead of breathing smoothly. That keeps the
-     glow visible but still feels 8-bit. */
+  /* Star border now uses the same chunky pixel glow signature as
+     the WORLD MAP title — layered red drop + black backdrop instead
+     of the soft blurred aura. The yellow inner ring sits flush
+     against a hard red "shadow" tile and a black backdrop tile,
+     reading as the marquee letters' drop shadow. */
   box-shadow:
     inset 0 0 0 2px var(--p8-black),
     0 0 0 2px var(--p8-black),
     0 0 0 4px var(--accent-yellow),
-    0 0 0 6px var(--p8-black),
-    /* Outer aura — colored, blurred, pulses via the animation. */
-    0 0 18px 6px rgba(255, 230, 90, 0.55);
-  /* Hard 3-step palette swap (yellow → orange → red) running
-     alongside a 2-step "lit / dim" glow animation. The aura
-     intensity changes with the palette swap so the marker reads as
-     a single object pulsing, not two layered effects. */
-  animation:
-    cp-marker-blink 0.9s steps(3, end) infinite,
-    cp-marker-glow  0.9s steps(2, end) infinite;
+    /* Hard red drop shadow — same red + offset pattern as .ps-title */
+    4px 4px 0 0 var(--p8-red),
+    6px 6px 0 0 var(--p8-black);
+  /* Pulse the color in the same 2-step yellow→orange swap the
+     WORLD MAP title uses (ps-title-blink). The marker border + glyph
+     wink with the title — a single arcade-light cadence across the
+     whole tab. */
+  animation: cp-marker-blink 1.6s steps(2, end) infinite;
 }
+/* Same yellow → orange palette cycle as the WORLD MAP title, applied
+   to both the marker fill + border + drop shadow so the entire star
+   "lights up" on the bright frame. */
 @keyframes cp-marker-blink {
-  0%   { background: var(--bg-1);      border-color: var(--accent-yellow); }
-  33%  { background: var(--p8-orange); border-color: var(--p8-orange);     }
-  66%  { background: var(--p8-red);    border-color: var(--p8-red);        }
-  100% { background: var(--bg-1);      border-color: var(--accent-yellow); }
-}
-/* 2-step glow — "lit" frame has a bright wide yellow aura, "dim"
-   frame pulls it in tight so the marker visibly throbs without ever
-   easing. Keeps the chunky frame stack intact on every frame. */
-@keyframes cp-marker-glow {
   0%, 100% {
+    background: var(--bg-1);
+    border-color: var(--accent-yellow);
     box-shadow:
       inset 0 0 0 2px var(--p8-black),
       0 0 0 2px var(--p8-black),
       0 0 0 4px var(--accent-yellow),
-      0 0 0 6px var(--p8-black),
-      0 0 22px 8px rgba(255, 230, 90, 0.75);
+      4px 4px 0 0 var(--p8-red),
+      6px 6px 0 0 var(--p8-black);
   }
   50% {
+    background: var(--bg-1);
+    border-color: var(--p8-orange);
     box-shadow:
       inset 0 0 0 2px var(--p8-black),
       0 0 0 2px var(--p8-black),
-      0 0 0 4px var(--accent-yellow),
-      0 0 0 6px var(--p8-black),
-      0 0 10px 3px rgba(255, 120, 40, 0.55);
+      0 0 0 4px var(--p8-orange),
+      4px 4px 0 0 var(--p8-red),
+      6px 6px 0 0 var(--p8-black);
   }
 }
 .cp-card {
@@ -3519,9 +3568,14 @@ body.cabinet-fullscreen .crt-overlay { display: none; }
 .quest-callout {
   border: 3px solid var(--accent-yellow);
   background: var(--p8-dark-blue);
-  padding: 22px 26px;
-  margin: 24px auto 0;
-  max-width: 64ch;
+  /* Shorter top/bottom + wider horizontal padding so the box reads
+     as a landscape rectangle rather than the squarish block it was
+     at the previous 52ch width. */
+  padding: 20px 36px 22px;
+  margin: 28px auto 0;
+  /* Wider measure — 72ch lets the paragraph spread out into a clear
+     2-line landscape band that fits the cabinet panel nicely. */
+  max-width: 72ch;
   text-align: center;
   box-shadow:
     inset 0 0 0 2px var(--p8-black),
@@ -3533,10 +3587,21 @@ body.cabinet-fullscreen .crt-overlay { display: none; }
   /* Plain font + larger size for instant readability. The pixel
      label above carries the retro tone. */
   font-family: var(--font-mono);
-  font-size: clamp(21px, 1.85vw, 26px);
-  line-height: 1.55;
+  /* Slightly smaller bottom of the clamp so the line never wraps
+     into a 3rd row on narrower viewports. */
+  font-size: clamp(19px, 1.7vw, 24px);
+  /* Tighter line-height — Monogram Extended already has plenty of
+     intrinsic line space and 1.55 made the two lines feel like
+     they were drifting apart. */
+  line-height: 1.4;
   color: var(--p8-white, #fff);
-  margin: 0;
+  /* Balance the line breaks so neither row is much longer than the
+     other — supported in modern browsers, ignored elsewhere. */
+  text-wrap: balance;
+  /* Cap one notch tighter than the callout so the text doesn't run
+     right up to the inner edge of the wider rectangle. */
+  max-width: 66ch;
+  margin: 0 auto;
 }
 .quest-callout .quest-label {
   display: inline-flex;
@@ -3546,7 +3611,9 @@ body.cabinet-fullscreen .crt-overlay { display: none; }
   font-size: clamp(14px, 1.2vw, 16px);
   color: var(--accent-yellow);
   letter-spacing: 2px;
-  margin-bottom: 14px;
+  /* Slightly tighter spacing between label and paragraph so the
+     pair reads as a single block. */
+  margin-bottom: 12px;
   text-shadow: 2px 2px 0 var(--p8-black);
   animation: ps-title-blink 1.6s steps(2, end) infinite;
 }

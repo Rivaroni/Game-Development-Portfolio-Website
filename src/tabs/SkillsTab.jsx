@@ -110,9 +110,12 @@ function StatBar({ label, value, color, icon, delay }) {
 export default function SkillsTab() {
   return (
     <div className="stat-sheet">
-      <header className="stat-sheet-head">
-        <h2><span className="glitch" data-text="CHARACTER SHEET">CHARACTER SHEET</span></h2>
-        <div className="subhead">PLAYER 1 STATS</div>
+      {/* Header uses the same .ps-title + .ps-subhead-blink combo as
+          the WORLD MAP / STAGE SELECT tabs so the whole cabinet has
+          one consistent marquee-style heading treatment. */}
+      <header className="stat-sheet-head quest-log-head">
+        <h2><span className="ps-title">CHARACTER SHEET</span></h2>
+        <div className="subhead ps-subhead-blink">▸ PLAYER 1 — STATS</div>
       </header>
 
       <div className="stat-sheet-top">
