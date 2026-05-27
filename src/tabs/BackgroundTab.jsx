@@ -35,11 +35,19 @@ function useReveal() {
     if (!el) return;
     // If IO unavailable, just show.
     if (typeof IntersectionObserver === 'undefined') { setVisible(true); return; }
-    // Toggle visibility every time the row enters/leaves the viewport
-    // so the slide-in and CLEARED stamp animations re-run on each
-    // scroll-in (instead of firing once and then locking on).
+    // One-shot reveal: once the row enters the viewport we set visible
+    // and stop observing. This way the slide-in + CLEARED stamp play
+    // exactly once and the card STAYS in place when you scroll past it
+    // (or scroll back up).
     const io = new IntersectionObserver(
-      (entries) => entries.forEach((e) => { setVisible(e.isIntersecting); }),
+      (entries) => {
+        entries.forEach((e) => {
+          if (e.isIntersecting) {
+            setVisible(true);
+            io.disconnect();
+          }
+        });
+      },
       { threshold: 0.18, rootMargin: '0px 0px -10% 0px' },
     );
     io.observe(el);

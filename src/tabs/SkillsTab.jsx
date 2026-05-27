@@ -1,8 +1,17 @@
 /**
- * SKILLS tab — character STAT SHEET (v2).
- * - Player card with LV badge + idle-bob avatar + holo shimmer
- * - HP/MP-style stat bars: width animates AND number counts up
- * - Ability trees: stagger pop-in on mount, hover-flip rank badges
+ * SKILLS tab — character STAT SHEET (v3).
+ *
+ * LAYOUT:
+ *   ┌──────────────────────┬───────────────────────────┐
+ *   │  LEFT COLUMN         │  RIGHT COLUMN             │
+ *   │   • LARGE PFP        │   • SEGMENTED STAT BARS   │
+ *   │   • LV.25 badge      │     (rectangles fill L→R) │
+ *   │   • Name / class     │                           │
+ *   │   • PERKS (3 chips)  │                           │
+ *   │   • [ RESUME ]       │                           │
+ *   │   • [ GITHUB ]       │                           │
+ *   └──────────────────────┴───────────────────────────┘
+ *   ABILITY TREES (unchanged 2x2 grid below)
  */
 import { useEffect, useState } from 'react';
 import PixelIcon from '../components/PixelIcon.jsx';
@@ -63,6 +72,11 @@ const TREES = [
   },
 ];
 
+/* Number of segments in each rectangle stat bar. 20 chunks reads
+   clearly as retro pip-segments while still letting fine values
+   like 78 land on a believable position. */
+const STAT_SEGMENTS = 20;
+
 /* Animated number counter — counts from 0 → target over ~900ms */
 function useCountUp(target, delay = 100, duration = 900) {
   const [n, setN] = useState(0);
@@ -83,25 +97,49 @@ function useCountUp(target, delay = 100, duration = 900) {
   return n;
 }
 
-function StatBar({ label, value, color, icon, delay }) {
-  const [w, setW] = useState(0);
-  const num = useCountUp(value, delay);
+/**
+ * Animates the number of "lit" rectangle segments from 0 → target.
+ * Returns an integer count of segments currently lit, plus the
+ * animated numeric value for the readout.
+ *
+ * Each segment lights one at a time at a fixed cadence so the bar
+ * reads like a classic arcade meter "charging up" — chunk, chunk,
+ * chunk — instead of a smooth CSS transition.
+ */
+function useSegmentFill(value, delay = 100, perSegmentMs = 70) {
+  const target = Math.round((value / 100) * STAT_SEGMENTS);
+  const [lit, setLit] = useState(0);
+  // The number readout finishes counting up at the same moment the
+  // last segment lights so the two animations resolve together.
+  const totalDuration = target * perSegmentMs;
+  const num = useCountUp(value, delay, Math.max(600, totalDuration));
   useEffect(() => {
-    const t = setTimeout(() => setW(value), delay);
-    return () => clearTimeout(t);
-  }, [value, delay]);
+    setLit(0);
+    let timers = [];
+    for (let i = 1; i <= target; i++) {
+      timers.push(setTimeout(() => setLit(i), delay + i * perSegmentMs));
+    }
+    return () => timers.forEach(clearTimeout);
+  }, [target, delay, perSegmentMs]);
+  return { lit, num };
+}
+
+function StatBar({ label, value, color, icon, delay }) {
+  const { lit, num } = useSegmentFill(value, delay);
   return (
-    <div className="stat-bar pop-in" style={{ animationDelay: `${delay}ms` }}>
+    <div className="stat-bar pop-in" style={{ animationDelay: `${delay}ms`, '--bar-color': color }}>
       <div className="stat-bar-head">
         <PixelIcon name={icon} size={18} />
         <span className="stat-bar-label">{label}</span>
         <span className="stat-bar-val">{num}/100</span>
       </div>
-      <div className="stat-bar-track">
-        <div
-          className="stat-bar-fill"
-          style={{ width: `${w}%`, background: color }}
-        />
+      <div className="stat-bar-segments" role="progressbar" aria-valuenow={value} aria-valuemin={0} aria-valuemax={100}>
+        {Array.from({ length: STAT_SEGMENTS }).map((_, i) => (
+          <span
+            key={i}
+            className={`seg ${i < lit ? 'seg-lit' : ''}`}
+          />
+        ))}
       </div>
     </div>
   );
@@ -118,31 +156,72 @@ export default function SkillsTab() {
         <div className="subhead ps-subhead-blink">▸ PLAYER 1 — STATS</div>
       </header>
 
-      <div className="stat-sheet-top">
-        <div className="player-card">
-          <div className="player-avatar-wrap">
-            <img src="/rivaroni-pixelLogo.svg" alt="" className="player-avatar idle-bob" aria-hidden="true" />
-            <span className="lv-badge" aria-hidden="true">LV.25</span>
+      <div className="stat-sheet-top stat-sheet-top--split">
+        {/* ---- LEFT: large PFP fills the frame, LV badge sits on the
+                       bottom-right corner overlapping the photo,
+                       then name/class + perks ---- */}
+        <aside className="player-card player-card--tall">
+          <div className="player-avatar-wrap player-avatar-wrap--xl">
+            <img
+              src="/pfp.PNG"
+              alt="Michael Rivera"
+              className="player-avatar player-avatar--xl"
+            />
+            <span className="lv-badge lv-badge--corner" aria-hidden="true">LV.25</span>
           </div>
-          <div className="player-meta">
+
+          <div className="player-meta player-meta--stacked">
             <div className="player-name">MICHAEL RIVERA</div>
             <div className="player-class">CLASS — GAME DEVELOPER</div>
-            <div className="player-tags">
+
+            <div className="player-tags player-tags--vert">
               <span className="pop-in" style={{ animationDelay: '120ms' }}>
-                <PixelIcon name="heart" size={12}/> CS Grad
+                <PixelIcon name="star" size={12}/> 70K+ SUBSCRIBERS
               </span>
               <span className="pop-in" style={{ animationDelay: '220ms' }}>
-                <PixelIcon name="star" size={12}/> 70K+ subs
+                <PixelIcon name="heart" size={12}/> RECENT CS GRAD
               </span>
               <span className="pop-in" style={{ animationDelay: '320ms' }}>
-                <PixelIcon name="coin" size={12}/> 4 ships
+                <PixelIcon name="coin" size={12}/> 4 SHIPPED GAMES
               </span>
             </div>
           </div>
-        </div>
+        </aside>
 
-        <div className="stat-bars">
+        {/* ---- RIGHT: segmented retro stat bars + RESUME/GITHUB buttons ---- */}
+        <div className="stat-bars stat-bars--col">
           {STATS.map((s, i) => <StatBar key={s.label} {...s} delay={150 + i * 120} />)}
+
+          <div className="player-actions player-actions--row">
+            <a
+              className="retro-action retro-action--primary pop-in"
+              style={{ animationDelay: '720ms' }}
+              href="/Rivera, Michael - Resume.pdf"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <span className="retro-action-corner tl" aria-hidden="true" />
+              <span className="retro-action-corner tr" aria-hidden="true" />
+              <span className="retro-action-corner bl" aria-hidden="true" />
+              <span className="retro-action-corner br" aria-hidden="true" />
+              <span className="retro-action-label">RESUME</span>
+            </a>
+            <a
+              className="retro-action retro-action--secondary pop-in"
+              style={{ animationDelay: '820ms' }}
+              href="https://github.com/Rivaroni"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <span className="retro-action-corner tl" aria-hidden="true" />
+              <span className="retro-action-corner tr" aria-hidden="true" />
+              <span className="retro-action-corner bl" aria-hidden="true" />
+              <span className="retro-action-corner br" aria-hidden="true" />
+              <span className="retro-action-label">
+                <PixelIcon name="github" size={18}/> GITHUB
+              </span>
+            </a>
+          </div>
         </div>
       </div>
 

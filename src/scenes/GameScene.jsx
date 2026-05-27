@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, lazy, Suspense } from 'react';
-import ProjectsTab from '../tabs/ProjectsTab.jsx';
+import SkillsTab from '../tabs/SkillsTab.jsx';
 
-// PROJECTS is the default tab (activeIdx 1) so it ships in the GameScene
-// chunk. The other three tabs are pulled in on demand — most visitors
-// will look at projects first, and many won't click further at all.
-const SkillsTab     = lazy(() => import('../tabs/SkillsTab.jsx'));
+// SKILLS is the default landing tab (activeIdx 0) so it ships in the
+// GameScene chunk for an instant first paint. The other three tabs are
+// pulled in on demand the first time the user clicks them.
+const ProjectsTab   = lazy(() => import('../tabs/ProjectsTab.jsx'));
 const BackgroundTab = lazy(() => import('../tabs/BackgroundTab.jsx'));
 const ContactTab    = lazy(() => import('../tabs/ContactTab.jsx'));
 
@@ -27,7 +27,7 @@ const TABS = [
  *   Escape                   → return to title screen
  */
 export default function GameScene({ onExit }) {
-  const [activeIdx, setActiveIdx] = useState(1); // lead with PROJECTS — the strongest section
+  const [activeIdx, setActiveIdx] = useState(0); // lead with SKILLS — character sheet first
   // `pendingProjectCode` lets other tabs (BackgroundTab's clickable
   // flags, for instance) ask the PROJECTS tab to open a specific stage
   // when it mounts. The Projects tab reads it via the `initialOpenCode`
