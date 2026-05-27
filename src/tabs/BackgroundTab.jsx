@@ -21,9 +21,9 @@ const CHECKPOINTS = [
   { year: '2023',  title: 'WORLD 2 — WEB / 349',    note: 'CPSC 349 — final web project shipped',          cleared: true  },
   { year: '2024',  title: 'WORLD 2 — LEARNLOOP',    note: 'iOS app — Swift + Xcode',                       cleared: true,  projectCode: 'LRNL' },
   { year: '2024',  title: 'WORLD 2 BOSS — BEARWEAR',note: 'CPSC 362 Software Engineering team project',    cleared: true  },
-  { year: '2025',  title: 'WORLD 3 — GRAVEYARD',    note: 'Graveyard Shift · ★ 4.4',                       cleared: true,  projectCode: 'GHST' },
-  { year: '2025',  title: 'WORLD 3 BOSS — NEW LEAD',note: 'Animal Crossing: New Lead · ★ 5.0',             cleared: true,  projectCode: 'ACNL' },
-  { year: '2026',  title: 'FINAL EXAM',             note: 'B.S. Computer Science — graduated',             cleared: true  },
+  { year: '2024',  title: 'WORLD 3 — NEW LEAD',note: 'Animal Crossing: New Lead · ★ 5.0',             cleared: true,  projectCode: 'ACNL' },
+  { year: '2025',  title: 'WORLD 3 BOSS — GRAVEYARD',    note: 'Graveyard Shift · ★ 4.4',                       cleared: true,  projectCode: 'GHST' },
+  { year: '2025',  title: 'FINAL EXAM',             note: 'B.S. Computer Science — graduated',             cleared: true  },
   { year: 'NOW',   title: 'NEXT LEVEL — ???',       note: 'Looking for the right team. Hire me?',          cleared: false },
 ];
 

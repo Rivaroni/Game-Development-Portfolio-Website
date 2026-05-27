@@ -33,7 +33,7 @@ const TREES = [
       { name: 'C#',           rank: 'S', note: 'primary lang' },
       { name: 'Swift / Xcode',rank: 'A', note: 'iOS App Store' },
       { name: 'C++',          rank: 'B', note: '' },
-      { name: 'React / JS',   rank: 'A', note: 'this site' },
+      { name: 'React / JS',   rank: 'B', note: '' },
     ],
   },
   {
@@ -42,10 +42,10 @@ const TREES = [
     color: 'var(--brand-bright)',
     items: [
       { name: 'FPS mechanics',  rank: 'S', note: '4 titles' },
-      { name: 'Enemy AI',       rank: 'A', note: 'sound & sight' },
-      { name: 'Stealth systems',rank: 'A', note: 'Graveyard Shift' },
+      { name: 'Enemy AI',       rank: 'A', note: '3 titles' },
+      { name: 'Stealth systems',rank: 'A', note: '' },
       { name: 'Physics puzzles',rank: 'B', note: '' },
-      { name: 'Inventory / UI', rank: 'A', note: '' },
+      { name: 'Inventory / UI', rank: 'B', note: '' },
     ],
   },
   {
@@ -53,10 +53,10 @@ const TREES = [
     title: 'ART & VIDEO',
     color: 'var(--accent-pink)',
     items: [
-      { name: 'Blender',        rank: 'A', note: '3D for games' },
+      { name: 'Blender',        rank: 'A', note: '3D art' },
       { name: 'Aseprite',       rank: 'A', note: 'pixel art' },
       { name: 'Photoshop',      rank: 'A', note: 'thumbnails' },
-      { name: 'Final Cut Pro',  rank: 'S', note: 'all devlogs' },
+      { name: 'Final Cut Pro',  rank: 'S', note: 'devlogs' },
     ],
   },
   {
@@ -66,8 +66,8 @@ const TREES = [
     items: [
       { name: 'PC (Windows)',   rank: 'S', note: '4 games' },
       { name: 'macOS',          rank: 'S', note: '4 games' },
-      { name: 'iOS (App Store)',rank: 'A', note: 'LearnLoop' },
-      { name: 'Web / GH Pages', rank: 'A', note: '' },
+      { name: 'iOS (App Store)',rank: 'A', note: '3 games' },
+      { name: 'Web / GH Pages', rank: 'B', note: '' },
     ],
   },
 ];
