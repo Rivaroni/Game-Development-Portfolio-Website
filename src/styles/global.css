@@ -100,6 +100,14 @@ html, body, #root {
   font-size: 22px;
   line-height: 1.5;
   overflow: hidden;
+  /* Lock horizontal scrolling/swiping globally. On mobile, any element
+     that overflows horizontally would otherwise let the user swipe the
+     page sideways. Belt + braces with overscroll-behavior to also kill
+     rubber-band horizontal pull on iOS Safari. */
+  overflow-x: hidden;
+  overscroll-behavior-x: none;
+  /* Allow only vertical touch scrolling so swipes can't pan sideways. */
+  touch-action: pan-y;
   letter-spacing: 0.5px;
 }
 
@@ -800,9 +808,20 @@ body.cabinet-fullscreen .crt-overlay { display: none; }
 }
 .hud .hud-left  { display: flex; align-items: center; gap: 10px; flex: 1; }
 .hud .hud-mark  { color: var(--p8-pink); }
+.hud .hud-player { padding-left: 8px; }
+.hud .hud-credits { color: var(--accent-yellow); margin-right: 8px; }
 /* Right side leads with the score in white for visual weight, then
    eases into cornflower for the EXIT button via inheritance.        */
-.hud .hud-right { color: var(--hud-text-strong); flex: 1; text-align: right; }
+.hud .hud-right {
+  color: var(--hud-text-strong);
+  flex: 1;
+  text-align: right;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+.hud .hud-sep { color: var(--brand); opacity: 0.7; }
 .hud > div { min-width: 0; }
 /* Exit button — pink "abort" affordance, slightly brighter on hover.
    Picks up font-family + size from .hud so it visually belongs. */
@@ -922,6 +941,13 @@ body.cabinet-fullscreen .crt-overlay { display: none; }
     0 0 0 12px var(--p8-black);
   padding: clamp(20px, 3vw, 40px);
   overflow-y: auto;
+  /* Hard-lock horizontal scrolling on the panel. Any rogue wide child
+     (a long pre/code line, a chip strip, etc.) would otherwise create
+     a horizontal scroll axis and let the user swipe the panel sideways
+     on touch devices. */
+  overflow-x: hidden;
+  overscroll-behavior-x: none;
+  touch-action: pan-y;
   margin: 16px 12px 12px;
 }
 
@@ -1341,10 +1367,21 @@ body.cabinet-fullscreen .crt-overlay { display: none; }
   align-items: stretch;
 }
 @media (max-width: 1024px) {
-  .recruiter-note .rn-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  /* Use 6 underlying tracks so we can render "3 across" on row 1
+     (each stat spans 2) and center LOCATION + STATUS on row 2
+     (each spans 3, no leftover slot). */
+  .recruiter-note .rn-stats { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .recruiter-note .rn-stat { grid-column: span 2; }
+  .recruiter-note .rn-stat--location { grid-column: span 3; }
+  .recruiter-note .rn-stat--status   { grid-column: span 3; }
 }
 @media (max-width: 640px) {
   .recruiter-note .rn-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* Reset spans back to 1 cell for the 2-col mobile layout, then let
+     STATUS take the whole final row by itself. */
+  .recruiter-note .rn-stat,
+  .recruiter-note .rn-stat--location { grid-column: auto; }
+  .recruiter-note .rn-stat--status { grid-column: 1 / -1; }
 }
 .recruiter-note .rn-stat {
   display: flex;
@@ -1374,6 +1411,13 @@ body.cabinet-fullscreen .crt-overlay { display: none; }
 .recruiter-note .rn-v.ready {
   color: var(--accent-green);
   animation: ps-title-blink 1.6s steps(2, end) infinite;
+}
+/* STATUS — allow the "open to remote / relocation" line to wrap at the
+   narrower breakpoints where its column is shorter. The grid placement
+   itself (centering it in the partial last row) is handled by the
+   grid-column spans in the rn-stats media queries above. */
+@media (max-width: 1024px) {
+  .recruiter-note .rn-stat--status .rn-v { white-space: normal; }
 }
 
 /* =========================================================
@@ -3590,12 +3634,23 @@ body.cabinet-fullscreen .crt-overlay { display: none; }
 }
 .powerup-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
 .powerup-list li::before { content: '' !important; }
+/* Powerup row — grid layout so the rank badge sits on the LEFT and
+   the name + note stack vertically on the RIGHT:
+       ┌──────┬────────────────────────────┐
+       │      │  Unity (URP)               │   ← bold name = spotlight
+       │  S   │  4 shipped games           │   ← muted pixel subtitle
+       └──────┴────────────────────────────┘
+   The note is no longer a same-line right-aligned suffix — it's a
+   proper subtitle in a smaller pixel font under the skill it belongs
+   to, giving each skill name room to be the hero. */
 .powerup {
-  display: flex;
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  column-gap: 14px;
+  row-gap: 2px;
   align-items: center;
-  gap: 14px;
   padding: 10px 0;
-  font-size: clamp(20px, 1.8vw, 26px) !important;
 }
 .rank {
   display: inline-flex;
@@ -3608,19 +3663,53 @@ body.cabinet-fullscreen .crt-overlay { display: none; }
   flex-shrink: 0;
   border: 2px solid rgba(0,0,0,0.4);
   box-shadow: inset 0 -3px 0 rgba(0,0,0,0.25);
+  /* Span both rows so it sits vertically centered against the
+     name+note text block. */
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  align-self: center;
 }
 .rank-S { background: var(--accent-yellow); }
 .rank-A { background: var(--brand-bright); }
 .rank-B { background: var(--brand-deep); color: var(--text); }
-.powerup-name { flex: 1; color: var(--text); min-width: 0; }
-.powerup-note {
+.powerup-name {
+  grid-column: 2;
+  grid-row: 1;
+  color: var(--p8-white);
+  min-width: 0;
+  /* Skill name = the hero. Pixel display font, sized so it leads the
+     row without overpowering the card. Keep multi-word names on one
+     line — break at the space, not mid-word. */
   font-family: var(--font-pixel);
-  font-size: 15px;
-  color: var(--text-dim);
-  letter-spacing: 1px;
-  text-align: right;
-  flex-shrink: 0;
+  font-size: clamp(12px, 1.1vw, 15px);
+  line-height: 1.15;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  white-space: normal;
+  overflow-wrap: normal;
+  word-break: keep-all;
 }
+.powerup-note {
+  grid-column: 2;
+  grid-row: 2;
+  /* Body font (Monogram Extended) — smaller and lighter so it reads
+     as a caption, not a competing line. */
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--text-dim);
+  letter-spacing: 0.5px;
+  text-align: left;
+  line-height: 1.15;
+  opacity: 0.7;
+  text-transform: none;
+  margin-top: 2px;
+}
+/* When a skill has no note, drop the unused subtitle row so the
+   name vertically centers against the rank cleanly. */
+.powerup:not(:has(.powerup-note)) {
+  grid-template-rows: auto;
+}
+.powerup:not(:has(.powerup-note)) .powerup-name { grid-row: 1; }
 
 /* =========================================================
    WORLD MAP (Background)
@@ -4654,16 +4743,91 @@ body:not(.cabinet-fullscreen) canvas {
 @media (max-width: 720px) {
   html, body { font-size: 17px; }
 
-  /* HUD — keep on one line by trimming + centering */
+  /* HUD — arcade-style top status bar on mobile.
+     Use CSS grid for crisp 3-zone layout that doesn't depend on
+     inline text nodes lining up:
+
+       ┌──────────────────────┬─────────┐
+       │   1x MICHAEL-RIVERA  │  EXIT   │   row 1
+       ├──────────────────────┴─────────┤
+       │      HI-SCORE 99192000         │   row 2 (centered)
+       └────────────────────────────────┘
+
+     EXIT is a proper bordered pink pill in the top-right corner — the
+     same spot a real arcade cab's coin-return / abort button would
+     live — and big enough for a comfortable thumb tap. */
   .hud {
-    flex-direction: column;
+    /* Two-row HUD on mobile:
+         Row 1: [ 1x ]        MICHAEL-RIVERA        [ EXIT ]
+         Row 2:            HI-SCORE 99192000
+       Row 1 uses a 3-column grid so the credits, name, and EXIT pill
+       each occupy their own column. Name lives in the centered
+       column and is text-aligned center, so it stays visually
+       centered regardless of how wide the side columns get. */
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    grid-template-rows: auto auto;
     align-items: center;
-    gap: 4px;
-    text-align: center;
-    font-size: 9px;
-    letter-spacing: 0.5px;
+    column-gap: 8px;
+    row-gap: 6px;
+    font-size: 11px;
+    letter-spacing: 1px;
+    padding: 8px 10px;
   }
-  .hud > div { width: 100%; display: flex; justify-content: center; }
+  .hud .hud-player {
+    /* Let the inner credits + name spans participate directly in the
+       parent grid so each lands in its own column cell. */
+    display: contents;
+  }
+  .hud .hud-credits {
+    grid-column: 1;
+    grid-row: 1;
+    justify-self: start;
+    color: var(--accent-yellow);
+    font-size: 11px;
+    line-height: 1.1;
+  }
+  .hud .hud-name {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: center;
+    color: var(--hud-text);
+    font-size: 11px;
+    line-height: 1.1;
+    white-space: nowrap;
+  }
+
+  .hud .hud-right {
+    /* Score + sep + exit participate directly in the grid via
+       display:contents so each lands in its own cell. */
+    display: contents;
+  }
+  .hud .hud-score {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    text-align: center;
+    color: var(--hud-text-strong);
+    font-size: 12px;
+    letter-spacing: 1.5px;
+    white-space: nowrap;
+  }
+  /* Bullet separator only makes sense on the desktop one-line HUD —
+     hide it on mobile where score and EXIT live on different rows. */
+  .hud .hud-sep { display: none; }
+
+  .hud .hud-exit {
+    grid-column: 3;
+    grid-row: 1;
+    justify-self: end;
+    padding: 6px 10px;
+    border: 1px solid var(--p8-pink);
+    line-height: 1;
+    font-size: 10px;
+    letter-spacing: 1px;
+    white-space: nowrap;
+    background: rgba(255, 119, 168, 0.08);
+  }
+  .hud .hud-exit:active { background: rgba(255, 119, 168, 0.2); }
 
   /* Tab bar — clean 2x2 grid so mobile is symmetrical */
   .tab-bar {
@@ -4756,9 +4920,38 @@ body:not(.cabinet-fullscreen) canvas {
   .ability-tree { min-height: 100%; padding: 14px 12px; }
   .ability-head { font-size: 14px; letter-spacing: 3px; }
   .tree-title { font-size: 12px; letter-spacing: 1.5px; }
-  .powerup { font-size: 14px !important; padding: 5px 0; gap: 8px; }
+
+  /* Powerup row — name is the spotlight, note is a small muted
+     subtitle underneath. Tighter rank column at this width. */
+  .powerup {
+    grid-template-columns: 24px minmax(0, 1fr);
+    column-gap: 8px;
+    row-gap: 1px;
+    padding: 5px 0;
+  }
+  .powerup-name {
+    /* Pixel display font, prominent — the spotlight */
+    font-family: var(--font-pixel);
+    font-size: 10px;
+    line-height: 1.2;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--p8-white);
+    white-space: normal;
+    overflow-wrap: normal;
+    word-break: keep-all;
+  }
+  .powerup-note {
+    /* Body font, tiny caption */
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.3px;
+    line-height: 1.15;
+    opacity: 0.65;
+    text-transform: none;
+    white-space: normal;
+  }
   .rank { width: 24px; height: 24px; font-size: 12px; }
-  .powerup-note { font-size: 8px; letter-spacing: 0.5px; }
 
   /* Stat bar segments — keep them readable but slimmer so 20 columns
      fit even on ~360px viewports. */
@@ -4769,10 +4962,25 @@ body:not(.cabinet-fullscreen) canvas {
   .stat-bar { padding: 7px 8px; }
   .stat-bar-head { gap: 6px; margin-bottom: 5px; }
 
-  /* Action buttons stay SIDE-BY-SIDE on phones — just shrink type
-     and padding so both fit in the narrow stat-bars column. */
-  .player-actions--row { flex-direction: row; gap: 8px; }
-  .retro-action { font-size: 12px; padding: 12px 6px; letter-spacing: 2px; border-width: 2px; }
+  /* Action buttons — stack vertically on phones so neither RESUME nor
+     GITHUB gets clipped at the narrow column edge. Each button takes
+     the full width of the stat-bars column. */
+  .player-actions--row {
+    flex-direction: column;
+    gap: 8px;
+    align-items: stretch;
+  }
+  .player-actions--row .retro-action { width: 100%; }
+  .retro-action {
+    font-size: 12px;
+    padding: 12px 10px;
+    letter-spacing: 2px;
+    border-width: 2px;
+    /* Center the label cleanly and prevent the corner accents from
+       overlapping the text on narrow widths. */
+    text-align: center;
+    white-space: nowrap;
+  }
   .retro-action-corner { width: 4px; height: 4px; }
   .retro-action-corner.tl, .retro-action-corner.tr { top: 3px; }
   .retro-action-corner.bl, .retro-action-corner.br { bottom: 3px; }
@@ -4791,24 +4999,150 @@ body:not(.cabinet-fullscreen) canvas {
   .checkpoint .cp-marker { width: 40px; height: 40px; }
   .world-path { left: 22px; }
 
-  /* Contact — single-column, centered icons */
-  .comms-grid { grid-template-columns: 1fr; gap: 10px; }
-  .comms-card { padding: 14px; }
+  /* Contact — single-column, centered icons.
+     Mobile rules:
+     - Let the panel scroll vertically (cards + recruiter card don't fit
+       the viewport when stacked).
+     - Allow long handles/blurbs/lede to wrap instead of truncating.
+     - Shrink icon + paddings so cards don't blow past the viewport edge.
+     - Tighten the recruiter-note box-shadow frame so it doesn't cause
+       horizontal overflow on narrow screens. */
+  .comms-panel {
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+    gap: 10px;
+  }
+  .tab-panel:has(.comms-panel) { overflow: auto; }
+  .tab-panel > .tab-enter:has(.comms-panel),
+  .tab-panel > .tab-enter:has(.comms-panel) > .comms-panel {
+    height: auto;
+    min-height: 0;
+  }
+
+  .comms-grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+    flex: 0 0 auto;
+    align-content: start;
+  }
+  .comms-card { padding: 12px; gap: 10px; }
   .comms-icon { padding: 6px; }
+  .comms-icon .pixel-icon { width: 40px !important; height: 40px !important; }
+  .comms-label { font-size: 12px; letter-spacing: 1.5px; }
+  .comms-handle {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    word-break: break-word;
+    font-size: 14px;
+  }
+  .comms-blurb {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    font-size: 13px;
+  }
+  .comms-arrow { font-size: 20px; }
   .comms-head {
     flex-direction: column;
     align-items: center;
     gap: 4px;
     text-align: center;
   }
-  .contact-lede { text-align: center; }
+  .comms-head h2 { font-size: 20px; }
 
-  /* Title scene — proper vertical rhythm on mobile */
-  .title-scene { gap: 16px; }
-  .title-scene .nameplate { font-size: 36px; letter-spacing: 1px; }
-  .title-scene .skill-strip { gap: 6px; }
-  .title-scene .skill-strip span { padding: 4px 8px; font-size: 8px; }
-  .press-start { padding: 10px 16px; font-size: 14px; }
+  .contact-lede {
+    text-align: center;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    font-size: 14px;
+    padding: 0 4px;
+  }
+
+  /* Recruiter note — slim the chunky outer frame on small screens so it
+     doesn't push past the viewport, and let the STATUS value wrap. */
+  .recruiter-note {
+    padding: 8px 10px 10px;
+    margin: 4px 4px 4px;
+    box-shadow:
+      inset 0 0 0 1px var(--p8-black),
+      0 0 0 2px var(--p8-black),
+      0 0 0 3px var(--accent-yellow);
+  }
+  .recruiter-note .rn-head { flex-wrap: wrap; gap: 6px; }
+  .recruiter-note .label { font-size: 11px; letter-spacing: 1.5px; }
+  .recruiter-note .rn-v {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    font-size: 13px;
+  }
+  .recruiter-note .rn-k { font-size: 10px; letter-spacing: 1px; }
+
+  /* Title scene — proper vertical rhythm + sizing on mobile.
+     Use vmin so type/spacing scale with the smaller dimension on any
+     phone ratio (narrow portrait, ultrawide foldable, etc.) instead
+     of overflowing or shrinking inconsistently. */
+  .title-scene {
+    gap: clamp(10px, 2.6vh, 22px);
+    padding: 0 !important;
+    justify-content: center;
+  }
+  .title-scene .nameplate {
+    /* vw-based so the nameplate is gated by HORIZONTAL space — what
+       actually matters for "MICHAEL RIVERA" not overflowing the
+       brand-blue border. 9vw lets ~7 characters of pixel type fit on
+       a phone screen with comfortable margin. */
+    font-size: clamp(28px, 11vw, 60px);
+    letter-spacing: 1px;
+    padding: 0 10px;
+    /* Trim the chunky 8px black drop shadow on mobile so the
+       nameplate doesn't look like it has a comet trail behind it. */
+    text-shadow:
+      3px 0 0 var(--p8-black),
+     -3px 0 0 var(--p8-black),
+      0 3px 0 var(--p8-black),
+      0 -3px 0 var(--p8-black),
+      3px 3px 0 var(--brand-deep);
+  }
+  .title-scene .subtitle {
+    font-size: clamp(10px, 2.6vmin, 14px);
+    letter-spacing: 2px;
+    padding: 6px 12px;
+  }
+  .title-scene .skill-strip {
+    gap: 5px;
+    padding: 0 8px;
+    max-width: 100%;
+  }
+  .title-scene .skill-strip span {
+    padding: 4px 7px;
+    font-size: clamp(7px, 2vmin, 10px);
+    letter-spacing: 1px;
+  }
+  .title-scene .press-start {
+    margin-top: 12px;
+    padding: 11px 22px;
+    font-size: clamp(13px, 3.4vmin, 17px);
+    letter-spacing: 1.5px;
+  }
+  .title-scene .hint {
+    font-size: clamp(9px, 2vmin, 12px);
+    letter-spacing: 1.5px;
+  }
+
+  /* Round-corner cleanup — the CRT host is sized for a 1280x800
+     horizontal panel, so its 90/70 px corner ellipse looks oblong on
+     a tall narrow phone. Tighten the radius proportionally + clip the
+     decorative inner border to the same shape so nothing pokes past
+     the rounded glass. */
+  .cabinet-screen-host { border-radius: 36px / 36px; }
+  .title-scene::before {
+    inset: 4px;
+    border-radius: 32px / 32px;
+  }
 
   /* Mute toggle — square icon button, slightly smaller on phones.
      22x22 to match the fullscreen pill's height. The PixelIcon
@@ -5166,7 +5500,17 @@ body:not(.cabinet-fullscreen) canvas {
   .stage-marquee .big-num { font-size: 18px; }
   .stage-row { padding: 10px 12px; font-size: 10px; }
   .stage-row .stage-title { font-size: 15px; }
-  .title-scene .nameplate { font-size: 28px; }
+  /* Nameplate sizing is handled by the vmin clamp() above so it scales
+     with the smaller viewport dimension on tall narrow phones; no
+     fixed override here. */
+
+  /* Even tighter corner radius on small phones — the CRT host's
+     90/70 desktop ellipse looks comically large at this width. */
+  .cabinet-screen-host { border-radius: 28px / 28px; }
+  .title-scene::before {
+    inset: 3px;
+    border-radius: 25px / 25px;
+  }
 }
 
 /* =========================================================

@@ -83,8 +83,6 @@ export default function TitleScene({ onStart }) {
       >
         ▶ PRESS START
       </button>
-
-      <div className="hint fade-in-late">ENTER / SPACE / CLICK</div>
     </div>
   );
 }

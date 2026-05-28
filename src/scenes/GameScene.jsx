@@ -146,16 +146,20 @@ export default function GameScene({ onExit }) {
   return (
     <div className="screen game-scene" role="region" aria-label="Portfolio menu">
       <div className="hud">
-        <div> &nbsp; 1x &nbsp; MICHAEL-RIVERA</div>
+        <div className="hud-player">
+          <span className="hud-credits">1x</span>
+          <span className="hud-name">MICHAEL-RIVERA</span>
+        </div>
         <div className="hud-right">
-          HI-SCORE 99192000 &nbsp; • &nbsp;
+          <span className="hud-score">HI-SCORE 99192000</span>
+          <span className="hud-sep" aria-hidden="true">•</span>
           <button
             onClick={onExit}
             className="hud-exit"
             aria-label="Return to title screen"
+            type="button"
           >
-            [ESC] EXIT
-            &nbsp;
+            EXIT
           </button>
         </div>
       </div>

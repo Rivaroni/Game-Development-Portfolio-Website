@@ -35,23 +35,69 @@ function useReveal() {
     if (!el) return;
     // If IO unavailable, just show.
     if (typeof IntersectionObserver === 'undefined') { setVisible(true); return; }
-    // One-shot reveal: once the row enters the viewport we set visible
-    // and stop observing. This way the slide-in + CLEARED stamp play
-    // exactly once and the card STAYS in place when you scroll past it
-    // (or scroll back up).
+
+    // Find the nearest scrollable ancestor — usually .tab-panel. We
+    // observe against that container instead of the default viewport
+    // because:
+    //   1. The tab-panel itself is the scroll container (overflow-y:
+    //      auto), not the page.
+    //   2. When this UI is mounted inside the arcade-cabinet 3D view,
+    //      the panel sits inside a CSS-transformed parent. IO against
+    //      the viewport doesn't fire reliably in that case, which made
+    //      the animations never play on the cabinet view (the user-
+    //      reported "blank background tab on mobile" symptom).
+    const findScrollRoot = (node) => {
+      let p = node?.parentElement;
+      while (p && p !== document.body) {
+        const s = getComputedStyle(p);
+        if (/(auto|scroll|overlay)/.test(s.overflowY) ||
+            /(auto|scroll|overlay)/.test(s.overflow)) {
+          return p;
+        }
+        p = p.parentElement;
+      }
+      return null;
+    };
+    const root = findScrollRoot(el);
+
+    let revealed = false;
+    const show = () => {
+      if (revealed) return;
+      revealed = true;
+      setVisible(true);
+    };
+
     const io = new IntersectionObserver(
       (entries) => {
         entries.forEach((e) => {
-          if (e.isIntersecting) {
-            setVisible(true);
-            io.disconnect();
-          }
+          if (e.isIntersecting) { show(); io.disconnect(); }
         });
       },
-      { threshold: 0.18, rootMargin: '0px 0px -10% 0px' },
+      { root, threshold: 0.18, rootMargin: '0px 0px -10% 0px' },
     );
     io.observe(el);
-    return () => io.disconnect();
+
+    // Safety net: if IO never fires within 1.2s (e.g. element is
+    // already on-screen at mount, or running inside a transformed
+    // container that confuses IO), reveal anyway so the animation
+    // still plays.
+    const fallback = setTimeout(() => {
+      if (revealed) return;
+      // Manually check geometry against the scroll root / viewport.
+      // If the element overlaps the visible area at all, reveal.
+      const rect = el.getBoundingClientRect();
+      const rootRect = root
+        ? root.getBoundingClientRect()
+        : { top: 0, left: 0, bottom: window.innerHeight, right: window.innerWidth };
+      const overlaps =
+        rect.bottom > rootRect.top &&
+        rect.top    < rootRect.bottom &&
+        rect.right  > rootRect.left &&
+        rect.left   < rootRect.right;
+      if (overlaps) { show(); io.disconnect(); }
+    }, 1200);
+
+    return () => { clearTimeout(fallback); io.disconnect(); };
   }, []);
   return [ref, visible];
 }

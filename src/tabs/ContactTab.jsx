@@ -127,8 +127,8 @@ export default function ContactTab() {
           <span className="rn-stat"><span className="rn-k">CLASS</span><span className="rn-v">CS Grad · Game Dev</span></span>
           <span className="rn-stat"><span className="rn-k">SHIPPED</span><span className="rn-v">4 PC/Mac · 1 iOS</span></span>
           <span className="rn-stat"><span className="rn-k">AUDIENCE</span><span className="rn-v">70K+ subs</span></span>
-          <span className="rn-stat"><span className="rn-k">LOCATION</span><span className="rn-v">California</span></span>
-          <span className="rn-stat"><span className="rn-k">STATUS</span><span className="rn-v ready">▸ open to remote / relocation</span></span>
+          <span className="rn-stat rn-stat--location"><span className="rn-k">LOCATION</span><span className="rn-v">California</span></span>
+          <span className="rn-stat rn-stat--status"><span className="rn-k">STATUS</span><span className="rn-v ready">▸ open to remote / relocation</span></span>
         </div>
       </div>
     </div>
