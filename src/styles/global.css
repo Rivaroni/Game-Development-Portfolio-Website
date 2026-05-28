@@ -3349,9 +3349,10 @@ body.cabinet-fullscreen .crt-overlay { display: none; }
   min-width: 0;
 }
 /* Chunky arcade buttons — clearly clickable but calm at rest. No
-   idle pulse, no glow halo; just a clean 3D pixel-key effect with
-   a small lift on hover. Two color variants (yellow / bright blue)
-   so RESUME and GITHUB read as distinct CTAs. */
+   idle pulse, no glow halo, no washed-out white rim; just a clean
+   2D pixel-key with a single hard drop shadow underneath. Two
+   color variants (yellow / bright blue) so RESUME and GITHUB
+   read as distinct CTAs. */
 .retro-action {
   position: relative;
   display: block;
@@ -3363,15 +3364,15 @@ body.cabinet-fullscreen .crt-overlay { display: none; }
   color: var(--bg-0);
   background: var(--accent-yellow);
   padding: 11px 12px;
+  /* Override the global `a` dotted underline so the buttons don't
+     pick up a stray border on the bottom. */
   border: 3px solid var(--bg-0);
-  /* 3D pixel-key effect: bright inner bevel on top, dark inner
-     bevel on bottom, then a hard drop shadow underneath so the
-     button reads as a physical key resting on the panel. No outer
-     glow — the bevel + shadow alone carry the clickable feel. */
-  box-shadow:
-    inset  3px  3px 0 rgba(255,255,255,0.45),
-    inset -3px -3px 0 rgba(0,0,0,0.35),
-    0 5px 0 0 var(--brand-deep);
+  border-bottom: 3px solid var(--bg-0);
+  /* Flat pixel-key: a single hard drop shadow underneath, no inset
+     bevels (the bright inner highlight was reading as a glow on the
+     yellow/light-blue fills). The black border + offset shadow are
+     enough to make the button feel physical. */
+  box-shadow: 0 5px 0 0 var(--bg-0);
   transition:
     transform 80ms steps(2, end),
     box-shadow 80ms steps(2, end),
@@ -3391,29 +3392,36 @@ body.cabinet-fullscreen .crt-overlay { display: none; }
 
 .retro-action:hover,
 .retro-action:focus-visible {
-  /* Gentle 2px lift + small fill brightness bump. No outer halo. */
-  transform: translateY(-2px);
+  /* On hover: bigger lift, deeper hard shadow, and a crisp white
+     inner outline so it's unmistakably clear the button is hot.
+     We override the global `a:hover` color shift (which would turn
+     the label yellow and look like a glow) by pinning color back
+     to --bg-0. */
+  transform: translateY(-4px);
   box-shadow:
-    inset  3px  3px 0 rgba(255,255,255,0.55),
-    inset -3px -3px 0 rgba(0,0,0,0.35),
-    0 7px 0 0 var(--brand-deep);
+    inset 0 0 0 2px #fff,
+    0 9px 0 0 var(--bg-0);
+  color: var(--bg-0);
+  border-color: var(--bg-0);
   outline: none;
 }
+/* Keep base fills the same on hover so the buttons don't visibly
+   shift hue — feedback comes from the lift, the deeper shadow,
+   and the inset white outline above. */
 .retro-action--primary:hover,
 .retro-action--primary:focus-visible {
-  background: #fde17a;
+  background: var(--accent-yellow);
+  color: var(--bg-0);
 }
 .retro-action--secondary:hover,
 .retro-action--secondary:focus-visible {
-  background: #c9def8;
+  background: var(--brand-bright);
+  color: var(--bg-0);
 }
 .retro-action:active {
   /* Press down — shadow collapses */
-  transform: translateY(2px);
-  box-shadow:
-    inset  3px  3px 0 rgba(0,0,0,0.35),
-    inset -3px -3px 0 rgba(255,255,255,0.25),
-    0 0 0 0 var(--brand-deep);
+  transform: translateY(5px);
+  box-shadow: 0 0 0 0 var(--bg-0);
 }
 .retro-action-label {
   display: inline-flex;
@@ -3422,8 +3430,6 @@ body.cabinet-fullscreen .crt-overlay { display: none; }
   gap: 8px;
   position: relative;
   z-index: 1;
-  /* Tiny pixel text shadow makes the label pop on the bright fill */
-  text-shadow: 1px 1px 0 rgba(255,255,255,0.4);
 }
 /* Tiny 4-corner pips so the buttons read as old arcade UI tiles. */
 .retro-action-corner {
@@ -4099,35 +4105,27 @@ body.cabinet-fullscreen .crt-overlay { display: none; }
   position: fixed;
   top: 12px;
   right: 12px;
-  z-index: 50;
-  font-family: var(--font-pixel);
-  font-size: 10px;
-  /* line-height:1 eliminates baseline drift from fallback fonts —
-     the "⛶" glyph in FULLSCREEN isn't in Press Start 2P, so the
-     browser falls back to a different font whose ascent is taller,
-     which pushes the inline-flex centerline up. Pinning line-height
-     to the font size on BOTH pills forces identical line-box height
-     regardless of what glyph each contains. */
+  /* Sit above the body-level fullscreen overlay (z-index 1000) so the
+     SFX pill stays clickable even in fullscreen view. */
+  z-index: 1100;
   line-height: 1;
   color: var(--text-dim);
   border: 2px solid var(--panel-border);
-  padding: 6px 8px;
   background: var(--bg-1);
-  /* Fixed width so the SFX pill matches the FULLSCREEN pill exactly,
-     regardless of whether SFX shows "OFF" or "ON" and regardless of
-     the wider "⛶" glyph in the fullscreen label. Width is set to
-     fit "⛶ FULLSCREEN" on a single line at the Press Start 2P pixel
-     font (every glyph ≈ 10px at font-size 10px). */
-  width: 160px;
+  /* Square icon button — just shows a speaker / muted-speaker glyph
+     instead of a long "SFX: OFF" / "SFX: ON" label. Height matches
+     the FULLSCREEN pill so the two sit as a matched pair. */
+  width: 28px;
   height: 28px;
-  text-align: center;
+  padding: 0;
   box-sizing: border-box;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  white-space: nowrap;
+  cursor: pointer;
 }
-.mute-toggle:hover { color: var(--accent-yellow); border-color: var(--accent-yellow); }
+.mute-toggle:hover { border-color: var(--accent-yellow); }
+.mute-toggle:hover .pixel-icon { filter: brightness(1.2); }
 
 /* =========================================================
    Fullscreen toggle — sits just LEFT of the SFX toggle so the
@@ -4136,10 +4134,10 @@ body.cabinet-fullscreen .crt-overlay { display: none; }
 .fullscreen-toggle {
   position: fixed;
   top: 12px;
-  /* The SFX pill has a fixed 160px width and sits at right: 12px, so
-     its left edge is at 172px from the right. Park this pill's right
-     edge at 180px so there's an 8px gap between the two. */
-  right: 180px;
+  /* The SFX icon button is a 28px square at right: 12px (left edge at
+     40px from the right). Park this pill's right edge at 48px so
+     there's an 8px gap between the two. */
+  right: 48px;
   z-index: 50;
   font-family: var(--font-pixel);
   font-size: 10px;
@@ -4166,16 +4164,22 @@ body.cabinet-fullscreen .crt-overlay { display: none; }
   justify-content: center;
   white-space: nowrap;
 }
-/* The ⛶ glyph isn't in Press Start 2P; the browser substitutes
-   another font and that font's natural ascent makes the glyph render
-   noticeably above the text's optical center. We wrap the icon in
-   .fs-icon and pull it down by 1px so the icon's optical center
-   matches the pixel font's. */
+/* Inline pixel-art "expand" icon. Sized 10x10 to match the cap-height
+   of Press Start 2P at font-size:10px so the icon and the word
+   FULLSCREEN sit on exactly the same optical line. vertical-align
+   pegs it to the text baseline; the small translateY nudges the
+   icon into perfect optical centering with the pixel glyphs. */
 .fullscreen-toggle .fs-icon {
   display: inline-block;
-  line-height: 1;
-  margin-right: 4px;
-  transform: translateY(1px);
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  vertical-align: middle;
+  /* Press Start 2P sits slightly below the center of its line box —
+     pulling the icon up 1px aligns it with the visual middle of the
+     "FULLSCREEN" caps next to it. */
+  transform: translateY(-1px);
+  flex-shrink: 0;
 }
 .fullscreen-toggle:hover { color: var(--accent-yellow); border-color: var(--accent-yellow); }
 /* In fullscreen the button is unmounted entirely (App.jsx) — the
@@ -4789,9 +4793,13 @@ body:not(.cabinet-fullscreen) canvas {
   .title-scene .skill-strip span { padding: 4px 8px; font-size: 8px; }
   .press-start { padding: 10px 16px; font-size: 14px; }
 
-  /* Mute toggle — smaller so it doesn't crowd HUD */
-  .mute-toggle { top: 6px; right: 6px; font-size: 8px; line-height: 1; padding: 4px 6px; width: 124px; height: 22px; white-space: nowrap; }
-  .fullscreen-toggle { top: 6px; right: 136px; font-size: 8px; line-height: 1; padding: 4px 6px; width: 124px; height: 22px; white-space: nowrap; }
+  /* Mute toggle — square icon button, slightly smaller on phones.
+     22x22 to match the fullscreen pill's height. The PixelIcon
+     inside is forced to 14x14 so it fits with comfortable padding. */
+  .mute-toggle { top: 6px; right: 6px; padding: 0; width: 22px; height: 22px; }
+  .mute-toggle .pixel-icon { width: 14px; height: 14px; }
+  /* Fullscreen pill: 6px (gap to edge) + 22px (mute width) + 8px (gap) = 36px */
+  .fullscreen-toggle { top: 6px; right: 36px; font-size: 8px; line-height: 1; padding: 4px 6px; width: 124px; height: 22px; white-space: nowrap; }
 }
 
 /* =========================================================

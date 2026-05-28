@@ -212,6 +212,47 @@ const ICONS = {
     [10, 3, 2, 2, '#FFFFFF'],
     [8, 5, 2, 2, '#FFFFFF'],
   ],
+
+  // 🔊 SPEAKER — square speaker body on the left, sound waves on the right.
+  // Used on the SFX toggle when sound is ON.
+  speaker: [
+    // speaker box (left, small)
+    [2, 6, 2, 4, '#B4D0F0'],
+    // speaker cone (trapezoid expanding to the right)
+    [4, 5, 1, 6, '#B4D0F0'],
+    [5, 4, 1, 8, '#B4D0F0'],
+    [6, 3, 1, 10, '#B4D0F0'],
+    // cone shadow side for depth
+    [6, 11, 1, 1, '#5B7FB0'],
+    [5, 11, 1, 1, '#5B7FB0'],
+    [4, 9, 1, 1, '#5B7FB0'],
+    // sound waves — three arcs of increasing size
+    [9, 6, 1, 4, '#B4D0F0'],
+    [11, 4, 1, 8, '#B4D0F0'],
+    [13, 2, 1, 12, '#B4D0F0'],
+  ],
+
+  // 🔇 SPEAKER MUTED — same speaker body, with a red X over the waves.
+  // Used on the SFX toggle when sound is OFF.
+  'speaker-muted': [
+    // speaker box (left, small)
+    [2, 6, 2, 4, '#B4D0F0'],
+    // speaker cone (trapezoid expanding to the right)
+    [4, 5, 1, 6, '#B4D0F0'],
+    [5, 4, 1, 8, '#B4D0F0'],
+    [6, 3, 1, 10, '#B4D0F0'],
+    // cone shadow side for depth
+    [6, 11, 1, 1, '#5B7FB0'],
+    [5, 11, 1, 1, '#5B7FB0'],
+    [4, 9, 1, 1, '#5B7FB0'],
+    // red X over the wave area (two diagonals, 2px thick)
+    [9, 4, 1, 1, '#E94B4B'], [10, 5, 1, 1, '#E94B4B'],
+    [11, 6, 1, 1, '#E94B4B'], [12, 7, 1, 1, '#E94B4B'],
+    [13, 8, 1, 1, '#E94B4B'], [14, 9, 1, 1, '#E94B4B'],
+    [9, 9, 1, 1, '#E94B4B'], [10, 8, 1, 1, '#E94B4B'],
+    [11, 7, 1, 1, '#E94B4B'], [12, 6, 1, 1, '#E94B4B'],
+    [13, 5, 1, 1, '#E94B4B'], [14, 4, 1, 1, '#E94B4B'],
+  ],
 };
 
 export default function PixelIcon({ name, size = 32, className = '', style = {} }) {

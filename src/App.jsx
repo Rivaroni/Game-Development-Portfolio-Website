@@ -5,6 +5,7 @@ import TitleScene from './scenes/TitleScene.jsx';
 import CRTOverlay from './components/CRTOverlay.jsx';
 import SceneTransition from './components/SceneTransition.jsx';
 import ArcadeCabinet from './components/ArcadeCabinet.jsx';
+import PixelIcon from './components/PixelIcon.jsx';
 
 // GameScene only renders after the user advances past the title screen,
 // so its code (tabs, portfolio content) is fetched in the background
@@ -210,8 +211,9 @@ export default function App() {
         onClick={() => setMuted((m) => !m)}
         aria-pressed={muted}
         aria-label={muted ? 'Unmute sound effects' : 'Mute sound effects'}
+        title={muted ? 'Sound: muted' : 'Sound: on'}
       >
-        SFX: {muted ? 'OFF' : 'ON'}
+        <PixelIcon name={muted ? 'speaker-muted' : 'speaker'} size={20} />
       </button>
 
       {/* Fullscreen toggle is hidden while already in fullscreen — the
@@ -224,12 +226,41 @@ export default function App() {
           aria-pressed={false}
           aria-label="Enter fullscreen view"
         >
-          {/* The ⛶ glyph isn't in Press Start 2P and renders from a
-              fallback font with a taller ascent. Wrapping it in a
-              span lets CSS pin its own line-height and nudge it down
-              optically so the icon and the FULLSCREEN word share the
-              same visual centerline. */}
-          <span className="fs-icon" aria-hidden="true">⛶</span>FULLSCREEN
+          {/* Hand-drawn pixel-art "expand to fullscreen" icon as inline
+              SVG. We avoid the Unicode ⛶ glyph because it isn't in
+              Press Start 2P — the browser substitutes another font
+              whose metrics are slightly smaller and baseline-shifted
+              from the surrounding pixel text, which makes the glyph
+              look off next to the word FULLSCREEN. A tiny SVG sized
+              to match the font's cap height (~10px) sits cleanly on
+              the same optical line. */}
+          <svg
+            className="fs-icon"
+            viewBox="0 0 10 10"
+            width="10"
+            height="10"
+            aria-hidden="true"
+            shapeRendering="crispEdges"
+            focusable="false"
+          >
+            {/* Four L-shaped corner brackets — classic "expand" affordance.
+                Rendered as filled 1px rects so it stays crisp on the CRT. */}
+            <g fill="currentColor">
+              {/* top-left corner */}
+              <rect x="0" y="0" width="4" height="1" />
+              <rect x="0" y="0" width="1" height="4" />
+              {/* top-right corner */}
+              <rect x="6" y="0" width="4" height="1" />
+              <rect x="9" y="0" width="1" height="4" />
+              {/* bottom-left corner */}
+              <rect x="0" y="9" width="4" height="1" />
+              <rect x="0" y="6" width="1" height="4" />
+              {/* bottom-right corner */}
+              <rect x="6" y="9" width="4" height="1" />
+              <rect x="9" y="6" width="1" height="4" />
+            </g>
+          </svg>
+          FULLSCREEN
         </button>
       )}
 
