@@ -4102,10 +4102,30 @@ body.cabinet-fullscreen .crt-overlay { display: none; }
   z-index: 50;
   font-family: var(--font-pixel);
   font-size: 10px;
+  /* line-height:1 eliminates baseline drift from fallback fonts —
+     the "⛶" glyph in FULLSCREEN isn't in Press Start 2P, so the
+     browser falls back to a different font whose ascent is taller,
+     which pushes the inline-flex centerline up. Pinning line-height
+     to the font size on BOTH pills forces identical line-box height
+     regardless of what glyph each contains. */
+  line-height: 1;
   color: var(--text-dim);
   border: 2px solid var(--panel-border);
   padding: 6px 8px;
   background: var(--bg-1);
+  /* Fixed width so the SFX pill matches the FULLSCREEN pill exactly,
+     regardless of whether SFX shows "OFF" or "ON" and regardless of
+     the wider "⛶" glyph in the fullscreen label. Width is set to
+     fit "⛶ FULLSCREEN" on a single line at the Press Start 2P pixel
+     font (every glyph ≈ 10px at font-size 10px). */
+  width: 160px;
+  height: 28px;
+  text-align: center;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
 }
 .mute-toggle:hover { color: var(--accent-yellow); border-color: var(--accent-yellow); }
 
@@ -4116,26 +4136,50 @@ body.cabinet-fullscreen .crt-overlay { display: none; }
 .fullscreen-toggle {
   position: fixed;
   top: 12px;
-  /* SFX toggle is ~62–80px wide depending on label state; offset
-     the fullscreen pill a hair further left with a healthy gap so
-     they never collide as text widths change. */
-  right: 96px;
+  /* The SFX pill has a fixed 160px width and sits at right: 12px, so
+     its left edge is at 172px from the right. Park this pill's right
+     edge at 180px so there's an 8px gap between the two. */
+  right: 180px;
   z-index: 50;
   font-family: var(--font-pixel);
   font-size: 10px;
+  /* See .mute-toggle for why line-height:1 — keeps both pills'
+     inline-flex line boxes the same height so the SFX label and
+     FULLSCREEN label sit on the exact same baseline. */
+  line-height: 1;
   color: var(--text-dim);
   border: 2px solid var(--panel-border);
   padding: 6px 8px;
   background: var(--bg-1);
   cursor: pointer;
+  /* Fixed width + height, matching .mute-toggle exactly so the two
+     pills render as an identical-size matched pair. Wide enough to
+     fit "⛶ FULLSCREEN" on a single line at Press Start 2P pixel font.
+     white-space:nowrap prevents the glyph from wrapping above the
+     word if the box ever gets squeezed. */
+  width: 160px;
+  height: 28px;
+  text-align: center;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+}
+/* The ⛶ glyph isn't in Press Start 2P; the browser substitutes
+   another font and that font's natural ascent makes the glyph render
+   noticeably above the text's optical center. We wrap the icon in
+   .fs-icon and pull it down by 1px so the icon's optical center
+   matches the pixel font's. */
+.fullscreen-toggle .fs-icon {
+  display: inline-block;
+  line-height: 1;
+  margin-right: 4px;
+  transform: translateY(1px);
 }
 .fullscreen-toggle:hover { color: var(--accent-yellow); border-color: var(--accent-yellow); }
-/* When already fullscreen, brighten the pill so the "exit" affordance is obvious */
-body.cabinet-fullscreen .fullscreen-toggle {
-  color: var(--accent-yellow);
-  border-color: var(--accent-yellow);
-  z-index: 1001; /* above the fullscreen host so we can still click it */
-}
+/* In fullscreen the button is unmounted entirely (App.jsx) — the
+   on-screen [ESC] EXIT hint in the HUD covers the exit affordance. */
 
 /* =========================================================
    Fullscreen CRT takeover
@@ -4746,8 +4790,8 @@ body:not(.cabinet-fullscreen) canvas {
   .press-start { padding: 10px 16px; font-size: 14px; }
 
   /* Mute toggle — smaller so it doesn't crowd HUD */
-  .mute-toggle { top: 6px; right: 6px; font-size: 8px; padding: 4px 6px; }
-  .fullscreen-toggle { top: 6px; right: 70px; font-size: 8px; padding: 4px 6px; }
+  .mute-toggle { top: 6px; right: 6px; font-size: 8px; line-height: 1; padding: 4px 6px; width: 124px; height: 22px; white-space: nowrap; }
+  .fullscreen-toggle { top: 6px; right: 136px; font-size: 8px; line-height: 1; padding: 4px 6px; width: 124px; height: 22px; white-space: nowrap; }
 }
 
 /* =========================================================
@@ -5162,8 +5206,12 @@ html, body, #root {
   mix-blend-mode: multiply;
   z-index: 5;
 }
-/* Glass highlight reflection across the top of the screen */
-.cabinet-screen-host > .glass-sheen {
+/* Glass highlight reflection across the top of the screen.
+   .cabinet-glass-sheen is the cabinet's sibling-version of the
+   sheen (host has no React children to avoid reconciler conflicts
+   with the imperatively-appended scene stage). */
+.cabinet-screen-host > .glass-sheen,
+.cabinet-glass-sheen {
   position: absolute;
   inset: 0;
   pointer-events: none;

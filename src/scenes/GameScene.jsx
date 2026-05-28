@@ -27,6 +27,13 @@ const TABS = [
  *   Escape                   → return to title screen
  */
 export default function GameScene({ onExit }) {
+  // GameScene is rendered exactly ONCE at the App level and portaled
+  // between the cabinet's CRT host and the fullscreen overlay host
+  // (see App.jsx). Because the React tree never unmounts when the
+  // user toggles fullscreen, all local state — current tab, pending
+  // project, ProjectsTab's cursor position, modal open/close — is
+  // preserved automatically. DOM scroll positions on .tab-panel are
+  // also preserved because the actual DOM node is moved, not recreated.
   const [activeIdx, setActiveIdx] = useState(0); // lead with SKILLS — character sheet first
   // `pendingProjectCode` lets other tabs (BackgroundTab's clickable
   // flags, for instance) ask the PROJECTS tab to open a specific stage

@@ -776,7 +776,7 @@ function RoundButton({ position, rotation = [0, 0, 0], color, onPress, triggerKe
 }
 
 /* ---------- CRT screen surface with embedded React DOM ---------- */
-function CRTScreen({ width, height, position, children, fullscreen = false }) {
+function CRTScreen({ width, height, position, onHostMount, fullscreen = false }) {
   const scaleX = width  / DIM.screenPx.w;
   const scaleY = height / DIM.screenPx.h;
 
@@ -806,18 +806,18 @@ function CRTScreen({ width, height, position, children, fullscreen = false }) {
         }}
         zIndexRange={[10, 10]}
       >
-        <div className="cabinet-screen-host">
-          {/* App owns the swap between embedded-in-cabinet and
-              body-level-overlay rendering. While the camera dollies
-              toward the screen, App keeps passing the scenes here so
-              the user actually SEES content getting closer; once the
-              overlay becomes visible (after the dolly arrives), App
-              swaps these children for an empty <div /> and the
-              overlay takes over. No opacity fade needed here — the
-              body-level overlay covers the canvas when it's visible. */}
-          {children}
-          <div className="glass-sheen" />
-        </div>
+        {/* App.jsx imperatively appendChild()s the persistent stage
+            div into this host (the stage holds the active scene's
+            React tree). We render NO React children inside the host
+            itself — that way React's reconciler never tries to
+            remove our appended node. The glass-sheen overlay is a
+            sibling, not a child, so it can't trigger any child-diff
+            churn on the host either. */}
+        <div
+          className="cabinet-screen-host"
+          ref={(el) => onHostMount && onHostMount(el)}
+        />
+        <div className="glass-sheen cabinet-glass-sheen" />
       </Html>
 
       {/* Subtle blue tint */}
@@ -1506,7 +1506,7 @@ function SideChaseLights({ edgePoints, sideRimX }) {
 }
 
 /* ---------- Cabinet geometry ---------- */
-function Cabinet({ children, onButton, fullscreen = false }) {
+function Cabinet({ onButton, onScreenHostMount, fullscreen = false }) {
   const ref = useRef();
   const textures = useMemo(() => getCabinetTextures(), []);
 
@@ -2601,9 +2601,8 @@ function Cabinet({ children, onButton, fullscreen = false }) {
             height={screenH - 0.76}
             position={[0, 0, depth / 2 - screenRecess + 0.140]}
             fullscreen={fullscreen}
-          >
-            {children}
-          </CRTScreen>
+            onHostMount={onScreenHostMount}
+          />
 
           {/* CRT halo — internal glow */}
           <pointLight
@@ -3321,7 +3320,7 @@ function CameraRig({ fullscreen = false }) {
 }
 
 /* ---------- Top-level R3F scene ---------- */
-export default function ArcadeCabinet({ children, fullscreen = false }) {
+export default function ArcadeCabinet({ onScreenHostMount, fullscreen = false }) {
   const handleButton = (which) => {
     switch (which) {
       case 'up':    return fireKey('ArrowUp');
@@ -3386,7 +3385,11 @@ export default function ArcadeCabinet({ children, fullscreen = false }) {
         <pointLight position={[0, -2.0, 1.6]} intensity={0.35} color="#ffb888" distance={3} />
 
         <Suspense fallback={null}>
-          <Cabinet onButton={handleButton} fullscreen={fullscreen}>{children}</Cabinet>
+          <Cabinet
+            onButton={handleButton}
+            fullscreen={fullscreen}
+            onScreenHostMount={onScreenHostMount}
+          />
           <ContactShadows
             position={[0, -2.58, 0]}
             opacity={0.7}
