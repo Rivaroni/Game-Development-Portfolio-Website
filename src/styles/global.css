@@ -5082,54 +5082,56 @@ body:not(.cabinet-fullscreen) canvas {
   .recruiter-note .rn-k { font-size: 10px; letter-spacing: 1px; }
 
   /* Title scene — proper vertical rhythm + sizing on mobile.
-     Use vmin so type/spacing scale with the smaller dimension on any
-     phone ratio (narrow portrait, ultrawide foldable, etc.) instead
-     of overflowing or shrinking inconsistently. */
+     IMPORTANT: this scene lives inside the 1280x800 cabinet-screen-host
+     which is scaled to fit the cabinet's CRT panel via R3F <Html
+     transform>. So viewport units (vw/vmin) measure the user's PHONE
+     viewport (~380px), not the 1280px design canvas — which is why
+     vw-based sizes shrank the content to a tiny island in the middle
+     of the CRT. Use fixed px sizes relative to the 1280x800 canvas so
+     content actually FILLS the cabinet screen on mobile. */
   .title-scene {
-    gap: clamp(10px, 2.6vh, 22px);
+    gap: 22px;
     padding: 0 !important;
     justify-content: center;
   }
   .title-scene .nameplate {
-    /* vw-based so the nameplate is gated by HORIZONTAL space — what
-       actually matters for "MICHAEL RIVERA" not overflowing the
-       brand-blue border. 9vw lets ~7 characters of pixel type fit on
-       a phone screen with comfortable margin. */
-    font-size: clamp(28px, 11vw, 60px);
-    letter-spacing: 1px;
-    padding: 0 10px;
-    /* Trim the chunky 8px black drop shadow on mobile so the
-       nameplate doesn't look like it has a comet trail behind it. */
+    /* Sized for the 1280x800 design canvas (see note above). Aim for
+       MICHAEL/RIVERA to read big but stay clear of the brand-blue
+       fence — ~80px works at this canvas size. */
+    font-size: 80px;
+    letter-spacing: 3px;
+    padding: 0 20px;
     text-shadow:
-      3px 0 0 var(--p8-black),
-     -3px 0 0 var(--p8-black),
-      0 3px 0 var(--p8-black),
-      0 -3px 0 var(--p8-black),
-      3px 3px 0 var(--brand-deep);
+      4px 0 0 var(--p8-black),
+     -4px 0 0 var(--p8-black),
+      0 4px 0 var(--p8-black),
+      0 -4px 0 var(--p8-black),
+      4px 4px 0 var(--brand-deep),
+      8px 8px 0 var(--p8-black);
   }
   .title-scene .subtitle {
-    font-size: clamp(10px, 2.6vmin, 14px);
-    letter-spacing: 2px;
-    padding: 6px 12px;
+    font-size: 18px;
+    letter-spacing: 4px;
+    padding: 6px 14px;
   }
   .title-scene .skill-strip {
-    gap: 5px;
-    padding: 0 8px;
+    gap: 8px;
+    padding: 0 16px;
     max-width: 100%;
+    font-size: 13px;
   }
   .title-scene .skill-strip span {
-    padding: 4px 7px;
-    font-size: clamp(7px, 2vmin, 10px);
-    letter-spacing: 1px;
-  }
-  .title-scene .press-start {
-    margin-top: 12px;
-    padding: 11px 22px;
-    font-size: clamp(13px, 3.4vmin, 17px);
+    padding: 6px 10px;
     letter-spacing: 1.5px;
   }
+  .title-scene .press-start {
+    margin-top: 14px;
+    padding: 14px 28px;
+    font-size: 20px;
+    letter-spacing: 2px;
+  }
   .title-scene .hint {
-    font-size: clamp(9px, 2vmin, 12px);
+    font-size: 12px;
     letter-spacing: 1.5px;
   }
 
