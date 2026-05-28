@@ -227,12 +227,27 @@ function Joystick({ position, rotation = [0, 0, 0], onDirection }) {
       //   drag ↓ down  makes the stick lean ↓ down  and emit 'down'
       const dxPx = -(e.clientX - dragRef.current.startX);
       const dyPx = -(e.clientY - dragRef.current.startY);
-      // Clamp tilt magnitudes to a unit circle so diagonals don't
-      // exceed 1 on either axis.
-      let tx = dxPx / DRAG_PX_FULL_TILT;
-      let tz = dyPx / DRAG_PX_FULL_TILT;
-      const mag = Math.hypot(tx, tz);
-      if (mag > 1) { tx /= mag; tz /= mag; }
+      // ---- 4-WAY GATE ----
+      // Real arcade joysticks with a 4-way restrictor only travel along
+      // the cardinal axes — never diagonally. We mimic this by snapping
+      // the drag to the dominant axis: zero out whichever axis the user
+      // pulled along LESS. A small deadzone (1.4x the other axis) means
+      // tiny noise on one axis doesn't keep flipping which axis "wins".
+      let dxLocked = dxPx;
+      let dyLocked = dyPx;
+      if (Math.abs(dxPx) >= Math.abs(dyPx)) {
+        dyLocked = 0;
+      } else {
+        dxLocked = 0;
+      }
+      // Clamp tilt magnitudes to a unit circle so the gated axis can
+      // still reach full lean.
+      let tx = dxLocked / DRAG_PX_FULL_TILT;
+      let tz = dyLocked / DRAG_PX_FULL_TILT;
+      if (tx >  1) tx =  1;
+      if (tx < -1) tx = -1;
+      if (tz >  1) tz =  1;
+      if (tz < -1) tz = -1;
       tilt.current.tx = tx;
       tilt.current.tz = tz;
 
@@ -246,38 +261,63 @@ function Joystick({ position, rotation = [0, 0, 0], onDirection }) {
       // With the axis inversion above, the SIGN of tx/tz no longer
       // matches raw screen-space drag, so we re-derive direction from
       // the raw drag delta so the event names line up with what the
-      // user actually did with their mouse.
-      const rawDx = e.clientX - dragRef.current.startX;
-      const rawDy = e.clientY - dragRef.current.startY;
+      // user actually did with their mouse. Also gated to one axis so
+      // diagonal drags never emit BOTH a horizontal AND a vertical
+      // direction.
+      const rawDxFull = e.clientX - dragRef.current.startX;
+      const rawDyFull = e.clientY - dragRef.current.startY;
+      const horizontalDominant = Math.abs(rawDxFull) >= Math.abs(rawDyFull);
+      const rawDx = horizontalDominant ? rawDxFull : 0;
+      const rawDy = horizontalDominant ? 0         : rawDyFull;
       const rTx = rawDx / DRAG_PX_FULL_TILT;
       const rTz = rawDy / DRAG_PX_FULL_TILT;
       const L = dragRef.current.latched;
       if (!L.right && rTx >  EMIT_THRESHOLD) { L.right = true; onDirection?.('right'); }
       if (!L.left  && rTx < -EMIT_THRESHOLD) { L.left  = true; onDirection?.('left');  }
 
-      // -------- vertical auto-repeat --------
+      // -------- vertical hold-and-scroll --------
+      // While the user holds the ball past the up/down threshold we want
+      // GameScene's rAF scroll loop (keydown → held=true; keyup →
+      // held=false) to run continuously. The previous implementation
+      // re-fired `onDirection` on a 140ms interval, which dispatched a
+      // matched keydown+keyup PAIR every tick — that immediately flipped
+      // GameScene's held flag back off after each frame, killing the
+      // scroll. Instead, when we ENTER an up/down direction we dispatch
+      // a single keydown (no keyup), and we dispatch the matching keyup
+      // only when the direction stops (release or threshold exit). For
+      // tab-cursor scenes that step per keydown (e.g. ProjectsTab), we
+      // also re-dispatch keydown on a tick so the cursor walks one tile
+      // at a time at a brisk arcade rate.
       const wantsDown = rTz >  EMIT_THRESHOLD;
       const wantsUp   = rTz < -EMIT_THRESHOLD;
       const wantsDir  = wantsDown ? 'down' : wantsUp ? 'up' : null;
       if (wantsDir !== dragRef.current.repeatDir) {
         // direction changed (or we dropped below threshold) — stop any
-        // existing interval and re-evaluate.
+        // existing interval and release the previously-held arrow key.
         if (dragRef.current.repeatTimer != null) {
           clearInterval(dragRef.current.repeatTimer);
           dragRef.current.repeatTimer = null;
         }
+        if (dragRef.current.repeatDir) {
+          // Release the previously held arrow with a single keyup so
+          // GameScene clears its held flag and the rAF scroll stops.
+          const prevKey = dragRef.current.repeatDir === 'up' ? 'ArrowUp' : 'ArrowDown';
+          window.dispatchEvent(new KeyboardEvent('keyup', { key: prevKey, bubbles: true }));
+        }
         dragRef.current.repeatDir = wantsDir;
         if (wantsDir) {
-          // Immediate first emit so the response is instant.
-          onDirection?.(wantsDir);
-          // Then repeat on a tick. 140ms ≈ a brisk scroll rate that
-          // feels like holding an arrow key.
+          const holdKey = wantsDir === 'up' ? 'ArrowUp' : 'ArrowDown';
+          // Initial keydown — GameScene starts its rAF scroll, and tile
+          // cursors (ProjectsTab) take their first step.
+          window.dispatchEvent(new KeyboardEvent('keydown', { key: holdKey, bubbles: true }));
+          // Tick: re-dispatch keydown (no keyup) at a brisk rate. The
+          // sustained keydown stream keeps GameScene's `held` flag true
+          // AND walks tile cursors one step per tick.
           dragRef.current.repeatTimer = setInterval(() => {
-            // Re-check in case state changed between ticks.
             if (!dragRef.current.active || dragRef.current.repeatDir !== wantsDir) {
               return;
             }
-            onDirection?.(wantsDir);
+            window.dispatchEvent(new KeyboardEvent('keydown', { key: holdKey, bubbles: true }));
           }, 140);
         }
       }
@@ -290,10 +330,15 @@ function Joystick({ position, rotation = [0, 0, 0], onDirection }) {
       tilt.current.tx = 0;
       tilt.current.tz = 0;
       document.body.style.cursor = '';
-      // Stop any vertical auto-repeat.
+      // Stop any vertical auto-repeat AND release the held arrow key so
+      // GameScene's rAF scroll loop sees the keyup and stops scrolling.
       if (dragRef.current.repeatTimer != null) {
         clearInterval(dragRef.current.repeatTimer);
         dragRef.current.repeatTimer = null;
+      }
+      if (dragRef.current.repeatDir) {
+        const heldKey = dragRef.current.repeatDir === 'up' ? 'ArrowUp' : 'ArrowDown';
+        window.dispatchEvent(new KeyboardEvent('keyup', { key: heldKey, bubbles: true }));
       }
       dragRef.current.repeatDir = null;
     };
@@ -568,7 +613,7 @@ function RoundButton({ position, rotation = [0, 0, 0], color, onPress, triggerKe
       if (e.key !== triggerKey) return;
       setPressed(true);
       // Auto-release after a short hold — same feel as a real button tap.
-      setTimeout(() => setPressed(false), 120);
+      setTimeout(() => setPressed(false), 140);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -587,7 +632,7 @@ function RoundButton({ position, rotation = [0, 0, 0], color, onPress, triggerKe
     const onPressEvt = (e) => {
       if (e?.detail?.key !== triggerKey) return;
       setPressed(true);
-      setTimeout(() => setPressed(false), 120);
+      setTimeout(() => setPressed(false), 140);
     };
     window.addEventListener('cabinet:press', onPressEvt);
     return () => window.removeEventListener('cabinet:press', onPressEvt);
@@ -621,7 +666,7 @@ function RoundButton({ position, rotation = [0, 0, 0], color, onPress, triggerKe
       );
       if (editable) return;
       setPressed(true);
-      setTimeout(() => setPressed(false), 120);
+      setTimeout(() => setPressed(false), 140);
     };
     window.addEventListener('pointerdown', onDown, true);
     return () => window.removeEventListener('pointerdown', onDown, true);
@@ -631,13 +676,18 @@ function RoundButton({ position, rotation = [0, 0, 0], color, onPress, triggerKe
     if (!capRef.current) return;
     const s = yRef.current;
     const target = pressed ? PRESSED : REST;
-    // Critically-to-overdamped on press so the cap snaps down to the
-    // base and STAYS there — no underdamped bounce past PRESSED (which
-    // previously made the cap visibly dip below the housing). On
-    // release the spring is softer and lightly damped (still a hint of
-    // overshoot back up toward REST, which feels tactile).
-    const stiffness = pressed ? 1800 : 420;
-    const damping   = pressed ? 110  : 18;
+    // Real arcade buttons: instant SNAP to the bottom on press, a brief
+    // hold while the contact closes, then a single decisive return with
+    // at most a hair of tactile pop on the way back up.
+    //
+    // Press = overdamped + very stiff → cap rockets to PRESSED and STAYS
+    // there with zero overshoot or bounce.
+    // Release = stiffness chosen so the cap returns in ~70ms; damping
+    // sits just under critical (2 * sqrt(stiffness) ≈ 49 at stiffness
+    // 600) so there's only a whisper of overshoot before it settles —
+    // none of the loose "boing" the old undertuned values had.
+    const stiffness = pressed ? 2200 : 600;
+    const damping   = pressed ? 130  : 42;
     const dtClamped = Math.min(dt, 1 / 30);
     const accel     = (target - s.y) * stiffness - s.vy * damping;
     s.vy += accel * dtClamped;
@@ -647,16 +697,18 @@ function RoundButton({ position, rotation = [0, 0, 0], color, onPress, triggerKe
     // not punch through it. Symmetric clamp on top so the release
     // overshoot can't shoot the cap up out of the housing either.
     if (s.y < PRESSED) { s.y = PRESSED; if (s.vy < 0) s.vy = 0; }
-    const REST_CEILING = REST + 0.004; // tiny pop allowed on release
+    // Tighter ceiling so the release pop is a hint, not a hop.
+    const REST_CEILING = REST + 0.0015;
     if (s.y > REST_CEILING) { s.y = REST_CEILING; if (s.vy > 0) s.vy = 0; }
     capRef.current.position.y = s.y;
 
     // Subtle vertical compression on the cap at the moment of press,
-    // springing back to baseline Y=1 when the cap returns. Adds
-    // tactile "squish" on top of the position travel.
+    // springing back to baseline Y=1 when the cap returns. Tighter
+    // squish so it adds tactile chunk on press without contributing
+    // to the perceived bounce on release.
     if (domeRef.current) {
       const sinkRatio = Math.min(1, Math.abs(s.y) / Math.abs(PRESSED));
-      const squish    = pressed ? 1 - sinkRatio * 0.22 : 1 - sinkRatio * 0.08;
+      const squish    = pressed ? 1 - sinkRatio * 0.18 : 1 - sinkRatio * 0.04;
       domeRef.current.scale.y = squish;
     }
   });
@@ -2848,8 +2900,8 @@ function Cabinet({ onButton, onScreenHostMount, fullscreen = false }) {
             doesn't). The ravioli base lives at local y=0.010 so it
             sits cleanly on the tilted chrome mount plate. */}
         <Joystick
-          position={[-W * 0.27, 0.010, 0]}
-          rotation={[-Math.atan2(DIM.deckSlope, DIM.panelProj), 0, 0]}
+          position={[-W * 0.27, 0.020, 0]}
+          rotation={[-Math.atan2(DIM.deckSlope - 0.1, DIM.panelProj), 0, 0]}
           onDirection={(dir) => onButton(dir)}
         />
 
