@@ -12,20 +12,20 @@ const CHANNELS = [
   {
     icon: 'email', label: 'EMAIL',
     handle: 'michaelrivaroni@gmail.com',
-    blurb: 'Best way to reach me — I check daily.',
+    blurb: 'Fastest — checked daily',
     href: 'mailto:michaelrivaroni@gmail.com',
     primary: true,
   },
   {
     icon: 'youtube', label: 'YOUTUBE',
     handle: '@MichaelRivaroni',
-    blurb: '70K+ subscribers · weekly devlogs',
+    blurb: '70K+ subs · weekly devlogs',
     href: 'https://www.youtube.com/@MichaelRivaroni',
   },
   {
     icon: 'itch', label: 'ITCH.IO',
     handle: 'rivaroni.itch.io',
-    blurb: '4 downloadable PC/Mac games',
+    blurb: '4 PC/Mac games',
     href: 'https://rivaroni.itch.io/',
   },
   {
@@ -36,14 +36,14 @@ const CHANNELS = [
   },
   {
     icon: 'linkedin', label: 'LINKEDIN',
-    handle: 'linkedin.com/in/rivmichael',
+    handle: '/in/rivmichael',
     blurb: 'Recruiters — start here',
     href: 'https://www.linkedin.com/in/rivmichael/',
   },
   {
     icon: 'twitter', label: 'TWITTER / X',
     handle: '@MichaelRivaroni',
-    blurb: 'Build updates and game-dev banter',
+    blurb: 'Build updates · dev banter',
     href: 'https://twitter.com/MichaelRivaroni',
   },
 ];

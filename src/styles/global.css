@@ -523,6 +523,8 @@ body.cabinet-fullscreen .crt-overlay { display: none; }
   border: none;
   cursor: pointer;
   user-select: none;
+  padding: 14px 32px;
+  line-height: 1;
   /* Pixel-bevel:
        inset light highlight (top + left)  → brand-bright cyan
        inset dark shadow    (bottom + right) → brand-deep navy
@@ -542,6 +544,15 @@ body.cabinet-fullscreen .crt-overlay { display: none; }
     transform 50ms steps(1, end),
     box-shadow 50ms steps(1, end),
     background-color 0ms;
+}
+
+/* The ▶ glyph sits low inside its em-box, so we lift just the first
+   character (the triangle) to align it with the pixel-font caps.
+   ::first-letter targets only the leading ▶ — the rest of the label
+   is untouched, and the button outline is unaffected. */
+.title-scene .press-start::first-letter {
+  display: inline-block;
+  vertical-align: 0.15em;
 }
 
 /* HOVER — solid color shift only, no movement. The pixel bevel keeps
@@ -4052,7 +4063,7 @@ body.cabinet-fullscreen .crt-overlay { display: none; }
 .comms-icon .pixel-icon { width: 56px !important; height: 56px !important; }
 .comms-card.primary .comms-icon { border-color: var(--accent-yellow); }
 .comms-body { flex: 1; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.comms-row { display: flex; align-items: center; gap: 10px; }
+.comms-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .comms-label {
   font-family: var(--font-pixel);
   font-size: 14px;
@@ -4067,11 +4078,17 @@ body.cabinet-fullscreen .crt-overlay { display: none; }
   animation: blink 1.4s steps(2) infinite;
 }
 .comms-handle {
-  font-size: clamp(17px, 1.5vw, 20px);
+  font-size: clamp(13px, 1.2vw, 16px);
   color: var(--brand-bright);
-  word-break: break-all;
   line-height: 1.2;
   font-weight: 500;
+  /* Keep handle on a single line; ellipsize if it ever exceeds the
+     card width instead of wrapping mid-string. */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  max-width: 100%;
 }
 .comms-blurb {
   font-size: clamp(13px, 1.1vw, 15px);
