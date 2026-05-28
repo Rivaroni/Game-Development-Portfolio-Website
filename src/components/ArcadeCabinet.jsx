@@ -331,6 +331,29 @@ function Joystick({ position, rotation = [0, 0, 0], onDirection }) {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
+  // ---- CUSTOM 'cabinet:tilt' EVENT ----
+  // Scenes inside the CRT (e.g. ProjectsTab) intercept the arrow keys in
+  // CAPTURE phase + stopImmediatePropagation to do their own 2D grid
+  // navigation, which prevents the trusted-keydown listener above from
+  // ever firing. To keep the joystick visibly reacting in those cases,
+  // the scene dispatches a custom 'cabinet:tilt' event with detail.dir
+  // ('up' | 'down' | 'left' | 'right'). We tilt the stick but DON'T
+  // re-emit onDirection — the scene already handled the input itself.
+  useEffect(() => {
+    const onTilt = (e) => {
+      const dir = e?.detail?.dir;
+      switch (dir) {
+        case 'up':    pushDir(0,  1, false); break;
+        case 'down':  pushDir(0, -1, false); break;
+        case 'left':  pushDir( 1, 0, false); break;
+        case 'right': pushDir(-1, 0, false); break;
+        default: return;
+      }
+    };
+    window.addEventListener('cabinet:tilt', onTilt);
+    return () => window.removeEventListener('cabinet:tilt', onTilt);
+  }, []);
+
   return (
     <group position={position} rotation={rotation}>
       {/* Ravioli-shaped base — a rounded pillow with crimped (scalloped)
@@ -549,6 +572,25 @@ function RoundButton({ position, rotation = [0, 0, 0], color, onPress, triggerKe
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
+  }, [triggerKey]);
+
+  // ---- CUSTOM 'cabinet:press' EVENT ----
+  // Mirror of the keydown trigger above for scenes that intercept the
+  // matching key in capture phase + stopImmediatePropagation (e.g.
+  // ProjectsTab swallowing Esc so it only closes the modal without
+  // bubbling up to the title-scene exit handler). The scene dispatches
+  // `new CustomEvent('cabinet:press', { detail: { key: 'Enter' } })`
+  // and the matching button still depresses, keeping the cabinet's
+  // tactile feedback in sync with the user's input.
+  useEffect(() => {
+    if (!triggerKey) return;
+    const onPressEvt = (e) => {
+      if (e?.detail?.key !== triggerKey) return;
+      setPressed(true);
+      setTimeout(() => setPressed(false), 120);
+    };
+    window.addEventListener('cabinet:press', onPressEvt);
+    return () => window.removeEventListener('cabinet:press', onPressEvt);
   }, [triggerKey]);
 
   // ---- UI-CLICK-TRIGGERED ANIMATION (SELECT button) ----
@@ -2821,16 +2863,16 @@ function Cabinet({ onButton, onScreenHostMount, fullscreen = false }) {
             cylinders point straight up in world space while their
             retaining rings rest flush against the slanted deck. */}
         <RoundButton
-          position={[ W * 0.2, 0.010, -panelProj * 0.08]}
-          rotation={[-Math.atan2(DIM.deckSlope, DIM.panelProj), 0, 0]}
+          position={[ W * 0.2, 0.020, -panelProj * 0.08]}
+          rotation={[-Math.atan2(DIM.deckSlope - 0.05, DIM.panelProj), 0, 0]}
           color="#f5f6fa"          /* solid arcade-button white */
           onPress={() => onButton('red')}    /* "red" maps to Enter — used here for SELECT */
           triggerKey="Enter"       /* animate this button whenever Enter fires anywhere */
           triggerOnUiClick         /* also animate when any selectable UI element on the CRT is clicked */
         />
         <RoundButton
-          position={[ W * 0.33, 0.010,  panelProj * 0.08]}
-          rotation={[-Math.atan2(DIM.deckSlope, DIM.panelProj), 0, 0]}
+          position={[ W * 0.33, 0.020,  panelProj * 0.08]}
+          rotation={[-Math.atan2(DIM.deckSlope - 0.05, DIM.panelProj), 0, 0]}
           color="#1d3f9a"          /* solid arcade-button navy */
           onPress={() => onButton('blue')}   /* "blue" maps to Escape — used here for BACK */
           triggerKey="Escape"      /* animate this button whenever Escape fires anywhere */

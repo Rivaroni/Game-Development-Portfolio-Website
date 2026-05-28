@@ -267,6 +267,20 @@ export default function ProjectsTab({ initialOpenCode, onConsumeInitialOpen }) {
   // we consume Esc, we call stopImmediatePropagation() to stop ALL
   // remaining listeners on `window` — otherwise pressing Esc would
   // close the modal AND exit back to the title screen in one tap.
+  // Small helpers that nudge the physical cabinet controls so the
+  // joystick visibly leans and the SELECT/BACK buttons depress whenever
+  // this tab handles a key locally. Because we stopImmediatePropagation
+  // on these keys (to avoid GameScene + the cabinet's own window
+  // listeners reacting), the cabinet would otherwise sit still while
+  // the cursor moves — disconnecting the on-screen UI from the physical
+  // controls. Custom events bypass the propagation guard cleanly.
+  const tiltStick = (dir) => {
+    window.dispatchEvent(new CustomEvent('cabinet:tilt', { detail: { dir } }));
+  };
+  const pressCabinetBtn = (key) => {
+    window.dispatchEvent(new CustomEvent('cabinet:press', { detail: { key } }));
+  };
+
   useEffect(() => {
     const onKey = (e) => {
       if (e.target && /input|textarea|select/i.test(e.target.tagName)) return;
@@ -278,6 +292,8 @@ export default function ProjectsTab({ initialOpenCode, onConsumeInitialOpen }) {
           e.preventDefault();
           // Block GameScene's Esc → exit-to-title listener from firing.
           e.stopImmediatePropagation();
+          // Animate the navy BACK button on the cabinet.
+          pressCabinetBtn('Escape');
           closeStage();
         }
         return;
@@ -293,6 +309,7 @@ export default function ProjectsTab({ initialOpenCode, onConsumeInitialOpen }) {
         if (cursorIdx === total - 1) return;
         e.preventDefault();
         e.stopImmediatePropagation();
+        tiltStick('right');
         setCursorIdx((i) => i + 1);
       } else if (e.key === 'ArrowLeft') {
         // Walks the cursor 8 → 0 across all rows. ONLY when sitting on
@@ -301,10 +318,12 @@ export default function ProjectsTab({ initialOpenCode, onConsumeInitialOpen }) {
         if (cursorIdx === 0) return;
         e.preventDefault();
         e.stopImmediatePropagation();
+        tiltStick('left');
         setCursorIdx((i) => i - 1);
       } else if (e.key === 'ArrowDown') {
         e.preventDefault();
         e.stopImmediatePropagation();
+        tiltStick('down');
         setCursorIdx((i) => {
           // Step down one row; if we'd run off the bottom, wrap to the
           // same column in the top row.
@@ -314,6 +333,7 @@ export default function ProjectsTab({ initialOpenCode, onConsumeInitialOpen }) {
       } else if (e.key === 'ArrowUp') {
         e.preventDefault();
         e.stopImmediatePropagation();
+        tiltStick('up');
         setCursorIdx((i) => {
           // Step up one row; if we'd run off the top, wrap to the same
           // column in the LAST row that has a tile.
@@ -328,6 +348,8 @@ export default function ProjectsTab({ initialOpenCode, onConsumeInitialOpen }) {
       } else if (e.key === 'Enter') {
         e.preventDefault();
         e.stopImmediatePropagation();
+        // Animate the white SELECT button on the cabinet.
+        pressCabinetBtn('Enter');
         openStage(cursorIdx);
       }
     };
