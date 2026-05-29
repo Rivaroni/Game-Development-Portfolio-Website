@@ -3260,6 +3260,14 @@ function CameraRig({ fullscreen = false }) {
   // The deck wedge tilts up from the seam — its visible bottom edge
   // sits ~0.35 units below the seam thanks to the wedge geometry.
   const controlsBottom = yOffset + DIM.baseH - 0.32;
+  // On phone we want the joystick + buttons fully visible at the
+  // bottom of the frame. The joystick deck wedge protrudes forward
+  // and tilts down from the seam, with its visible bottom edge well
+  // below the seam. Frame down to ~0.45 units below the seam so the
+  // joystick stick head, button caps, AND the front lip of the deck
+  // all sit comfortably inside the viewport — not clipped at the
+  // bottom edge.
+  const phoneControlsBottom = yOffset + DIM.baseH - 0.45;
 
   // Compute responsive camera position + FOV on every size change.
   useEffect(() => {
@@ -3270,8 +3278,21 @@ function CameraRig({ fullscreen = false }) {
     // distance from the bottom of the deck up to the top of the
     // marquee, plus a small breathing margin so nothing kisses the
     // edge of the viewport.
-    let visibleSpan = (marqueeTop - controlsBottom);          // ~2.95
-    let widthSpan   = DIM.W;                                  // 2.40
+    // On phone portrait we drop the marquee from the frame and just
+    // compose the CRT screen + joystick deck — the screen takes the
+    // upper ~80%, joystick + buttons anchor the bottom. The cabinet
+    // sides are allowed to bleed past the viewport edges so the
+    // camera can stay close instead of retreating to fit the full
+    // cabinet width at narrow aspect ratios.
+    const screenTop = yOffset + DIM.baseH + DIM.screenH;
+    // All phone-portrait aspects (anything narrower than 0.6 — both
+    // iPhone and ultra-narrow foldables) drop the marquee from the
+    // frame entirely so the CRT screen + joystick deck are the hero.
+    const phonePortrait = aspect < 0.6;
+    let visibleSpan = phonePortrait
+      ? (screenTop - phoneControlsBottom)                     // ~2.55
+      : (marqueeTop - controlsBottom);                        // ~3.55
+    let widthSpan   = DIM.W;                                  // 3.05
 
     // We crop tight across ALL form factors — marquee almost kisses
     // the top of the viewport, controls almost kiss the bottom — so
@@ -3284,10 +3305,21 @@ function CameraRig({ fullscreen = false }) {
       fov = 30; vPad = 0.10;
     } else if (aspect >= 0.85) {// square / small desktop / tablet
       fov = 34; vPad = 0.12;
-    } else if (aspect >= 0.6) { // portrait tablet
+    } else if (aspect >= 0.6) { // portrait tablet (iPad portrait)
       fov = 42; vPad = 0.14;
-    } else {                    // phone portrait
-      fov = 52; vPad = 0.16;
+    } else if (aspect >= 0.45) {// iPhone portrait — marquee OUT of
+      // frame, CRT panel + joystick deck are the hero. We accept
+      // some horizontal bleed past the viewport edges so the camera
+      // doesn't retreat to fit the full cabinet width.
+      // TUNING: lower `fov` = zoom in more. `vPad` adds breathing
+      // room above/below — bump it up to pull the camera back.
+      fov = 50; vPad = 1.2;
+    } else {                    // ultra-narrow / foldable portrait
+      // Even narrower aspect — widen FOV a bit more so the screen
+      // + controls fit vertically without the camera shooting back.
+      // TUNING: lower `fov` = zoom in more. `vPad` adds breathing
+      // room above/below.
+      fov = 54; vPad = 1.0;
     }
 
     visibleSpan *= (1 + vPad);
@@ -3303,12 +3335,22 @@ function CameraRig({ fullscreen = false }) {
     const hFov  = 2 * Math.atan(Math.tan(vFov / 2) * aspect);
     const distH = (widthSpan / 2) / Math.tan(hFov / 2);
 
-    // Pick whichever is greater so BOTH dimensions fit
-    const z = Math.max(distV, distH);
+    // Pick whichever is greater so BOTH dimensions fit — EXCEPT on
+    // phone portrait, where we intentionally let horizontal bleed
+    // off-screen so the camera stays close. Using distV only keeps
+    // the cabinet filling the vertical space instead of shrinking
+    // to fit its full width.
+    const z = phonePortrait ? distV : Math.max(distV, distH);
 
     // Aim the camera at the MIDPOINT of the visible span so marquee
-    // and controls are equidistant from the frame edges.
-    const yLook = (marqueeTop + controlsBottom) / 2;
+    // and controls are equidistant from the frame edges. On phone we
+    // recompute that midpoint against the phone span (screenTop to
+    // phoneControlsBottom) — marquee is out of frame, so the screen
+    // sits in the upper-mid and joystick deck reads as foreground at
+    // the very bottom.
+    const yLook = phonePortrait
+      ? (screenTop + phoneControlsBottom) / 2
+      : (marqueeTop + controlsBottom) / 2;
     target.current.set(0, yLook, 0);
 
     // Camera height matches the look target — keeps the view level
@@ -3322,6 +3364,18 @@ function CameraRig({ fullscreen = false }) {
   }, [camera, size.width, size.height, marqueeTop, controlsBottom]);
 
   useEffect(() => {
+    // Mouse parallax (camera tilts to "peek" at the cabinet's sides
+    // as the cursor moves) is a desktop-only affectation. On touch
+    // devices a synthesized mousemove fires when the user taps, which
+    // would jerk the camera every time they press a button. We gate
+    // the listener behind a fine-pointer / hover-capable check so it
+    // only ever attaches on machines with a real mouse or trackpad.
+    const hasFinePointer =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+    if (!hasFinePointer) return;
+
     const onMove = (e) => {
       const x = (e.clientX / window.innerWidth)  * 2 - 1;
       const y = (e.clientY / window.innerHeight) * 2 - 1;

@@ -1976,13 +1976,12 @@ body.cabinet-fullscreen .crt-overlay { display: none; }
   position: relative;
   overflow: hidden;
 }
-.tab-panel:has(.world-select.player-select.has-modal) {
-  padding: 0;
-}
-.tab-panel:has(.world-select.player-select.has-modal) > .tab-enter {
-  padding: clamp(20px, 3vw, 40px);
-  max-width: none;
-}
+/* Modal open: leave the tab-panel padding alone so the underlying
+   STAGE SELECT layout doesn't reflow / get squished. The backdrop
+   (position:absolute; inset:0) anchors to the tab-panel's padding box,
+   which is fine — the dim still covers the entire content area, and
+   the cornflower frame stays visible around it (which actually looks
+   intentional for a windowed popup). */
 .tab-panel > .tab-enter:has(> .world-select.player-select) {
   flex: 1 1 auto;
   display: flex;
@@ -2723,12 +2722,16 @@ body.cabinet-fullscreen .crt-overlay { display: none; }
 
 /* ── Backdrop — absolute overlay over the stage-select panel ── */
 .stage-modal-backdrop {
-  /* Absolute against the .tab-panel. inset:0 anchors to the padding
-     box, but the tab-panel collapses its padding when the modal is
-     open (see :has rule above), so the backdrop covers the full
-     content area inside the pixel frame. */
+  /* The nearest positioned ancestor is .tab-enter (it has a transform
+     applied by its CRT-on animation, which makes it the containing
+     block). .tab-enter is max-width: 1100px and may be narrower than
+     the tab-panel + the tab-panel has its own padding, so inset:0 by
+     itself leaves uncovered strips around the STAGE SELECT layout.
+     Use a large enough negative inset to extend the dim all the way
+     out past the tab-panel padding on every side. The modal content
+     stays centered via flex, so over-extending the backdrop is safe. */
   position: absolute;
-  inset: 0;
+  inset: -100vmax;
   z-index: 50;
   display: flex;
   align-items: center;
@@ -2764,10 +2767,13 @@ body.cabinet-fullscreen .crt-overlay { display: none; }
 .stage-modal {
   position: relative;
   /* Square popup — capped so it fits inside short panels but doesn't
-     blow up on wide screens. Width and height stay in lockstep. */
-  width: min(560px, 100%, 92vh);
+     blow up on wide screens. Use viewport units (not %) because the
+     backdrop is over-extended via inset:-100vmax to cover the full
+     STAGE SELECT area; % would size against that over-extended box. */
+  width: min(560px, 88vw, 92vh);
   height: min(560px, 92vh);
-  max-height: 100%;
+  max-width: 88vw;
+  max-height: 92vh;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -3074,20 +3080,26 @@ body.cabinet-fullscreen .crt-overlay { display: none; }
      reads cleanly on a 360-400px wide screen. */
 @media (max-width: 720px) {
   .stage-modal-backdrop {
-    /* Use the parent's full content area. The `:has` rule above
-       collapses tab-panel padding when the modal is open, so inset:0
-       already covers everything inside the pixel frame on mobile. */
-    inset: 0;
-    padding: 8px;
+    /* Keep the over-extended inset from the base rule so the dim still
+       covers the STAGE SELECT header / grid on mobile. The .tab-panel's
+       overflow:hidden clips it to the panel's content area. */
+    inset: -100vmax;
+    /* Breathing room around the modal so the dim backdrop is visible
+       on all sides — keeps the windowed-popup look on mobile. Smaller
+       vertical padding so the modal has more height to fit its action
+       buttons without getting clipped. */
+    padding: 6px 16px;
   }
   .stage-modal {
-    /* Fill almost the whole backdrop on mobile — width capped by the
-       backdrop padding (8px each side), height capped by panel height.
-       Drop the square aspect-ratio so the modal can be tall, not just
-       560px tall. */
-    width: 100%;
-    height: 100%;
-    max-height: 100%;
+    /* Stay a windowed popup on mobile — don't fill the whole backdrop.
+       Width and height are bound to viewport units (not %), because the
+       parent backdrop is over-extended via inset:-100vmax to cover the
+       full STAGE SELECT area; % would size against that over-extended
+       box and blow the modal up past the screen. */
+    width: min(92vw, 420px);
+    height: auto;
+    max-width: 92vw;
+    max-height: 88vh;
     /* Slightly slimmer pixel frame so the modal doesn't lose interior
        space to the ring on small screens. */
     box-shadow:
@@ -5095,39 +5107,43 @@ body:not(.cabinet-fullscreen) canvas {
     justify-content: center;
   }
   .title-scene .nameplate {
-    /* Sized for the 1280x800 design canvas (see note above). Aim for
-       MICHAEL/RIVERA to read big but stay clear of the brand-blue
-       fence — ~80px works at this canvas size. */
-    font-size: 80px;
-    letter-spacing: 3px;
-    padding: 0 20px;
+    /* In fullscreen on phones the cabinet host is sized 100vw/100vh
+       (NOT the 1280x800 design canvas), so fixed px sizes here measure
+       against real phone pixels. "MICHAEL" is 7 chars — at ~12vw with
+       1px letter-spacing it fits inside the brand-blue fence on every
+       common phone width (320–428px) with breathing room. The clamp
+       keeps it readable on tiny screens and capped on tablets. */
+    font-size: clamp(30px, 10.8vw, 56px);
+    letter-spacing: 1px;
+    line-height: 1.05;
+    padding: 0 12px;
     text-shadow:
-      4px 0 0 var(--p8-black),
-     -4px 0 0 var(--p8-black),
-      0 4px 0 var(--p8-black),
-      0 -4px 0 var(--p8-black),
-      4px 4px 0 var(--brand-deep),
-      8px 8px 0 var(--p8-black);
+      3px 0 0 var(--p8-black),
+     -3px 0 0 var(--p8-black),
+      0 3px 0 var(--p8-black),
+      0 -3px 0 var(--p8-black),
+      3px 3px 0 var(--brand-deep),
+      6px 6px 0 var(--p8-black);
   }
   .title-scene .subtitle {
-    font-size: 18px;
-    letter-spacing: 4px;
+    font-size: clamp(11px, 3.4vw, 18px);
+    letter-spacing: 3px;
     padding: 6px 14px;
   }
   .title-scene .skill-strip {
-    gap: 8px;
+    gap: 6px;
     padding: 0 16px;
     max-width: 100%;
-    font-size: 13px;
+    font-size: clamp(9px, 2.6vw, 13px);
   }
   .title-scene .skill-strip span {
-    padding: 6px 10px;
-    letter-spacing: 1.5px;
+    padding: 5px 8px;
+    letter-spacing: 1px;
   }
   .title-scene .press-start {
     margin-top: 14px;
-    padding: 14px 28px;
-    font-size: 20px;
+    padding: clamp(10px, 2.8vw, 14px) clamp(20px, 6vw, 28px);
+    font-size: clamp(13px, 3.8vw, 20px);
     letter-spacing: 2px;
   }
   .title-scene .hint {
