@@ -4,15 +4,27 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#07091a" />
-    <link rel="icon" type="image/svg+xml" href="/rivaroni-pixelLogo.svg" />
+    <!-- Tiny 1KB favicon instead of the 183KB pixel-logo SVG. -->
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>Michael Rivera — Game Developer</title>
     <meta name="description" content="Game developer portfolio for Michael Rivera (Rivaroni) — Unity, Swift, C# games shipped to PC, Mac, and iOS." />
 
-    <!-- Open Graph (LinkedIn / Discord previews) -->
+    <!-- Open Graph (LinkedIn / Discord previews). Use the small raster
+         logo as the social preview — SVGs don't reliably render in OG
+         previews on most platforms anyway. -->
     <meta property="og:title" content="Michael Rivera — Game Developer" />
     <meta property="og:description" content="Retro arcade portfolio. CS grad, published iOS game developer, 70K+ YouTube creator." />
     <meta property="og:type" content="website" />
-    <meta property="og:image" content="/rivaroni-pixelLogo.svg" />
+    <meta property="og:image" content="/rivaroni-raviolipixelLogo.png" />
+
+    <!-- Preload the boot-scene sprite sheet so the browser is fetching
+         it in parallel with the JS bundle. By the time React mounts and
+         BootScene runs its decode(), the bytes are already in cache. -->
+    <link rel="preload" as="image" href="/boot-sprite.png" fetchpriority="high" />
+
+    <!-- Hint the browser to start the three.js fetch during idle so
+         the cabinet 3D doesn't gate boot rendering. -->
+    <link rel="modulepreload" href="/src/main.jsx" />
 
     <!-- Preconnect for fast font load -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -21,6 +33,14 @@
       href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap"
       rel="stylesheet"
     />
+
+    <!-- Inline critical above-the-fold styles: paint a black background
+         immediately so there's no white flash before the JS bundle and
+         CSS load. The CRT scene is dark, so a black body matches. -->
+    <style>
+      html, body { margin: 0; padding: 0; background: #000; color: #fff; min-height: 100vh; overscroll-behavior: none; }
+      #root { min-height: 100vh; }
+    </style>
   </head>
   <body>
     <div id="root"></div>

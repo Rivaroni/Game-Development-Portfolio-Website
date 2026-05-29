@@ -4,8 +4,15 @@ import BootScene from './scenes/BootScene.jsx';
 import TitleScene from './scenes/TitleScene.jsx';
 import CRTOverlay from './components/CRTOverlay.jsx';
 import SceneTransition from './components/SceneTransition.jsx';
-import ArcadeCabinet from './components/ArcadeCabinet.jsx';
 import PixelIcon from './components/PixelIcon.jsx';
+
+// The heavy 3D ArcadeCabinet (157KB + three.js 680KB) is deferred so
+// the boot animation can start IMMEDIATELY without waiting on three.js
+// to parse. The cabinet starts fetching as soon as React mounts, in
+// parallel with the boot sprite decode. TitleScene stays eagerly
+// imported because it's tiny (~1KB) and we want it ready when the boot
+// scene auto-advances — no fallback flash.
+const ArcadeCabinet = lazy(() => import('./components/ArcadeCabinet.jsx'));
 
 // GameScene only renders after the user advances past the title screen,
 // so its code (tabs, portfolio content) is fetched in the background
@@ -264,10 +271,12 @@ export default function App() {
         </button>
       )}
 
-      <ArcadeCabinet
-        fullscreen={fullscreen}
-        onScreenHostMount={setCabinetHostEl}
-      />
+      <Suspense fallback={null}>
+        <ArcadeCabinet
+          fullscreen={fullscreen}
+          onScreenHostMount={setCabinetHostEl}
+        />
+      </Suspense>
 
       {overlayMounted && (
         <div

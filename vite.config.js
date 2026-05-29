@@ -8,6 +8,15 @@ export default defineConfig({
     // three.js alone is ~680 kB pre-gzip; raise the warning to silence
     // false alarms on that chunk (we've already isolated it).
     chunkSizeWarningLimit: 800,
+    // Inline assets <= 4KB as data URIs so tiny icons don't each
+    // cost an HTTP round-trip on first paint.
+    assetsInlineLimit: 4096,
+    // esbuild minify is faster than terser and good enough for
+    // dead-code elimination on our React/three.js code.
+    minify: 'esbuild',
+    target: 'es2019',
+    cssCodeSplit: true,
+    sourcemap: false,
     rollupOptions: {
       output: {
         // Split heavy third-party libs into their own cacheable chunks
@@ -40,5 +49,10 @@ export default defineConfig({
         },
       },
     },
+  },
+  esbuild: {
+    // Strip console.log and debugger statements in production builds.
+    drop: ['console', 'debugger'],
+    legalComments: 'none',
   },
 });

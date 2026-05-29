@@ -1,114 +1,147 @@
 import { useEffect, useRef, useState } from 'react';
 
 /**
- * Boot scene — fades from black, plays a PNG sequence as a
- * stop-motion intro animation, then auto-advances to the title.
+ * Boot scene — fades from black, plays the studio intro animation,
+ * then auto-advances to the title.
  *
- * Frames live in /public/Rivaroni-Pixel-Animation/rivie stu{1..287}.png.
+ * The animation source is /public/boot-sprite.png, a single vertical
+ * strip of 116 frames each 320x180. Why a sprite sheet:
+ *   - ONE network request instead of 116 PNGs
+ *   - ONE image decode on load (no per-frame decode stutter)
+ *   - The browser holds it as one texture; we just render different
+ *     parts of it.
  *
- * Frame analysis (from file sizes):
- *   1–13     blank black frames (skip — pure dead air)
- *   14–111   logo builds in / animates onto screen
- *   112–200  "Rivaroni Studios" text gradually fades in (very slow)
- *   200–271  logo + text fully visible, mostly static
- *   272–287  cut to black (source basically jumps to blank instantly,
- *            no real fade — that's why we skip it and use a CSS
- *            overlay fade instead)
+ * We use a <canvas> to draw the active frame. drawImage from a
+ * decoded HTMLImageElement is a flat memcpy on the GPU compositor —
+ * cheaper than swapping <img src> (which re-runs layout) and more
+ * reliable than CSS background-position math.
  *
  * Timeline:
- *   FADE_IN_MS              → black overlay fades off, first frame appears
- *   build-in 14→111 @ FPS   → ~1.6s of logo animation
- *   text fade 112→200 step5 → ~0.3s of fast text fade-in
+ *   FADE_IN_MS              → black overlay fades off
+ *   116 frames @ FPS        → ~1.9s of animation
  *   HOLD_FULL_MS            → linger on the finished logo
- *   FADE_OUT_MS             → CSS overlay fades the logo back to pure
- *                             black (the source frames don't actually
- *                             have a fade, so we do it ourselves)
+ *   FADE_OUT_MS             → CSS overlay fades back to black
  *   then onDone() → SceneTransition iris-wipes to title.
  */
 const FPS = 60;
 const FRAME_MS = 1000 / FPS;
 const FADE_IN_MS = 100;
-const HOLD_FULL_MS = 300;
+const HOLD_FULL_MS = 400;
 const FADE_OUT_MS = 350;
 
-// Build the playback frame list:
-//   14..111 → every frame (98 frames of build-in)
-//   112..200 → every 5th frame (~18 frames of fast text fade)
-function buildFrameNumbers() {
-  const nums = [];
-  for (let i = 14; i <= 111; i++) nums.push(i);
-  for (let i = 112; i <= 200; i += 5) nums.push(i);
-  return nums;
-}
-
-const FRAME_NUMBERS = buildFrameNumbers();
-const FRAME_COUNT = FRAME_NUMBERS.length;
-const LAST_FRAME_INDEX = FRAME_COUNT - 1;     // the fully-visible logo
-
-const FRAME_URLS = FRAME_NUMBERS.map((n) =>
-  encodeURI(`/Rivaroni-Pixel-Animation/rivie stu${n}.png`),
-);
+const FRAME_W = 320;
+const FRAME_H = 180;
+const FRAME_COUNT = 116;
+const LAST_FRAME_INDEX = FRAME_COUNT - 1;
+const SPRITE_URL = '/boot-sprite.png';
 
 export default function BootScene({ onDone }) {
-  const [frame, setFrame] = useState(0);
-  // `overlayPhase`:
-  //   'in'  — black overlay fully opaque (initial state, hides first frame)
-  //   'off' — overlay transparent (animation visible)
-  //   'out' — overlay fully opaque again (fade-out at end)
-  const [overlayPhase, setOverlayPhase] = useState('in');
+  const [overlayPhase, setOverlayPhase] = useState('in'); // 'in' | 'off' | 'out'
+  const canvasRef = useRef(null);
   const doneRef = useRef(false);
+  // Held in a ref so the rAF loop sees the latest decoded image without
+  // restarting on every state change.
+  const imgRef = useRef(null);
+  const [ready, setReady] = useState(false);
 
-  // Pre-cache every frame we'll actually play so playback doesn't
-  // stutter on slow disks.
-  useEffect(() => {
-    FRAME_URLS.forEach((url) => {
-      const img = new Image();
-      img.src = url;
-    });
-  }, []);
-
-  // Fade overlay off shortly after mount so the first frame is
-  // revealed behind a smoothly clearing black wash.
-  useEffect(() => {
-    const t = setTimeout(() => setOverlayPhase('off'), 20);
-    return () => clearTimeout(t);
-  }, []);
-
-  // Drive the frame counter forward at FPS. After the last "fully
-  // visible" frame, hold for HOLD_FULL_MS, then flip the overlay
-  // back on (fade to black), wait for the fade to complete, and
-  // call onDone.
+  // Decode the sprite sheet BEFORE starting the animation. Using
+  // img.decode() guarantees the pixels are ready, so the first
+  // frame paint doesn't stall.
   useEffect(() => {
     let cancelled = false;
-    let timer;
-    let i = 0;
-    const tick = () => {
+    const img = new Image();
+    img.src = SPRITE_URL;
+    const start = () => {
       if (cancelled) return;
-      // Reached the final fully-visible frame. Hold, then fade out.
-      if (i >= LAST_FRAME_INDEX) {
-        setFrame(LAST_FRAME_INDEX);
-        timer = setTimeout(() => {
-          if (cancelled) return;
-          // Begin CSS fade-out of the black overlay (back to opaque).
-          setOverlayPhase('out');
-          timer = setTimeout(() => {
-            if (cancelled || doneRef.current) return;
-            doneRef.current = true;
-            onDone();
-          }, FADE_OUT_MS);
-        }, HOLD_FULL_MS);
-        return;
-      }
-      setFrame(i);
-      i += 1;
-      timer = setTimeout(tick, FRAME_MS);
+      imgRef.current = img;
+      setReady(true);
     };
-    timer = setTimeout(tick, FADE_IN_MS); // start playing after fade-in
+    if (img.decode) {
+      img.decode().then(start).catch(start);
+    } else {
+      img.onload = start;
+      img.onerror = start;
+    }
+    // Hard fallback: never block more than 1.5s on decode.
+    const fallback = setTimeout(start, 1500);
     return () => {
       cancelled = true;
-      clearTimeout(timer);
+      clearTimeout(fallback);
     };
-  }, [onDone]);
+  }, []);
+
+  // Fade overlay off once the sprite is ready.
+  useEffect(() => {
+    if (!ready) return;
+    const t = setTimeout(() => setOverlayPhase('off'), 20);
+    return () => clearTimeout(t);
+  }, [ready]);
+
+  // Drive playback via rAF, drawing the current frame onto the canvas.
+  useEffect(() => {
+    if (!ready) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    // Internal resolution is one frame; CSS scales the canvas to fit
+    // the parent. This keeps pixel art crisp and the drawImage cheap.
+    canvas.width = FRAME_W;
+    canvas.height = FRAME_H;
+    // Nearest-neighbour scaling for pixel art.
+    ctx.imageSmoothingEnabled = false;
+
+    let cancelled = false;
+    let rafId = 0;
+    let startTime = 0;
+    let finalized = false;
+    let lastDrawnFrame = -1;
+
+    const drawFrame = (i) => {
+      const img = imgRef.current;
+      if (!img) return;
+      ctx.clearRect(0, 0, FRAME_W, FRAME_H);
+      // Source rect from the vertical strip: x=0, y=i*180, w=320, h=180.
+      ctx.drawImage(img, 0, i * FRAME_H, FRAME_W, FRAME_H, 0, 0, FRAME_W, FRAME_H);
+      lastDrawnFrame = i;
+    };
+
+    // Paint frame 0 right away so the overlay fades to reveal it.
+    drawFrame(0);
+
+    const tick = (t) => {
+      if (cancelled) return;
+      if (!startTime) startTime = t + FADE_IN_MS;
+      const elapsed = t - startTime;
+      if (elapsed < 0) {
+        rafId = requestAnimationFrame(tick);
+        return;
+      }
+      let i = Math.floor(elapsed / FRAME_MS);
+      if (i >= LAST_FRAME_INDEX) {
+        if (lastDrawnFrame !== LAST_FRAME_INDEX) drawFrame(LAST_FRAME_INDEX);
+        if (!finalized) {
+          finalized = true;
+          setTimeout(() => {
+            if (cancelled) return;
+            setOverlayPhase('out');
+            setTimeout(() => {
+              if (cancelled || doneRef.current) return;
+              doneRef.current = true;
+              onDone();
+            }, FADE_OUT_MS);
+          }, HOLD_FULL_MS);
+        }
+        return;
+      }
+      if (i !== lastDrawnFrame) drawFrame(i);
+      rafId = requestAnimationFrame(tick);
+    };
+    rafId = requestAnimationFrame(tick);
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(rafId);
+    };
+  }, [ready, onDone]);
 
   // Click / tap / any key skips straight to title.
   useEffect(() => {
@@ -131,18 +164,15 @@ export default function BootScene({ onDone }) {
     };
   }, [onDone]);
 
-  // overlay opacity: 1 when 'in' or 'out', 0 when 'off'.
   const overlayClass =
     'boot-anim-fade' + (overlayPhase === 'off' ? ' is-faded' : '');
 
   return (
     <div className="screen boot boot-anim" role="region" aria-label="Studio intro animation">
-      <img
-        className="boot-anim-frame"
-        src={FRAME_URLS[frame]}
-        alt=""
+      <canvas
+        ref={canvasRef}
+        className="boot-anim-canvas"
         aria-hidden="true"
-        draggable={false}
       />
       <div className={overlayClass} aria-hidden="true" />
     </div>

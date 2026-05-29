@@ -340,6 +340,27 @@ body.cabinet-fullscreen .crt-overlay { display: none; }
   user-select: none;
   pointer-events: none;
 }
+/* Sprite-sheet playback. The sheet is a vertical strip of 116 frames
+   each 320x180. We scale the displayed background up to the CRT
+   viewport while preserving the frame aspect, then shift
+   background-position-y by -(--bf * 100%) of the frame height to
+   step through frames. --bf is updated imperatively via rAF, so no
+   React re-render fires per frame. */
+/* Canvas displays the active boot frame. Internal resolution is
+   320x180 (one frame); CSS scales it up to fit the CRT screen,
+   letterboxed if the host aspect doesn't match (object-fit: contain
+   keeps pixel art crisp). */
+.boot-anim-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #000;
+  image-rendering: pixelated;
+  user-select: none;
+  pointer-events: none;
+}
 .boot-anim-fade {
   position: absolute;
   inset: 0;
