@@ -1100,7 +1100,7 @@ function loadPixelLogo() {
       resolve(img);
     };
     img.onerror = () => resolve(null);   // fall back to procedural disk
-    img.src = '/rivaroni-pixelLogo.svg';
+    img.src = '/rivaroni-pixelLogo.png';
   });
   return _pixelLogoPromise;
 }

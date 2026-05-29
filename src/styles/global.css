@@ -136,7 +136,15 @@ a:hover { color: var(--accent-yellow); border-bottom-color: var(--accent-yellow)
 /* =========================================================
    CRT overlay — fixed, full screen
    ========================================================= */
-.crt-overlay { position: fixed; inset: 0; pointer-events: none; z-index: 9999; }
+.crt-overlay {
+  position: fixed; inset: 0; pointer-events: none; z-index: 9999;
+  /* Promote to its own compositor layer so the CRT scanlines /
+     vignette don't force a full-page repaint on every animation
+     tick from underlying scenes (boot canvas, title pop-ins). */
+  will-change: opacity;
+  transform: translateZ(0);
+  contain: layout paint;
+}
 /* Hide the body-level CRT overlay (scanlines + vignette) while the
    cabinet is in fullscreen mode — fullscreen is meant to be the clean
    "real screen" view; scanlines belong to the embedded arcade screen. */

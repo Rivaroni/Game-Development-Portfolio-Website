@@ -163,7 +163,7 @@ export default function SkillsTab() {
         <aside className="player-card player-card--tall">
           <div className="player-avatar-wrap player-avatar-wrap--xl">
             <img
-              src="/pfp.PNG"
+              src="/pfp.jpg"
               alt="Michael Rivera"
               className="player-avatar player-avatar--xl"
             />

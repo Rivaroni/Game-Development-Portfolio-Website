@@ -22,17 +22,43 @@
          BootScene runs its decode(), the bytes are already in cache. -->
     <link rel="preload" as="image" href="/boot-sprite.png" fetchpriority="high" />
 
-    <!-- Hint the browser to start the three.js fetch during idle so
-         the cabinet 3D doesn't gate boot rendering. -->
+    <!-- Preload the body font so text doesn't flash invisible / fallback
+         when the title scene mounts. crossorigin required for fonts. -->
+    <link
+      rel="preload"
+      as="font"
+      type="font/ttf"
+      href="/fonts/monogram-extended.ttf"
+      crossorigin
+    />
+
+    <!-- Hint the browser to start the entry JS fetch during connection
+         negotiation. -->
     <link rel="modulepreload" href="/src/main.jsx" />
 
-    <!-- Preconnect for fast font load -->
+    <!-- Preconnect for fast Google font load -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <!-- Load Google fonts asynchronously: print media + onload swap.
+         This means the stylesheet doesn't block first paint; text uses
+         the fallback until the font arrives, then swaps in. -->
     <link
+      rel="preload"
+      as="style"
       href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap"
-      rel="stylesheet"
     />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap"
+      media="print"
+      onload="this.media='all'"
+    />
+    <noscript>
+      <link
+        href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap"
+        rel="stylesheet"
+      />
+    </noscript>
 
     <!-- Inline critical above-the-fold styles: paint a black background
          immediately so there's no white flash before the JS bundle and
