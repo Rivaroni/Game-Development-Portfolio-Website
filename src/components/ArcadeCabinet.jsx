@@ -40,9 +40,12 @@ const DIM = {
   screenH:     2.55,  // screen housing height — MUCH taller so the
                       // visible CRT comes out close to a real 4:3
                       // aspect ratio instead of looking squashed.
-  marqueeH:    0.68,  // marquee panel height — slightly taller for proper proportion
-  depth:       1.30,  // cabinet depth
-  marqueeOH:   0.26,  // forward projection of the marquee hood — bigger overhang
+  marqueeH:    0.74,  // marquee panel height — taller for a bolder, more
+                      // authentic 80s-upright crown
+  depth:       1.34,  // cabinet depth — a touch deeper so the hood reads
+                      // like a real wood cabinet rather than a thin panel
+  marqueeOH:   0.32,  // forward projection of the marquee hood — pronounced
+                      // overhang for the classic "floating sign" hood
   marqueeUp:   0.0,   // marquee sits flush on top of the screen housing
   screenRecess: 0.22, // how far the screen sits back from the front face
   // The hood transition curve between the screen housing top and the
@@ -50,7 +53,7 @@ const DIM = {
   // with a quarter-circle of interpolated points in the cabinet
   // silhouette so the marquee "flows" out of the screen housing
   // instead of stepping forward in a hard right angle.
-  hoodCurveR:  0.24,  // larger sweep — smoother sculpted flow into the marquee
+  hoodCurveR:  0.28,  // larger sweep — smoother sculpted flow into the marquee
   // ---- Plinth: a slightly wider, shorter sub-base the whole cabinet
   //      sits on. Classic 80s cabinets have this — a kick toe + grounded
   //      footprint that makes the silhouette feel anchored instead of
@@ -422,26 +425,80 @@ function Joystick({ position, rotation = [0, 0, 0], onDirection }) {
           roughness={0.55}
         />
       </mesh>
-      {/* Black collar around shaft */}
-      <mesh position={[0, 0.040, 0]}>
-        <cylinderGeometry args={[0.034, 0.046, 0.034, 24]} />
-        <meshStandardMaterial color="#0b0d18" metalness={0.5} roughness={0.4} />
+      {/* Chrome mounting plate around the dust-cover opening —
+          the polished steel ring you can see flush with the deck on
+          real Sanwa/Happ joysticks. Sits just below the rubber cover. */}
+      <mesh position={[0, 0.035, 0]}>
+        <cylinderGeometry args={[0.052, 0.052, 0.006, 32]} />
+        <meshStandardMaterial
+          color={BRAND.chrome}
+          metalness={0.94}
+          roughness={0.22}
+          envMapIntensity={1.3}
+        />
+      </mesh>
+      {/* Black rubber DUST COVER — the convex cup that real arcade
+          sticks have flaring up from the deck around the shaft. It's
+          built from a low-poly half-torus-ish lathe so it gets a
+          proper curved silhouette and reads as molded rubber. */}
+      <mesh position={[0, 0.038, 0]} castShadow>
+        <latheGeometry
+          args={[
+            (() => {
+              const pts = [];
+              // walk from outer rim (r=0.050, y=0) UP and IN to where the
+              // cover meets the shaft (r=0.020, y=0.034)
+              const N = 18;
+              for (let i = 0; i <= N; i++) {
+                const t = i / N;
+                const r = 0.050 - (0.050 - 0.020) * (1 - Math.cos(t * Math.PI / 2));
+                const y = 0.034 * Math.sin(t * Math.PI / 2);
+                pts.push(new THREE.Vector2(r, y));
+              }
+              return pts;
+            })(),
+            48,
+          ]}
+        />
+        <meshStandardMaterial
+          color="#0d0e15"
+          metalness={0.18}
+          roughness={0.78}
+        />
+      </mesh>
+      {/* Subtle rubber sheen — a thin lighter ring at the top of the
+          dust cover where it bends in to meet the shaft. */}
+      <mesh position={[0, 0.066, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[0.020, 0.024, 32]} />
+        <meshStandardMaterial color="#23262e" metalness={0.4} roughness={0.5} />
       </mesh>
 
       {/* Shaft + ball assembly (rotates with tilt) — significantly smaller */}
       <group ref={shaftRef} position={[0, 0.04, 0]}>
-        {/* Chrome shaft — halved length so the ball sits low and tight */}
+        {/* Chrome shaft — slight taper, brushed-steel look. The lower
+            end is wider where it disappears into the dust cover so the
+            joint reads as snug. */}
         <mesh position={[0, 0.06, 0]} castShadow>
-          <cylinderGeometry args={[0.015, 0.017, 0.11, 18]} />
+          <cylinderGeometry args={[0.013, 0.018, 0.11, 24]} />
           <meshStandardMaterial
             color={BRAND.chrome}
-            metalness={0.95}
+            metalness={0.98}
+            roughness={0.14}
+            envMapIntensity={1.5}
+          />
+        </mesh>
+        {/* Tiny chrome neck collar where the shaft meets the ball —
+            a small polished bead, common on Sanwa balltops. */}
+        <mesh position={[0, 0.117, 0]} castShadow>
+          <cylinderGeometry args={[0.0165, 0.0165, 0.006, 20]} />
+          <meshStandardMaterial
+            color={BRAND.chrome}
+            metalness={0.96}
             roughness={0.18}
           />
         </mesh>
-        {/* Ball top — arcade red, hit target.
-            It's a child of the rotating shaft group, so it stays
-            attached to the tip as the shaft tilts. */}
+        {/* Ball top — arcade red with clearcoat for that wet, glossy
+            molded-plastic look real ball-tops have. */}
         <mesh
           position={[0, 0.12, 0]}
           castShadow
@@ -457,19 +514,33 @@ function Joystick({ position, rotation = [0, 0, 0], onDirection }) {
           }}
           onPointerDown={onBallPointerDown}
         >
-          <sphereGeometry args={[0.055, 28, 22]} />
-          <meshStandardMaterial
+          <sphereGeometry args={[0.055, 36, 28]} />
+          <meshPhysicalMaterial
             color={hover ? '#ff4a4a' : '#D32F2F'}
-            metalness={0.30}
-            roughness={0.30}
+            metalness={0.04}
+            roughness={0.22}
+            clearcoat={1.0}
+            clearcoatRoughness={0.08}
             emissive={hover ? '#ff5555' : '#a8141d'}
-            emissiveIntensity={hover ? 0.45 : 0.18}
+            emissiveIntensity={hover ? 0.35 : 0.10}
+            envMapIntensity={1.2}
           />
         </mesh>
-        {/* Ball gloss highlight */}
-        <mesh position={[-0.014, 0.142, 0.018]}>
-          <sphereGeometry args={[0.016, 14, 10]} />
-          <meshBasicMaterial color="#ffffff" transparent opacity={0.42} />
+        {/* Primary gloss highlight — top-left specular slick */}
+        <mesh position={[-0.020, 0.150, 0.020]} raycast={() => null}>
+          <sphereGeometry args={[0.014, 16, 12]} />
+          <meshBasicMaterial color="#ffffff" transparent opacity={0.55} depthWrite={false} />
+        </mesh>
+        {/* Tiny pinpoint hot-spot inside the gloss highlight */}
+        <mesh position={[-0.018, 0.152, 0.022]} raycast={() => null}>
+          <sphereGeometry args={[0.006, 12, 10]} />
+          <meshBasicMaterial color="#ffffff" transparent opacity={0.95} depthWrite={false} />
+        </mesh>
+        {/* Bottom subsurface bounce — a faint warm fill on the
+            underside of the ball, like the deck color bouncing up. */}
+        <mesh position={[0.012, 0.092, -0.012]} raycast={() => null}>
+          <sphereGeometry args={[0.020, 14, 10]} />
+          <meshBasicMaterial color="#ffb0a0" transparent opacity={0.10} depthWrite={false} />
         </mesh>
       </group>
     </group>
@@ -715,16 +786,36 @@ function RoundButton({ position, rotation = [0, 0, 0], color, onPress, triggerKe
 
   return (
     <group position={position} rotation={rotation}>
+      {/* CHROME BEZEL RING — the polished steel threaded-nut ring that
+          a real Sanwa OBSF screws into. Sits just outside the colored
+          housing, flush with the deck. Gives the button real arcade
+          weight on the deck. */}
+      <mesh position={[0, 0.002, 0]}>
+        <cylinderGeometry args={[housingR + 0.010, housingR + 0.010, 0.005, 64]} />
+        <meshStandardMaterial
+          color={BRAND.chrome}
+          metalness={0.96}
+          roughness={0.18}
+          envMapIntensity={1.4}
+        />
+      </mesh>
       {/* 1. MOUNTING RING — flat disc flush with the deck, in the
-            DARKEST shade of the button color (no black). Reads as a
-            color-matched halo around the collar. */}
-      <mesh position={[0, 0.003, 0]} castShadow receiveShadow>
+            DARKEST shade of the button color. Reads as a color-matched
+            halo around the collar. Slightly clearcoated for a satin
+            molded-plastic finish. */}
+      <mesh position={[0, 0.004, 0]} castShadow receiveShadow>
         <cylinderGeometry args={[housingR, housingR, 0.008, 64]} />
-        <meshStandardMaterial color={housingCol} metalness={0.05} roughness={0.55} />
+        <meshPhysicalMaterial
+          color={housingCol}
+          metalness={0.08}
+          roughness={0.52}
+          clearcoat={0.5}
+          clearcoatRoughness={0.4}
+        />
       </mesh>
       {/* Subtle inner shadow ring at the top of the housing where the
           collar drops in — uses an even darker tone of the same hue. */}
-      <mesh position={[0, 0.0072, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+      <mesh position={[0, 0.0082, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <ringGeometry args={[collarR + 0.0005, housingR - 0.001, 56]} />
         <meshStandardMaterial
           color={isWhite ? '#7a7e8c' : darken(color, 0.78)}
@@ -758,10 +849,16 @@ function RoundButton({ position, rotation = [0, 0, 0], color, onPress, triggerKe
 
         {/* COLLAR — a short colored cylinder that visually "lifts" the
             dome off the housing. Rounded by capping the top with the
-            dome geometry below. */}
+            dome geometry below. Clearcoated for a satin molded look. */}
         <mesh position={[0, 0.007 + collarH / 2, 0]} castShadow receiveShadow>
           <cylinderGeometry args={[collarR, collarR, collarH, 56]} />
-          <meshStandardMaterial color={collarCol} metalness={0.05} roughness={0.5} />
+          <meshPhysicalMaterial
+            color={collarCol}
+            metalness={0.04}
+            roughness={0.45}
+            clearcoat={0.6}
+            clearcoatRoughness={0.25}
+          />
         </mesh>
 
         {/* DISHED CAP — built via LatheGeometry from the capProfile
@@ -781,11 +878,13 @@ function RoundButton({ position, rotation = [0, 0, 0], color, onPress, triggerKe
           raycast={() => null}
         >
           <latheGeometry args={[capProfile, 80]} />
-          <meshStandardMaterial
+          <meshPhysicalMaterial
             color={color}
-            metalness={0.05}
-            roughness={0.18}
-            envMapIntensity={1.1}
+            metalness={0.02}
+            roughness={0.22}
+            clearcoat={1.0}
+            clearcoatRoughness={0.08}
+            envMapIntensity={1.3}
           />
         </mesh>
 
@@ -869,14 +968,218 @@ function RoundButton({ position, rotation = [0, 0, 0], color, onPress, triggerKe
   );
 }
 
-/* ---------- CRT screen surface with embedded React DOM ---------- */
+/* ---------- CRT screen surface with embedded React DOM ----------
+   Realistic CRT-tube layering, front → back:
+     1. FLAT GLASS COVER    — clearcoated physical material; the
+                              actual "glass pane" in front of the tube
+     2. DUST & SCRATCHES    — micro-imperfections baked into a canvas
+                              texture; sells the glass as physical
+     3. EDGE INNER-SHADOW   — darkened ring at the bezel boundary,
+                              giving the glass real depth/recess
+     4. SHEEN HIGHLIGHTS    — top-left primary + diagonal secondary
+                              reflections, additive over scene
+     5. ANTI-GLARE TINT     — faint cool wash from the coating
+     6. SCANLINE OVERLAY    — multiply-blended phosphor tube lines
+     7. PHOSPHOR BLUE WASH  — very faint phosphor coating tint
+     8. HTML SCENE          — the live emulated game UI
+     9. TUBE BACKPLANE      — emissive deep-navy ground glow
+
+   All overlay meshes have depthWrite=false and use additive/multiply
+   blending where appropriate so they composite over the live scene
+   without z-fighting. */
 function CRTScreen({ width, height, position, onHostMount, fullscreen = false }) {
   const scaleX = width  / DIM.screenPx.w;
   const scaleY = height / DIM.screenPx.h;
 
+  // Scanline-only overlay (no corner vignette — the vignette was
+  // reading as dark notches at the picture corners). 1px-on /
+  // 1px-off horizontal lines for a subtle phosphor-tube feel.
+  const overlayTex = useMemo(() => {
+    const C = document.createElement('canvas');
+    C.width = 512; C.height = 320;
+    const g = C.getContext('2d');
+    g.clearRect(0, 0, C.width, C.height);
+    g.fillStyle = 'rgba(0,0,0,0.14)';
+    for (let y = 0; y < C.height; y += 2) {
+      g.fillRect(0, y, C.width, 1);
+    }
+    const t = new THREE.CanvasTexture(C);
+    t.minFilter = THREE.LinearFilter;
+    t.magFilter = THREE.LinearFilter;
+    return t;
+  }, []);
+
+  // Glass sheen — TWO reflections you'd see on a real CRT under
+  // typical room lighting:
+  //   1. PRIMARY: large soft elliptical highlight in the upper-left
+  //      from the main light source (overhead fluorescent / window).
+  //   2. SECONDARY: thin diagonal band across the upper-right
+  //      suggesting a second light or curved-glass refraction. Real
+  //      arcade glass almost never has a single perfectly clean
+  //      reflection — adding the second one makes it read as glass
+  //      rather than a printed gradient.
+  const sheenTex = useMemo(() => {
+    const C = document.createElement('canvas');
+    C.width = 1024; C.height = 640;
+    const g = C.getContext('2d');
+    g.clearRect(0, 0, C.width, C.height);
+
+    // PRIMARY soft highlight, upper-left — CRANKED UP for visibility.
+    const cx1 = C.width * 0.28;
+    const cy1 = C.height * 0.26;
+    const grad1 = g.createRadialGradient(cx1, cy1, 0, cx1, cy1, C.width * 0.55);
+    grad1.addColorStop(0,    'rgba(255,255,255,0.85)');
+    grad1.addColorStop(0.30, 'rgba(255,255,255,0.35)');
+    grad1.addColorStop(0.65, 'rgba(255,255,255,0.10)');
+    grad1.addColorStop(1,    'rgba(255,255,255,0)');
+    g.fillStyle = grad1;
+    g.fillRect(0, 0, C.width, C.height);
+
+    // SECONDARY diagonal sweep across upper portion of glass — also boosted.
+    g.save();
+    g.translate(C.width * 0.62, C.height * 0.16);
+    g.rotate(-0.45); // ~ -26°
+    const bandW = C.width * 1.1;
+    const bandH = C.height * 0.22;
+    const grad2 = g.createLinearGradient(0, 0, 0, bandH);
+    grad2.addColorStop(0,    'rgba(255,255,255,0)');
+    grad2.addColorStop(0.5,  'rgba(255,255,255,0.45)');
+    grad2.addColorStop(1,    'rgba(255,255,255,0)');
+    g.fillStyle = grad2;
+    g.fillRect(-bandW * 0.2, 0, bandW, bandH);
+    g.restore();
+
+    // TERTIARY soft glow lower-right — second light source, sells curved glass.
+    const cx3 = C.width * 0.78;
+    const cy3 = C.height * 0.72;
+    const grad3 = g.createRadialGradient(cx3, cy3, 0, cx3, cy3, C.width * 0.30);
+    grad3.addColorStop(0,    'rgba(255,255,255,0.25)');
+    grad3.addColorStop(0.5,  'rgba(255,255,255,0.06)');
+    grad3.addColorStop(1,    'rgba(255,255,255,0)');
+    g.fillStyle = grad3;
+    g.fillRect(0, 0, C.width, C.height);
+
+    const t = new THREE.CanvasTexture(C);
+    t.minFilter = THREE.LinearFilter;
+    t.magFilter = THREE.LinearFilter;
+    return t;
+  }, []);
+
+  // Edge inner-shadow — a soft dark ring along the picture's inner
+  // edge, where the glass meets the bezel cutout. This is what
+  // makes the screen read as RECESSED behind glass instead of
+  // pasted onto a panel. Painted with an inverted radial vignette
+  // that only darkens the outer 18% of the picture.
+  const innerShadowTex = useMemo(() => {
+    const C = document.createElement('canvas');
+    C.width = 1024; C.height = 640;
+    const g = C.getContext('2d');
+    g.clearRect(0, 0, C.width, C.height);
+    const grad = g.createRadialGradient(
+      C.width / 2, C.height / 2, C.width * 0.22,
+      C.width / 2, C.height / 2, C.width * 0.62
+    );
+    grad.addColorStop(0,    'rgba(0,0,0,0)');
+    grad.addColorStop(0.55, 'rgba(0,0,0,0.40)');
+    grad.addColorStop(1,    'rgba(0,0,0,0.95)');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, C.width, C.height);
+    const t = new THREE.CanvasTexture(C);
+    t.minFilter = THREE.LinearFilter;
+    t.magFilter = THREE.LinearFilter;
+    return t;
+  }, []);
+
+  // Dust & micro-scratches — baked into a canvas texture. Three
+  // ingredients sell "real glass" rather than "clean digital pane":
+  //   1. Scattered specks at varying sizes (dust)
+  //   2. A few short curved fibers (lint)
+  //   3. Faint diagonal scratch lines (cleaning marks)
+  // Kept very low-opacity and additive so it only shows up as a
+  // sparkle in highlight areas — never obscures the picture.
+  const dustTex = useMemo(() => {
+    const C = document.createElement('canvas');
+    C.width = 1024; C.height = 640;
+    const g = C.getContext('2d');
+    g.clearRect(0, 0, C.width, C.height);
+
+    // Deterministic PRNG so the texture is identical each load.
+    let seed = 0x9e3779b9;
+    const rand = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 0xffffffff;
+    };
+
+    // 1) DUST SPECKS — way more, way more visible.
+    for (let i = 0; i < 650; i++) {
+      const x = rand() * C.width;
+      const y = rand() * C.height;
+      const r = rand() < 0.80 ? rand() * 1.2 + 0.5 : rand() * 2.6 + 1.2;
+      const a = rand() * 0.55 + 0.25;
+      g.fillStyle = `rgba(255,255,255,${a.toFixed(3)})`;
+      g.beginPath();
+      g.arc(x, y, r, 0, Math.PI * 2);
+      g.fill();
+    }
+
+    // 2) LINT FIBERS — more, longer, more visible.
+    g.lineCap = 'round';
+    for (let i = 0; i < 35; i++) {
+      const x = rand() * C.width;
+      const y = rand() * C.height;
+      const len = rand() * 32 + 14;
+      const ang = rand() * Math.PI * 2;
+      const cx = x + Math.cos(ang + 0.4) * len * 0.4;
+      const cy = y + Math.sin(ang + 0.4) * len * 0.4;
+      const ex = x + Math.cos(ang) * len;
+      const ey = y + Math.sin(ang) * len;
+      g.strokeStyle = `rgba(255,255,255,${(rand() * 0.35 + 0.20).toFixed(3)})`;
+      g.lineWidth = rand() * 1.0 + 0.7;
+      g.beginPath();
+      g.moveTo(x, y);
+      g.quadraticCurveTo(cx, cy, ex, ey);
+      g.stroke();
+    }
+
+    // 3) SCRATCHES — more, longer, more visible.
+    for (let i = 0; i < 22; i++) {
+      const x = rand() * C.width;
+      const y = rand() * C.height;
+      const len = rand() * 220 + 90;
+      // Mostly upper-left to lower-right, with mild variance.
+      const ang = (rand() * 0.6 - 0.3) + Math.PI * 0.25;
+      g.strokeStyle = `rgba(255,255,255,${(rand() * 0.22 + 0.12).toFixed(3)})`;
+      g.lineWidth = rand() * 0.6 + 0.6;
+      g.beginPath();
+      g.moveTo(x, y);
+      g.lineTo(x + Math.cos(ang) * len, y + Math.sin(ang) * len);
+      g.stroke();
+    }
+
+    // 4) FINGERPRINT SMUDGE — soft elliptical haze, lower portion of glass.
+    g.save();
+    g.translate(C.width * 0.38, C.height * 0.78);
+    g.rotate(0.2);
+    const smudge = g.createRadialGradient(0, 0, 0, 0, 0, 90);
+    smudge.addColorStop(0,    'rgba(255,255,255,0.22)');
+    smudge.addColorStop(0.7,  'rgba(255,255,255,0.06)');
+    smudge.addColorStop(1,    'rgba(255,255,255,0)');
+    g.fillStyle = smudge;
+    g.beginPath();
+    g.ellipse(0, 0, 90, 55, 0, 0, Math.PI * 2);
+    g.fill();
+    g.restore();
+
+    const t = new THREE.CanvasTexture(C);
+    t.minFilter = THREE.LinearFilter;
+    t.magFilter = THREE.LinearFilter;
+    return t;
+  }, []);
+
   return (
     <group position={position}>
-      {/* Tube backplane */}
+      {/* Tube backplane — deep emissive navy so dark scenes still
+          carry a hint of phosphor afterglow. */}
       <mesh position={[0, 0, -0.003]}>
         <planeGeometry args={[width, height]} />
         <meshStandardMaterial
@@ -900,26 +1203,247 @@ function CRTScreen({ width, height, position, onHostMount, fullscreen = false })
         }}
         zIndexRange={[10, 10]}
       >
-        {/* App.jsx imperatively appendChild()s the persistent stage
-            div into this host (the stage holds the active scene's
-            React tree). We render NO React children inside the host
-            itself — that way React's reconciler never tries to
-            remove our appended node. The glass-sheen overlay is a
-            sibling, not a child, so it can't trigger any child-diff
-            churn on the host either. */}
         <div
           className="cabinet-screen-host"
           ref={(el) => onHostMount && onHostMount(el)}
         />
-        <div className="glass-sheen cabinet-glass-sheen" />
+        <div
+          className="glass-sheen cabinet-glass-sheen"
+          style={{
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            width: DIM.screenPx.w,
+            height: DIM.screenPx.h,
+          }}
+        />
       </Html>
 
-      {/* Subtle blue tint */}
+      {/* Phosphor blue tint */}
       <mesh position={[0, 0, 0.008]}>
         <planeGeometry args={[width, height]} />
-        <meshBasicMaterial color="#5e7bff" transparent opacity={0.05} />
+        <meshBasicMaterial color="#5e7bff" transparent opacity={0.05} depthWrite={false} />
+      </mesh>
+
+      {/* SCANLINES — faint, multiply-blended. No corner vignette
+          (was reading as dark notches in the picture corners). */}
+      <mesh position={[0, 0, 0.012]} raycast={() => null}>
+        <planeGeometry args={[width, height]} />
+        <meshBasicMaterial
+          map={overlayTex}
+          transparent
+          opacity={0.30}
+          depthWrite={false}
+          blending={THREE.MultiplyBlending}
+        />
+      </mesh>
+
+      {/* ANTI-GLARE COATING — very faint cool wash, the slight
+          green/blue tint you see on coated arcade glass when light
+          hits it off-axis. Multiplied so it desaturates highlights
+          rather than brightening anything. */}
+      <mesh position={[0, 0, 0.014]} raycast={() => null}>
+        <planeGeometry args={[width, height]} />
+        <meshBasicMaterial
+          color="#cfe2e8"
+          transparent
+          opacity={0.06}
+          depthWrite={false}
+          blending={THREE.MultiplyBlending}
+        />
+      </mesh>
+
+      {/* GLASS REFLECTIONS — CRANKED for visibility on bright scenes.
+          Primary upper-left + secondary diagonal sweep + tertiary
+          lower-right glow, additive. */}
+      <mesh position={[0, 0, 0.016]} raycast={() => null}>
+        <planeGeometry args={[width, height]} />
+        <meshBasicMaterial
+          map={sheenTex}
+          transparent
+          opacity={1.0}
+          depthWrite={false}
+          blending={THREE.AdditiveBlending}
+        />
+      </mesh>
+
+      {/* INNER EDGE SHADOW — pronounced dark ring at the picture's
+          outer edge where the glass meets the bezel cutout. Makes
+          the screen visibly recessed behind glass. */}
+      <mesh position={[0, 0, 0.017]} raycast={() => null}>
+        <planeGeometry args={[width, height]} />
+        <meshBasicMaterial
+          map={innerShadowTex}
+          transparent
+          opacity={1.0}
+          depthWrite={false}
+          blending={THREE.MultiplyBlending}
+        />
+      </mesh>
+
+      {/* DUST, SCRATCHES & FINGERPRINTS — boosted so they're visible
+          against bright scene content. */}
+      <mesh position={[0, 0, 0.018]} raycast={() => null}>
+        <planeGeometry args={[width, height]} />
+        <meshBasicMaterial
+          map={dustTex}
+          transparent
+          opacity={0.95}
+          depthWrite={false}
+          blending={THREE.AdditiveBlending}
+        />
+      </mesh>
+
+      {/* FLAT GLASS COVER — thin clearcoated layer in front of all
+          overlays. Gives the screen the wet, polished CRT look and
+          picks up environment reflections subtly without occluding
+          the live content beneath. Bumped clearcoat parameters so
+          the glass picks up scene lighting more convincingly. */}
+      <mesh position={[0, 0, 0.020]} raycast={() => null}>
+        <planeGeometry args={[width, height]} />
+        <meshPhysicalMaterial
+          color="#ffffff"
+          transparent
+          opacity={0.04}
+          roughness={0.05}
+          metalness={0.0}
+          clearcoat={1.0}
+          clearcoatRoughness={0.04}
+          reflectivity={0.5}
+          depthWrite={false}
+        />
       </mesh>
     </group>
+  );
+}
+
+/* ---------- Real 3D convex CRT glass dome ----------
+   A physically bulging glass shell that curves FORWARD toward the
+   viewer like the tube glass on a real 80s CRT. Unlike the old flat
+   overlay planes, this is genuine geometry: a rounded-rect "pillow"
+   whose vertices are displaced along +Z by a smooth dome profile, so
+   the curvature is real — it reads as 3D from every camera angle and
+   bends the environment reflections across the bulge the way curved
+   glass does.
+
+   LAYERING NOTE: the live picture is DOM (drei <Html transform>),
+   which always composites OVER the WebGL canvas. So the glass's central
+   reflection sits behind the opaque picture and isn't drawn there —
+   exactly like looking straight through clear glass at the apex, where
+   real tube glass distorts least. What the dome DOES contribute in 3D
+   is the curved, reflective glass SHOULDER wrapping the picture and the
+   proud, bulging silhouette standing off the bezel. The soft apex
+   highlight over the picture itself is still painted by the CSS
+   .cabinet-glass-sheen layer (kept aligned with this dome's apex).     */
+function CRTGlassDome({ width, height, bulge = 0.075, position }) {
+  // Displace a fine plane into a separable "pillow": broad and flat
+  // across the middle (like a real CRT face) then rolling off to zero
+  // at all four edges. Built once per size via useMemo.
+  const geom = useMemo(() => {
+    const SEG = 72;
+    const g = new THREE.PlaneGeometry(width, height, SEG, SEG);
+    const pos = g.attributes.position;
+    const hw = width / 2;
+    const hh = height / 2;
+    for (let i = 0; i < pos.count; i++) {
+      const nx = pos.getX(i) / hw;   // -1..1 across width
+      const ny = pos.getY(i) / hh;   // -1..1 across height
+      // 2.4 exponent → flat plateau in the center, curved shoulders.
+      const fx = 1 - Math.pow(Math.min(1, Math.abs(nx)), 2.4);
+      const fy = 1 - Math.pow(Math.min(1, Math.abs(ny)), 2.4);
+      pos.setZ(i, bulge * fx * fy);
+    }
+    g.computeVertexNormals();
+    return g;
+  }, [width, height, bulge]);
+
+  // Thin contour curve of the dome's outer edge → a glass rim bead that
+  // catches a bright specular line where the bulge meets the bezel,
+  // selling the "thick cast glass" edge real tubes have.
+  return (
+    <group position={position}>
+      {/* The convex glass shell itself. clearcoat + high envMapIntensity
+          make the warehouse environment streak across the curve; the low
+          base opacity keeps the picture readable through the apex. */}
+      <mesh geometry={geom} raycast={() => null}>
+        <meshPhysicalMaterial
+          color="#e2edf8"
+          transparent
+          opacity={0.16}
+          roughness={0.035}
+          metalness={0.0}
+          clearcoat={1.0}
+          clearcoatRoughness={0.03}
+          reflectivity={0.65}
+          ior={1.52}
+          envMapIntensity={2.4}
+          depthWrite={false}
+          side={THREE.FrontSide}
+        />
+      </mesh>
+      {/* Faint inner tint that follows the same bulge, a hair behind the
+          shell — gives the glass body some volume / green-glass depth
+          without washing out the picture. */}
+      <mesh geometry={geom} position={[0, 0, -0.006]} raycast={() => null}>
+        <meshBasicMaterial
+          color="#9fd0c4"
+          transparent
+          opacity={0.05}
+          depthWrite={false}
+          blending={THREE.AdditiveBlending}
+        />
+      </mesh>
+    </group>
+  );
+}
+
+/* ---------- Rounded-rectangle corner mask ----------
+   A flat quad with a baked alpha texture: an opaque bezel-colored
+   frame surrounding a fully-transparent rounded-rectangle window.
+   Used in front of the rectangular CRT picture to cover the sharp
+   corners that poke past the bezel's chrome trim curve. */
+function RoundedRectMask({ outerW, outerH, innerW, innerH, radius, color, position }) {
+  const tex = useMemo(() => {
+    const PX = 1024;
+    const aspect = outerH / outerW;
+    const C = document.createElement('canvas');
+    C.width = PX;
+    C.height = Math.round(PX * aspect);
+    const g = C.getContext('2d');
+    // 1) Fill the whole canvas with opaque white (color comes from material).
+    g.fillStyle = '#ffffff';
+    g.fillRect(0, 0, C.width, C.height);
+    // 2) Punch out the rounded-rect interior so the picture shows through.
+    g.globalCompositeOperation = 'destination-out';
+    const innerPxW = (innerW / outerW) * C.width;
+    const innerPxH = (innerH / outerH) * C.height;
+    const rPx = (radius / outerW) * C.width;
+    const x = (C.width  - innerPxW) / 2;
+    const y = (C.height - innerPxH) / 2;
+    g.beginPath();
+    g.moveTo(x + rPx, y);
+    g.lineTo(x + innerPxW - rPx, y);
+    g.quadraticCurveTo(x + innerPxW, y, x + innerPxW, y + rPx);
+    g.lineTo(x + innerPxW, y + innerPxH - rPx);
+    g.quadraticCurveTo(x + innerPxW, y + innerPxH, x + innerPxW - rPx, y + innerPxH);
+    g.lineTo(x + rPx, y + innerPxH);
+    g.quadraticCurveTo(x, y + innerPxH, x, y + innerPxH - rPx);
+    g.lineTo(x, y + rPx);
+    g.quadraticCurveTo(x, y, x + rPx, y);
+    g.closePath();
+    g.fillStyle = '#000';
+    g.fill();
+    g.globalCompositeOperation = 'source-over';
+    const t = new THREE.CanvasTexture(C);
+    t.minFilter = THREE.LinearFilter;
+    t.magFilter = THREE.LinearFilter;
+    return t;
+  }, [outerW, outerH, innerW, innerH, radius]);
+  return (
+    <mesh position={position} raycast={() => null}>
+      <planeGeometry args={[outerW, outerH]} />
+      <meshBasicMaterial map={tex} color={color} transparent depthWrite={false} />
+    </mesh>
   );
 }
 
@@ -1006,14 +1530,12 @@ function MarqueeAssembly({ width, height, depth, textures, yPos }) {
           toneMapped={false}
         />
       </mesh>
-      {/* Light leak strips along top + bottom of the lit area */}
+      {/* Top light-leak strip only — the bottom strip was reading as
+          a bright cream line bleeding under the marquee onto the
+          hood/screen area. */}
       <mesh position={[0, lampH / 2 - 0.008, frontZ + 0.004]}>
         <planeGeometry args={[lampW - 0.02, 0.012]} />
-        <meshStandardMaterial color={BRAND.brandLite} emissive={BRAND.brand} emissiveIntensity={1.6} toneMapped={false} />
-      </mesh>
-      <mesh position={[0, -lampH / 2 + 0.008, frontZ + 0.004]}>
-        <planeGeometry args={[lampW - 0.02, 0.012]} />
-        <meshStandardMaterial color={BRAND.brandLite} emissive={BRAND.brand} emissiveIntensity={1.6} toneMapped={false} />
+        <meshStandardMaterial color={BRAND.brandLite} emissive={BRAND.brand} emissiveIntensity={0.6} toneMapped={false} />
       </mesh>
 
       {/* ===== CREAM LED FRAME AROUND THE MARQUEE FRONT FACE =====
@@ -1109,9 +1631,9 @@ function MarqueeAssembly({ width, height, depth, textures, yPos }) {
         </group>
       ))}
 
-      {/* Downlight pointing onto the screen below — kept low intensity
-          so it doesn't manifest as a visible bright blob in space. */}
-      <pointLight position={[0, -height / 2 - 0.05, depth * 0.18]} intensity={0.25} color={BRAND.brandLite} distance={1.8} />
+      {/* (Marquee downlight removed — was producing a visible bright
+          blob on the body just under the marquee. The scene's
+          ambient + directional rig already lights the area cleanly.) */}
     </group>
   );
 }
@@ -1970,13 +2492,15 @@ function Cabinet({ onButton, onScreenHostMount, fullscreen = false }) {
         receiveShadow
       >
         <extrudeGeometry args={[cabinetShape, cabinetExtrude]} />
-        <meshStandardMaterial
+        <meshPhysicalMaterial
           color={BRAND.paint}
-          metalness={0.12}
-          roughness={0.62}
+          metalness={0.06}
+          roughness={0.55}
+          clearcoat={0.45}
+          clearcoatRoughness={0.35}
           bumpMap={textures.wearBump}
-          bumpScale={0.004}
-          envMapIntensity={0.85}
+          bumpScale={0.0035}
+          envMapIntensity={1.05}
         />
       </mesh>
 
@@ -2402,106 +2926,36 @@ function Cabinet({ onButton, onScreenHostMount, fullscreen = false }) {
                kind of routed wood lip that real cabinets had around
                the monitor cutout.                                   */}
       <group position={[0, screenY + 0.10, 0]}>
-        {/* --- OUTER WOOD FRAME (chunky stepped band) ---
-            A wider, slightly recessed navy band that sits BEHIND the
-            cream molding. Gives the bezel area visible stepped depth
-            instead of a single flat ring. */}
+        {/* --- HOOD COVER PLATE ---
+            A wide cabinet-face plate that fills the dark trapezoidal
+            area between the marquee bottom and the screen well top.
+            Without it, that strip sits in deep shadow under the
+            marquee overhang and reads as a "floating black" band
+            above the screen. The plate is full-width, lifted up so it
+            spans from just above the screen well to just under the
+            marquee, and uses an emissive cream tint so it picks up
+            ambient light even in shadow. */}
         {(() => {
-          const wellW = screenW - 0.32;
-          const wellH = screenH - 0.50;
+          const wellH = screenH - 0.74;
+          const plateW = screenW + 0.20;
+          const plateH = 0.45;
+          const plateY = (wellH + 0.30) / 2 + plateH / 2 - 0.02;
           return (
-            <RoundedBox
-              args={[wellW + 0.34, wellH + 0.30, 0.018]}
-              radius={0.08}
-              smoothness={6}
-              position={[0, 0, depth / 2 + 0.003]}
-            >
+            <mesh position={[0, plateY, depth / 2 + 0.001]}>
+              <planeGeometry args={[plateW, plateH]} />
               <meshStandardMaterial
-                color={BRAND.brandDeep}
-                metalness={0.35}
+                color={BRAND.brand}
+                emissive={BRAND.brandLite}
+                emissiveIntensity={0.45}
+                metalness={0.3}
                 roughness={0.55}
               />
-            </RoundedBox>
+            </mesh>
           );
         })()}
 
-        {/* --- RECESSED WELL FRAME (cream routed molding) ---
-            A flat rounded rectangle ring sitting just proud of the
-            housing front face. Frames the carved opening with a
-            cream-piped lip — exactly the kind of routed wood inset
-            you'd see on a Pac-Man or Galaga cabinet. */}
-        {(() => {
-          const wellW = screenW - 0.32;
-          const wellH = screenH - 0.50;
-          const lipR  = 0.018;
-          return (
-            <RoundedBox
-              args={[wellW + 0.12, wellH + 0.12, 0.025]}
-              radius={0.06}
-              smoothness={6}
-              position={[0, 0, depth / 2 + 0.010]}
-            >
-              <meshStandardMaterial
-                color={BRAND.brandLite}
-                emissive={BRAND.brandLite}
-                emissiveIntensity={0.35}
-                metalness={0.4}
-                roughness={0.35}
-              />
-            </RoundedBox>
-          );
-        })()}
-
-        {/* --- CHUNKY CORNER BRACKETS ---
-            Four metal "L-bracket" corner pieces hugging the screen-well
-            molding — like the steel corner armor on a Mortal Kombat or
-            NBA Jam cabinet. Each bracket is two thin chrome bars
-            forming an L, screwed into the wood with a rivet at the
-            inner corner. */}
-        {(() => {
-          const wellW = screenW - 0.32;
-          const wellH = screenH - 0.50;
-          const halfW = (wellW + 0.30) / 2;
-          const halfH = (wellH + 0.26) / 2;
-          const barT  = 0.022; // bar thickness (depth out from frame)
-          const barW  = 0.018; // bar narrow dim
-          const barL  = 0.32;  // bar long dim
-          const z     = depth / 2 + 0.016;
-          const corners = [
-            { x:  halfW, y:  halfH, sx: -1, sy: -1 },
-            { x: -halfW, y:  halfH, sx:  1, sy: -1 },
-            { x:  halfW, y: -halfH, sx: -1, sy:  1 },
-            { x: -halfW, y: -halfH, sx:  1, sy:  1 },
-          ];
-          return corners.map((c, i) => (
-            <group key={`corner-bracket-${i}`} position={[c.x, c.y, z]}>
-              {/* horizontal bar of the L */}
-              <mesh position={[c.sx * barL / 2, 0, 0]} castShadow>
-                <boxGeometry args={[barL, barW, barT]} />
-                <meshStandardMaterial
-                  color={BRAND.chrome}
-                  metalness={0.92}
-                  roughness={0.28}
-                />
-              </mesh>
-              {/* vertical bar of the L */}
-              <mesh position={[0, c.sy * barL / 2, 0]} castShadow>
-                <boxGeometry args={[barW, barL, barT]} />
-                <meshStandardMaterial
-                  color={BRAND.chrome}
-                  metalness={0.92}
-                  roughness={0.28}
-                />
-              </mesh>
-              {/* rivet at the inner corner */}
-              <Rivet position={[0, 0, barT / 2 + 0.004]} />
-              {/* rivet at the end of horizontal bar */}
-              <Rivet position={[c.sx * (barL - 0.02), 0, barT / 2 + 0.004]} />
-              {/* rivet at the end of vertical bar */}
-              <Rivet position={[0, c.sy * (barL - 0.02), barT / 2 + 0.004]} />
-            </group>
-          ));
-        })()}
+        {/* (Outer wood frame + cream routed molding removed per design —
+            no border ring around the screen anymore.) */}
 
         {/* --- INSTRUCTION CARD STRIP (under-bezel labels) ---
             A long, slim recessed label strip below the screen well —
@@ -2557,69 +3011,11 @@ function Cabinet({ onButton, onScreenHostMount, fullscreen = false }) {
           );
         })()}
 
-        {/* --- GLOWING ACCENT STRIPS (top + bottom of well) ---
-            Thin lit-line accents hugging the inside of the cream
-            molding, top and bottom. Like the neon-piping that premium
-            late-80s cabinets added under their monitor bezels. */}
-        {(() => {
-          const wellW = screenW - 0.32;
-          const wellH = screenH - 0.50;
-          const stripLen = wellW + 0.08;
-          const stripH   = 0.012;
-          const z = depth / 2 + 0.018;
-          const yTop =  (wellH + 0.12) / 2 + 0.002;
-          const yBot = -(wellH + 0.12) / 2 - 0.002;
-          return (
-            <>
-              <mesh position={[0, yTop, z]}>
-                <boxGeometry args={[stripLen, stripH, 0.006]} />
-                <meshStandardMaterial
-                  color={BRAND.brandLite}
-                  emissive={BRAND.brandLite}
-                  emissiveIntensity={1.6}
-                  metalness={0.2}
-                  roughness={0.3}
-                />
-              </mesh>
-              <mesh position={[0, yBot, z]}>
-                <boxGeometry args={[stripLen, stripH, 0.006]} />
-                <meshStandardMaterial
-                  color={BRAND.brandLite}
-                  emissive={BRAND.brandLite}
-                  emissiveIntensity={1.6}
-                  metalness={0.2}
-                  roughness={0.3}
-                />
-              </mesh>
-            </>
-          );
-        })()}
-
-        {/* --- DARK RECESSED CAVITY ---
-            A black rounded-box pocket pushed BACK into the cabinet
-            housing. This is the "hole" the bezel sits inside. Its
-            depth is real (0.22 units), so when the camera moves you
-            see actual interior shadow behind the bezel — same effect
-            as a real CRT cab. */}
-        {(() => {
-          const cavityW = screenW - 0.32;
-          const cavityH = screenH - 0.50;
-          return (
-            <RoundedBox
-              args={[cavityW, cavityH, 0.22]}
-              radius={0.04}
-              smoothness={4}
-              position={[0, 0, depth / 2 - 0.11]}
-            >
-              <meshStandardMaterial
-                color="#03040a"
-                roughness={0.95}
-                metalness={0.0}
-                side={THREE.DoubleSide}
-              />
-            </RoundedBox>
-          );
-        })()}
+        {/* (Glowing accent strips + dark recessed cavity removed — the
+            cavity was oversized vs the enlarged picture and its top wall
+            was the dark "bar" showing above the screen. The screen's own
+            black backing (in the tilted assembly below) now provides the
+            dark body behind the picture.) */}
 
         {/* --- TILTED BEZEL + SCREEN ASSEMBLY ---
             Lives INSIDE the recessed cavity. The whole assembly is
@@ -2630,73 +3026,55 @@ function Cabinet({ onButton, onScreenHostMount, fullscreen = false }) {
             rotated top-left/top-right corners don't poke out beyond
             the cabinet's side walls. */}
         <group position={[0, 0, -0.16]} rotation={[screenTilt, 0, 0]}>
-          {/* OUTER BEZEL — sized to fit INSIDE the cavity opening,
-              with enough slack that the tilt rotation doesn't push
-              any corner past the cavity edges. */}
-          <RoundedBox
-            args={[screenW - 0.38, screenH - 0.56, 0.05]}
-            radius={0.045}
-            smoothness={6}
-            position={[0, 0, depth / 2 + 0.020]}
-            castShadow
-          >
-            <meshStandardMaterial
-              color={BRAND.brandDeep}
-              metalness={0.7}
-              roughness={0.32}
-              envMapIntensity={1.0}
-            />
-          </RoundedBox>
-          <RoundedBox
-            args={[screenW - 0.47, screenH - 0.65, 0.018]}
-            radius={0.035}
-            smoothness={6}
-            position={[0, 0, depth / 2 + 0.042]}
-          >
-            <meshStandardMaterial
-              color={BRAND.brand}
-              metalness={0.55}
-              roughness={0.35}
-              envMapIntensity={1.0}
-            />
-          </RoundedBox>
-          <RoundedBox
-            args={[screenW - 0.53, screenH - 0.71, 0.006]}
-            radius={0.025}
-            smoothness={4}
-            position={[0, 0, depth / 2 + 0.054]}
-          >
-            <meshStandardMaterial
-              color={BRAND.chrome}
-              metalness={0.95}
-              roughness={0.22}
-            />
-          </RoundedBox>
-          {/* Inner pure-black pocket — pushes the picture deeper. */}
+          {/* (Bezel frames removed per design: no outer plastic bezel,
+              no middle step, no chrome trim ring, no interior bevel
+              highlight, no rivets. The screen now sits in the cabinet
+              face with no border ring around it.) */}
+
+          {/* Inner black backing — sized just SMALLER than the live
+              picture so the picture fully covers it. This gives the
+              screen a solid black body to sit on without poking a dark
+              rim (the old "black bar") out above or around the picture. */}
           <mesh position={[0, 0, depth / 2 - screenRecess + 0.025]}>
-            <boxGeometry args={[screenW - 0.54, screenH - 0.72, screenRecess]} />
-            <meshStandardMaterial color="#04030a" roughness={0.95} metalness={0.0} />
+            <boxGeometry args={[screenW - 0.52, screenH - 0.70, screenRecess]} />
+            <meshStandardMaterial
+              color="#04030a"
+              emissive="#06081a"
+              emissiveIntensity={0.4}
+              roughness={0.92}
+              metalness={0.0}
+            />
           </mesh>
 
-          {/* Bezel rivets — four corners of the new (smaller) bezel. */}
-          {[
-            [ (screenW - 0.40) / 2 - 0.07,  (screenH - 0.58) / 2 - 0.07],
-            [-(screenW - 0.40) / 2 + 0.07,  (screenH - 0.58) / 2 - 0.07],
-            [ (screenW - 0.40) / 2 - 0.07, -(screenH - 0.58) / 2 + 0.07],
-            [-(screenW - 0.40) / 2 + 0.07, -(screenH - 0.58) / 2 + 0.07],
-          ].map(([x, y], i) => (
-            <Rivet key={`rv-${i}`} position={[x, y, depth / 2 + 0.047]} />
-          ))}
-
-          {/* The live CRT screen — sized to the new (smaller) bezel
-              envelope. */}
+          {/* The live CRT screen — now sized to nearly FILL the inner
+              pocket, leaving only a thin recessed rim of the dark cavity
+              wall around it. The old big inset existed to expose the 3D
+              glass-dome shoulder; with the dome gone (the convex/glossy
+              look is painted by the CSS .cabinet-glass-sheen layer over
+              the picture itself) the picture can grow to dominate the
+              cabinet face and kill the surrounding dead space. Aspect
+              ratio held at ~1.36 so the authored 1280x800 scene keeps
+              its proportions. */}
           <CRTScreen
-            width={screenW  - 0.58}
-            height={screenH - 0.76}
+            width={screenW  - 0.48}
+            height={screenH - 0.66}
             position={[0, 0, depth / 2 - screenRecess + 0.140]}
             fullscreen={fullscreen}
             onHostMount={onScreenHostMount}
           />
+
+          {/* (Corner-mask removed — the picture is now inset well inside
+              the bezel and the CSS host already rounds the DOM corners,
+              so the old alpha-mask frame is redundant and would only add
+              a stray dark ring between the picture and the chrome trim.) */}
+
+          {/* (3D convex glass dome removed — the bulging-glass illusion is
+              now carried entirely by the CSS reflection layer
+              (.cabinet-glass-sheen): a glossy diagonal light-sweep + soft
+              top glow + edge falloff painted over the live picture. That
+              reads as a curved, reflective CRT face without a separate
+              mesh, and is automatically dropped in fullscreen for a clean
+              flat picture.) */}
 
           {/* CRT halo — internal glow */}
           <pointLight
@@ -2707,6 +3085,15 @@ function Cabinet({ onButton, onScreenHostMount, fullscreen = false }) {
           />
         </group>
       </group>
+
+      {/* (No extra screen-side speakers — the existing speaker grilles
+          under the marquee overhang in MarqueeAssembly already cover
+          this role. Adding more in the narrow side margins floated
+          them off the body silhouette.) */}
+
+      {/* (LED + nameplate removed — read as a stray dark bar at
+          some camera angles. The existing brand nameplate above the
+          coin door already provides the manufacturer plate detail.) */}
 
       {/* ===================== CONTROL PANEL — SINGLE UNIFIED MESH =====================
           The entire control panel — back riser, deck slab, front
@@ -2929,6 +3316,36 @@ function Cabinet({ onButton, onScreenHostMount, fullscreen = false }) {
           onPress={() => onButton('blue')}   /* "blue" maps to Escape — used here for BACK */
           triggerKey="Escape"      /* animate this button whenever Escape fires anywhere */
         />
+
+        {/* SMALL ENGRAVED LABEL PLATES beside each button — the kind
+            of stenciled "START" / "BACK" legend printed below action
+            buttons on real cabinets. Tiny cream rectangles with an
+            inset navy stripe carrying glowing emissive text-style
+            color. They sit flush against the deck on its forward
+            slope so they catch the same light as the buttons. */}
+        {[
+          { x: W * 0.2  - 0.005, z: -panelProj * 0.08 + 0.16, w: 0.16 },
+          { x: W * 0.33 - 0.005, z:  panelProj * 0.08 + 0.16, w: 0.16 },
+        ].map(({ x, z, w }, i) => (
+          <group
+            key={`btn-label-${i}`}
+            position={[x, 0.0085, z]}
+            rotation={[-Math.PI / 2, 0, 0]}
+          >
+            <mesh>
+              <planeGeometry args={[w, 0.038]} />
+              <meshStandardMaterial color={BRAND.brandLite} roughness={0.4} metalness={0.4} />
+            </mesh>
+            <mesh position={[0, 0, 0.0005]}>
+              <planeGeometry args={[w * 0.82, 0.020]} />
+              <meshStandardMaterial
+                color={BRAND.brandDark}
+                emissive={BRAND.brand}
+                emissiveIntensity={0.6}
+              />
+            </mesh>
+          </group>
+        ))}
       </group>
 
       {/* ===================== SIDE VENT LOUVERS =====================
@@ -3179,13 +3596,11 @@ function Cabinet({ onButton, onScreenHostMount, fullscreen = false }) {
         position={[0, yOffset + baseH + screenH + 0.002, depth / 2 + DIM.marqueeOH * 0.5]}
         rotation={[0, 0, Math.PI / 2]}
       >
-        <cylinderGeometry args={[0.016, 0.016, W - 0.04, 14]} />
+        <cylinderGeometry args={[0.012, 0.012, W - 0.04, 14]} />
         <meshStandardMaterial
           color={BRAND.chrome}
-          emissive={BRAND.brand}
-          emissiveIntensity={1.2}
-          roughness={0.25}
-          metalness={0.85}
+          roughness={0.35}
+          metalness={0.9}
         />
       </mesh>
 
@@ -3523,11 +3938,24 @@ export default function ArcadeCabinet({ onScreenHostMount, fullscreen = false })
         <directionalLight position={[0, 3, -6]} intensity={0.65} color={BRAND.brandLite} />
         <pointLight position={[-2.5, 0.6, 2.5]} intensity={1.0} color={BRAND.brand}     distance={6} />
         <pointLight position={[ 2.5, 0.6, 2.5]} intensity={0.9} color={BRAND.brandLite} distance={6} />
-        {/* Top-of-marquee accent — emphasizes the overhang */}
-        <pointLight position={[ 0,   3.0, 1.4]} intensity={0.75} color={BRAND.brandLite} distance={5} />
-        {/* Marquee underglow — sells the backlit marquee by lighting
-            the speakers and bezel from above. */}
-        <pointLight position={[0, 1.6, 1.0]} intensity={0.6} color={BRAND.brandLite} distance={3.5} />
+        {/* Top-of-marquee accent — kept very subtle and pushed up/back
+            so it doesn't dump a hot spot on the marquee front face. */}
+        <pointLight position={[0, 3.6, -0.4]} intensity={0.25} color={BRAND.brandLite} distance={4} />
+        {/* HOOD-UNDERSIDE FILL — a narrow spotlight parked low and in
+            front of the cabinet, aimed UP at the dark strip between the
+            screen top and the marquee bottom. Without this, that area
+            sits in deep shadow under the marquee overhang and reads as
+            a black trapezoid floating above the screen. Tight cone +
+            short distance so it only kisses that strip. */}
+        <spotLight
+          position={[0, 0.6, 2.8]}
+          target-position={[0, 2.3, 0.4]}
+          intensity={1.4}
+          angle={0.45}
+          penumbra={0.7}
+          distance={3.5}
+          color={BRAND.brandLite}
+        />
         {/* Floor bounce — subtle warm uplight under the cabinet so the
             underside doesn't sink into pure black. */}
         <pointLight position={[0, -2.0, 1.6]} intensity={0.35} color="#ffb888" distance={3} />

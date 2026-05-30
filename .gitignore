@@ -7,3 +7,8 @@ dist-*
 .vite
 *.log
 vite.config.js.timestamp-*
+
+# caveman tooling (installed locally, not part of the portfolio)
+.agents/
+.claude/
+skills-lock.json

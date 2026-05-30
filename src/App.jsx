@@ -285,13 +285,18 @@ export default function App() {
           }
         >
           {/* Host has no React children — App imperatively appendChild()s
-              the persistent scene stage into it. Glass-sheen is a sibling
-              so React's reconciler never touches the appended node. */}
+              the persistent scene stage into it.
+
+              NOTE: fullscreen is deliberately the CLEAN, un-domed view —
+              no curved-glass sheen, no barrel vignette, no scanlines. The
+              dome glass belongs to the in-cabinet "arcade" presentation
+              only (see CRTScreen + the .is-fullscreen CSS overrides that
+              null out the host's ::before/::after CRT layers). So we no
+              longer render a .cabinet-glass-sheen sibling here. */}
           <div
             className="cabinet-screen-host is-fullscreen"
             ref={setOverlayHostEl}
           />
-          <div className="glass-sheen cabinet-glass-sheen" />
         </div>
       )}
 

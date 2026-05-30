@@ -4393,6 +4393,23 @@ body.cabinet-fullscreen .crt-overlay { display: none; }
   border-radius: 0 !important;
 }
 
+/* CLEAN FULLSCREEN — the curved-glass dome is an in-cabinet "arcade"
+   affectation only. In fullscreen we present a flat, pristine picture,
+   so we null out every CRT-glass layer that the shared
+   .cabinet-screen-host rules would otherwise inherit:
+     • ::before — the barrel/dome corner vignette
+     • ::after  — the baked scanline multiply
+   The .cabinet-glass-sheen dome overlay is already omitted from the
+   fullscreen overlay markup (see App.jsx), but we hide any stray copy
+   here too as a belt-and-braces guard. */
+.cabinet-screen-host.is-fullscreen::before,
+.cabinet-screen-host.is-fullscreen::after {
+  display: none !important;
+}
+.cabinet-fullscreen-overlay .cabinet-glass-sheen {
+  display: none !important;
+}
+
 /* Fade the underlying R3F canvas out as the body-level overlay fades in.
    Timing is coordinated with App.jsx's FS_ZOOM_MS (~750ms): the canvas
    stays fully visible while the camera dollies into the screen, then
@@ -5585,8 +5602,8 @@ html, body, #root {
   height: 800px;
   overflow: hidden;
   background: var(--bg-0);
-  /* Heavy CRT-tube corner rounding for the curved-glass feel */
-  border-radius: 90px / 70px;
+  /* Heavy, chunky CRT-tube corner rounding — the "clunky" pillow face. */
+  border-radius: 108px / 86px;
   box-shadow:
     inset 0 0 180px rgba(0, 0, 0, 0.9),
     inset 0 0 60px rgba(130, 166, 214, 0.18),
@@ -5595,15 +5612,17 @@ html, body, #root {
      anchored to this host. */
 }
 .cabinet-screen-host::before {
-  /* Strong corner vignette — sells the CRT glass bulge */
+  /* Corner vignette — softened so the (now larger) picture stays
+     readable to the edges, like the reference, rather than crushing
+     to black in the corners. */
   content: '';
   position: absolute;
   inset: 0;
   pointer-events: none;
   background: radial-gradient(
     ellipse at center,
-    transparent 45%,
-    rgba(0, 0, 0, 0.85) 100%
+    transparent 56%,
+    rgba(0, 0, 0, 0.55) 100%
   );
   z-index: 4;
 }
@@ -5622,23 +5641,104 @@ html, body, #root {
   mix-blend-mode: multiply;
   z-index: 5;
 }
-/* Glass highlight reflection across the top of the screen.
-   .cabinet-glass-sheen is the cabinet's sibling-version of the
-   sheen (host has no React children to avoid reconciler conflicts
-   with the imperatively-appended scene stage). */
+/* ============= GLOSSY CRT GLASS REFLECTION =====================
+   No 3D dome mesh anymore. The convex, glossy "light reflecting off
+   the screen" look (see reference) is faked entirely here, over the
+   live picture, with layers the eye reads as a curved glass face:
+
+     1. DIAGONAL LIGHT-SWEEP — a broad soft milky streak running
+        lower-left → upper-right, the signature reflection of a room
+        light raking across bulging glass. A thinner parallel streak
+        sits beside it so it reads as glass, not a printed gradient.
+     2. TOP SKY GLOW — soft overhead-light glow spilling down from
+        the top edge where the dome face turns toward the ceiling.
+     3. EDGE FALLOFF — gentle perimeter darkening (::after, multiply)
+        for the glass curving away at the rim. Lighter than the old
+        dome barrel — the reference screen isn't crushed at the edges.
+
+   All of this is dropped in fullscreen (see the .is-fullscreen guards
+   above) so fullscreen stays a clean flat picture.
+   =============================================================== */
+
 .cabinet-screen-host > .glass-sheen,
 .cabinet-glass-sheen {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: linear-gradient(
-    160deg,
-    rgba(255, 255, 255, 0.10) 0%,
-    rgba(255, 255, 255, 0.04) 25%,
-    transparent 50%
-  );
   z-index: 6;
+  /* Match the host's chunky corners so the reflection clips to the
+     same rounded glass shape. */
+  border-radius: 108px / 86px;
+  overflow: hidden;
+  /* No perimeter rim (that read as a "glass border" around the
+     screen). Just a soft glow spilling off the top edge — overhead
+     light catching the top of the bulge. */
+  box-shadow:
+    inset 0 16px 44px rgba(255, 255, 255, 0.12);
+  background:
+    /* PRIMARY DIAGONAL LIGHT-SWEEP — broad soft milky reflection. */
+    linear-gradient(
+      37deg,
+      transparent 28%,
+      rgba(255, 255, 255, 0.08) 41%,
+      rgba(255, 255, 255, 0.30) 49%,
+      rgba(255, 255, 255, 0.34) 52%,
+      rgba(255, 255, 255, 0.10) 60%,
+      transparent 70%
+    ),
+    /* SECONDARY thinner parallel streak — sells "glass" not "gradient". */
+    linear-gradient(
+      37deg,
+      transparent 62%,
+      rgba(255, 255, 255, 0.14) 69%,
+      rgba(255, 255, 255, 0.04) 74%,
+      transparent 80%
+    ),
+    /* TOP SKY GLOW — overhead light catching the top of the bulge. */
+    radial-gradient(
+      ellipse 130% 50% at 50% -6%,
+      rgba(255, 255, 255, 0.34) 0%,
+      rgba(255, 255, 255, 0.10) 40%,
+      transparent 72%
+    );
+  mix-blend-mode: screen;
+}
+
+/* EDGE FALLOFF — gentle perimeter darkening for the glass curving
+   away from the viewer at the rim. Multiply so it works on any
+   content; much lighter than the old dome barrel. */
+.cabinet-glass-sheen::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
   border-radius: inherit;
+  background: radial-gradient(
+    ellipse 96% 96% at 50% 48%,
+    transparent 52%,
+    rgba(0, 0, 0, 0.16) 74%,
+    rgba(0, 0, 0, 0.40) 90%,
+    rgba(0, 0, 0, 0.66) 100%
+  );
+  mix-blend-mode: multiply;
+  z-index: 7;
+}
+
+/* Dust, micro-scratches, and fingerprint smudges — sparse and low
+   opacity now that the dome effect carries the realism. Just
+   enough to keep the glass from looking digitally clean. */
+.cabinet-glass-sheen::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='800' height='500' viewBox='0 0 800 500'><g fill='white'><circle cx='128' cy='44' r='0.6' opacity='.35'/><circle cx='312' cy='89' r='0.8' opacity='.40'/><circle cx='498' cy='61' r='0.7' opacity='.35'/><circle cx='631' cy='152' r='0.9' opacity='.40'/><circle cx='219' cy='178' r='0.7' opacity='.35'/><circle cx='418' cy='289' r='0.9' opacity='.40'/><circle cx='612' cy='198' r='0.7' opacity='.35'/><circle cx='118' cy='378' r='0.6' opacity='.30'/><circle cx='319' cy='371' r='0.8' opacity='.35'/><circle cx='518' cy='451' r='0.7' opacity='.30'/><circle cx='721' cy='438' r='0.6' opacity='.30'/></g><g stroke='white' stroke-linecap='round' fill='none'><line x1='298' y1='201' x2='389' y2='271' stroke-width='0.5' opacity='.10'/><line x1='588' y1='289' x2='691' y2='362' stroke-width='0.5' opacity='.10'/><line x1='42' y1='271' x2='141' y2='338' stroke-width='0.5' opacity='.10'/></g></svg>");
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  mix-blend-mode: screen;
+  opacity: 0.5;
+  z-index: 5;
 }
 
 /* Coin-door label text shown on the lower body of the cabinet */
