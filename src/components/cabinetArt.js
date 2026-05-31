@@ -1128,45 +1128,90 @@ export function getCabinetTextures() {
   const sidePanel = buildSidePanel();
   const kickPlate = buildKickPlate();
 
-  // Load the real side-art PNG and chroma-key its magenta background to
-  // transparent so the navy cabinet paint shows through everywhere the
-  // pixel art doesn't cover. The chase-light frame around the side art
-  // is drawn as real 3D bulb meshes that follow the cabinet's silhouette
-  // (see <SideChaseLights /> in ArcadeCabinet.jsx), so this canvas only
-  // holds the character art itself — no procedural lightbox here.
+  // Build the side art as a dense repeating tile pattern of the
+  // SideArtLogo cube motif — staggered brick-grid like the reference,
+  // with small rotation jitter per tile so it reads as organic rather
+  // than mechanical. Background is a muted blue-gray (softer than the
+  // original near-white #ECF0F1) so it doesn't glare on the cabinet.
+  const SIDE_BG = '#D8DEE3';     // toned-down off-white (was #ECF0F1)
+  const SIDE_W = 1024;
+  const SIDE_H = 2048;   // taller than wide to match the cabinet side aspect
   const sideArtCanvas = document.createElement('canvas');
-  sideArtCanvas.width = 4;   // tiny placeholder until the PNG decodes
-  sideArtCanvas.height = 4;
+  sideArtCanvas.width  = SIDE_W;
+  sideArtCanvas.height = SIDE_H;
+  {
+    const ctx = sideArtCanvas.getContext('2d');
+    ctx.imageSmoothingEnabled = true;
+    ctx.fillStyle = SIDE_BG;
+    ctx.fillRect(0, 0, SIDE_W, SIDE_H);
+  }
+
   const sideArtPNG = new THREE.CanvasTexture(sideArtCanvas);
   sideArtPNG.colorSpace = THREE.SRGBColorSpace;
-  sideArtPNG.magFilter = THREE.NearestFilter;          // crisp pixel art
-  sideArtPNG.minFilter = THREE.LinearMipmapNearestFilter;
-  sideArtPNG.anisotropy = 4;
+  sideArtPNG.magFilter = THREE.LinearFilter;
+  sideArtPNG.minFilter = THREE.LinearMipmapLinearFilter;
+  sideArtPNG.anisotropy = 8;
   sideArtPNG.premultiplyAlpha = false;
 
-  (function loadAndChromaKey() {
+  (function loadAndStampLogos() {
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.onload = () => {
-      sideArtCanvas.width  = img.width;
-      sideArtCanvas.height = img.height;
+      // SideArtLogo.png is 1980x1114 with the cube/square motif
+      // occupying a tight bbox of roughly (181,171)→(901,898).
+      const CROP_X = 181, CROP_Y = 171;
+      const CROP_W = 901 - 181;   // 720
+      const CROP_H = 898 - 171;   // 727  (≈ square)
       const ctx = sideArtCanvas.getContext('2d');
-      ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(img, 0, 0);
-      // Knock out the MAGENTA chroma-key background (#FF00FF).
-      const data = ctx.getImageData(0, 0, img.width, img.height);
-      const px = data.data;
-      for (let i = 0; i < px.length; i += 4) {
-        const r = px[i], g = px[i + 1], b = px[i + 2];
-        if (r > 180 && g < 90 && b > 180) {
-          px[i + 3] = 0;
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+
+      // ---- Tile grid parameters --------------------------------
+      // TILE       = on-canvas size of each motif (px). Sized so
+      //              roughly 4 motifs span the panel width — large,
+      //              poster-scale stamps that read clearly from
+      //              across a room rather than reading as texture.
+      // STEP_X/Y   = center-to-center spacing. Slightly smaller than
+      //              TILE so adjacent stamps overlap and form the
+      //              continuous field seen in the reference.
+      // OFFSET     = brick-row horizontal stagger on odd rows.
+      // JITTER_DEG = small random rotation per tile for organic feel.
+      const TILE       = 320;
+      const STEP_X     = 260;
+      const STEP_Y     = 230;
+      const OFFSET     = STEP_X / 2;
+      const JITTER_DEG = 14;
+
+      // Deterministic per-tile jitter so the pattern is stable
+      // across rebuilds (mulberry32 lives at module scope above).
+      const rand = mulberry32(2025);
+
+      // Walk a brick grid covering the panel, with margins so
+      // partial tiles at the edges blend cleanly.
+      const rows = Math.ceil(SIDE_H / STEP_Y) + 2;
+      const cols = Math.ceil(SIDE_W / STEP_X) + 2;
+      for (let r = -1; r < rows; r++) {
+        const yCenter = r * STEP_Y + STEP_Y / 2;
+        const rowOffset = (r % 2 === 0) ? 0 : OFFSET;
+        for (let c = -1; c < cols; c++) {
+          const xCenter = c * STEP_X + STEP_X / 2 + rowOffset;
+          const angle = ((rand() - 0.5) * 2) * (JITTER_DEG * Math.PI / 180);
+          ctx.save();
+          ctx.translate(xCenter, yCenter);
+          ctx.rotate(angle);
+          ctx.drawImage(
+            img,
+            CROP_X, CROP_Y, CROP_W, CROP_H,
+            -TILE / 2, -TILE / 2,
+            TILE, TILE,
+          );
+          ctx.restore();
         }
       }
-      ctx.putImageData(data, 0, 0);
       sideArtPNG.needsUpdate = true;
     };
-    img.onerror = () => { /* keep placeholder canvas */ };
-    img.src = '/PixelArtSideArt.jpg';
+    img.onerror = () => { /* keep solid-color panel */ };
+    img.src = '/SideArtLogo.png';
   })();
 
   cache = {

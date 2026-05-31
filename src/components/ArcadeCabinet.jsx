@@ -2562,65 +2562,14 @@ function Cabinet({ onButton, onScreenHostMount, fullscreen = false }) {
       <GlowingEdgeTrim curve={leftEdgeCurve} />
       <GlowingEdgeTrim curve={rightEdgeCurve} />
 
-      {/* CROSS-CONNECTORS — short horizontal cream tubes joining the
-          left and right silhouette loops at the key landmarks (top of
-          marquee, hood-step lip, bottom of base). With these added,
-          the cream highlight reads as one continuous cage wrapping
-          the whole cabinet rather than two disconnected loops. */}
-      {/* Cream cross-connectors that close the LED ring on the FRONT
-          of the cabinet — one along every horizontal curve so the loop
-          reads as a single continuous outline wrapping the silhouette.
-          Each is a slim cream cylinder spanning the full cabinet
-          width, parked just outboard of the body bevel. */}
-      {(() => {
-        const oh = DIM.marqueeOH;
-        const yBottom = yOffset;
-        const yBodyTop = yOffset + baseH + screenH;
-        const yTop    = yOffset + totalH;
-        const r = Math.min(DIM.hoodCurveR, oh, (yTop - yBodyTop) * 0.5);
-        const deckTopY   = yOffset + baseH + DIM.panelH * 0.5;
-        const deckBotY   = deckTopY - DIM.panelH;
-        const deckTopFY  = deckTopY - DIM.deckSlope;
-        const deckBotFY  = deckBotY - DIM.deckSlope;
-        const zDeckFront = depth / 2 + DIM.panelProj;
-        const lineR = 0.017;
-        const lineLen = W + 0.10;  // sit just outboard of the body bevel rim
-        const lineMat = (
-          <meshStandardMaterial
-            color={BRAND.brandLite}
-            emissive={BRAND.brandLite}
-            emissiveIntensity={2.2}
-            metalness={0.05}
-            roughness={0.4}
-            toneMapped={false}
-          />
-        );
-        // Every horizontal landmark on the cabinet silhouette — top to
-        // bottom — so the outline traces every curve.
-        const bars = [
-          { y: yTop,                z: depth / 2 + oh },          // marquee top FRONT
-          { y: yTop,                z: -depth / 2 },              // marquee top BACK
-          { y: yBodyTop,            z: depth / 2 + oh },          // marquee front-bottom (hood lip)
-          { y: yBodyTop - r,        z: depth / 2 },               // hood-curve start on body front
-          { y: deckTopY,            z: depth / 2 + 0.005 },       // top of body front (deck-back seam)
-          { y: deckTopFY,           z: zDeckFront - 0.04 },       // deck TOP-FRONT (lowered)
-          { y: deckBotFY + 0.04,    z: zDeckFront },              // deck FRONT bullnose center
-          { y: deckBotFY,           z: zDeckFront - 0.04 },       // deck BOTTOM-FRONT (lowered)
-          { y: deckBotY,            z: depth / 2 + 0.16 + 0.005 },// deck underside meets body curve
-          { y: yBottom + 0.005,     z: depth / 2 },               // body front BOTTOM
-          { y: yBottom + 0.005,     z: -depth / 2 },              // body BACK bottom
-        ];
-        return bars.map((b, i) => (
-          <mesh
-            key={`outline-bar-${i}`}
-            position={[0, b.y, b.z]}
-            rotation={[0, 0, Math.PI / 2]}
-          >
-            <cylinderGeometry args={[lineR, lineR, lineLen, 12]} />
-            {lineMat}
-          </mesh>
-        ));
-      })()}
+      {/* CROSS-CONNECTORS REMOVED — these were short horizontal
+          blue-cream cylinders joining the left and right silhouette
+          loops at each landmark (marquee top, hood lip, deck edges,
+          body bottom). Their ends were rendering as visible blue
+          protrusions on each side of the cabinet. The
+          GlowingEdgeTrim curves above already trace the full
+          silhouette on each side, so the cross-bars are not needed
+          for the LED-outline read. */}
 
       {/* (FRONT-FACE CREAM TRIM removed — the single thin cream T-mold
           line above already traces the cabinet silhouette. Adding
@@ -2824,34 +2773,50 @@ function Cabinet({ onButton, onScreenHostMount, fullscreen = false }) {
           in body paint color. We just decal the side artwork on top
           of it, on both sides of the cabinet, covering the body
           portion (base + screen housing). */}
+      {/* The side decal uses the SAME cabinetShape as the body, extruded
+          as a paper-thin slab so it exactly traces the cabinet silhouette
+          (base + screen housing + hood + marquee, with all curves and
+          deck projections intact). This guarantees the white panel never
+          clips past the cabinet outline and never leaves a gap inside it.
+          We render two of them — one hugging each outer side face — and
+          shift them OUTSIDE the body's 0.07 bevel so they sit on top of
+          the painted cabinet sides without Z-fighting. */}
+      {/* Keep BOTH decals at the SAME rotation as the cabinet body
+          (-π/2 around Y) so the shape's front/back orientation matches
+          on both sides — otherwise the deck protrusion ends up on the
+          wrong side of one of the decals. Both extrude in the same
+          world direction (toward -X); we just shift the RIGHT decal's
+          X position so its outer face lands at +(W/2 + bevel) while the
+          LEFT decal's outer face lands at -(W/2 + bevel). */}
       {[1, -1].map((side) => {
-        // Push the side art plane OUTSIDE the body's extrude bevel
-        // (the body extrude has bevelSize: 0.07, so the cabinet
-        // actually extends to x = ±(W/2 + 0.07)). We sit at
-        // ±(W/2 + 0.085) so the decal hovers JUST outside the bevel
-        // and cannot Z-fight or be buried inside the body geometry.
-        const x = side * (W / 2 + 0.085);
-        const yRot = side > 0 ? -Math.PI / 2 : Math.PI / 2;
-        const bodyH = baseH + screenH;
-        // Bias the mesh upward so the art fills the top of the side
-        // panel instead of leaving a navy gap under the marquee.
-        const sideArtYBias = 0.55;
-        const bodyCenter = yOffset + bodyH / 2 + sideArtYBias;
+        const decalThickness = 0.012;
+        const bevel = 0.07;
+        // Body face is at x = ±(W/2 + bevel). The slab extrudes from
+        // its anchor toward -X by `decalThickness`. Park the LEFT
+        // decal at its anchor = outer face position; push the RIGHT
+        // decal anchor outward by decalThickness so its OUTER (front)
+        // face lands at the same offset from the body.
+        const xPos = side > 0
+          ? +(W / 2 + bevel) + decalThickness + 0.001
+          : -(W / 2 + bevel) - 0.001;
         return (
           <mesh
             key={`sideart-${side}`}
-            position={[x, bodyCenter, 0]}
-            rotation={[0, yRot, 0]}
+            position={[xPos, 0, 0]}
+            rotation={[0, -Math.PI / 2, 0]}
             renderOrder={2}
           >
-            <planeGeometry args={[depth * 0.98, bodyH * 0.98]} />
+            <extrudeGeometry args={[cabinetShape, {
+              depth: decalThickness,
+              bevelEnabled: false,
+              curveSegments: 2,
+              steps: 1,
+            }]} />
             <meshBasicMaterial
               map={textures.sidePanel}
               color={'#ffffff'}
               toneMapped={false}
               side={THREE.DoubleSide}
-              transparent
-              alphaTest={0.5}
             />
           </mesh>
         );
@@ -2937,7 +2902,10 @@ function Cabinet({ onButton, onScreenHostMount, fullscreen = false }) {
             ambient light even in shadow. */}
         {(() => {
           const wellH = screenH - 0.74;
-          const plateW = screenW + 0.20;
+          // Fit inside the cabinet body width (was screenW + 0.20, which
+          // extended 0.10 past each side as visible blue stubs sticking
+          // out of the cabinet's side faces).
+          const plateW = screenW - 0.10;
           const plateH = 0.45;
           const plateY = (wellH + 0.30) / 2 + plateH / 2 - 0.02;
           return (
@@ -3391,54 +3359,29 @@ function Cabinet({ onButton, onScreenHostMount, fullscreen = false }) {
       })}
 
       {/* ===================== HORIZONTAL ACCENT STRIPE =====================
-          A glowing brand-blue trim line wrapping the cabinet around
-          the seam between the base and the screen housing. Reads as
-          a backlit acrylic stripe — purely decorative, but it ties
-          the silhouette together visually. */}
+          A glowing brand-blue trim line along the front-face seam
+          between the base and the screen housing. Reads as a backlit
+          acrylic stripe — purely decorative, but it ties the
+          silhouette together visually.
+
+          NOTE: previously there were matching left/right side stripes
+          that wrapped this seam around the cabinet, but their outer
+          ends visibly poked past the side faces at front 3/4 angles
+          as little blue protrusions on each side. Removed — the front
+          stripe alone reads cleanly. */}
       {(() => {
         const stripeY = yOffset + baseH - 0.012;
         return (
-          <>
-            {/* front face stripe */}
-            <mesh position={[0, stripeY, depth / 2 + 0.012]}>
-              <boxGeometry args={[W - 0.08, 0.022, 0.010]} />
-              <meshStandardMaterial
-                color={BRAND.brandLite}
-                emissive={BRAND.brandLite}
-                emissiveIntensity={1.8}
-                metalness={0.3}
-                roughness={0.25}
-              />
-            </mesh>
-            {/* left side stripe */}
-            <mesh
-              position={[-W / 2 - 0.012, stripeY, 0]}
-              rotation={[0, Math.PI / 2, 0]}
-            >
-              <boxGeometry args={[depth - 0.08, 0.022, 0.010]} />
-              <meshStandardMaterial
-                color={BRAND.brandLite}
-                emissive={BRAND.brandLite}
-                emissiveIntensity={1.8}
-                metalness={0.3}
-                roughness={0.25}
-              />
-            </mesh>
-            {/* right side stripe */}
-            <mesh
-              position={[W / 2 + 0.012, stripeY, 0]}
-              rotation={[0, -Math.PI / 2, 0]}
-            >
-              <boxGeometry args={[depth - 0.08, 0.022, 0.010]} />
-              <meshStandardMaterial
-                color={BRAND.brandLite}
-                emissive={BRAND.brandLite}
-                emissiveIntensity={1.8}
-                metalness={0.3}
-                roughness={0.25}
-              />
-            </mesh>
-          </>
+          <mesh position={[0, stripeY, depth / 2 + 0.012]}>
+            <boxGeometry args={[W - 0.08, 0.022, 0.010]} />
+            <meshStandardMaterial
+              color={BRAND.brandLite}
+              emissive={BRAND.brandLite}
+              emissiveIntensity={1.8}
+              metalness={0.3}
+              roughness={0.25}
+            />
+          </mesh>
         );
       })()}
 
