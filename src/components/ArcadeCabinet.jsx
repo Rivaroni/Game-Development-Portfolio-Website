@@ -3643,72 +3643,93 @@ function CameraRig({ fullscreen = false }) {
     // camera can stay close instead of retreating to fit the full
     // cabinet width at narrow aspect ratios.
     const screenTop = yOffset + DIM.baseH + DIM.screenH;
-    // All phone-portrait aspects (anything narrower than 0.6 — both
-    // iPhone and ultra-narrow foldables) drop the marquee from the
-    // frame entirely so the CRT screen + joystick deck are the hero.
-    const phonePortrait = aspect < 0.6;
-    let visibleSpan = phonePortrait
-      ? (screenTop - phoneControlsBottom)                     // ~2.55
-      : (marqueeTop - controlsBottom);                        // ~3.55
-    let widthSpan   = DIM.W;                                  // 3.05
 
-    // We crop tight across ALL form factors — marquee almost kisses
-    // the top of the viewport, controls almost kiss the bottom — so
-    // the cabinet feels equally prominent on mobile as on desktop.
-    // Only the FOV widens on narrower aspects to keep horizontal fit.
-    let vPad, fov;
-    if (aspect >= 1.6) {        // wide desktop
-      fov = 28; vPad = 0.08;
-    } else if (aspect >= 1.2) { // standard desktop
-      fov = 30; vPad = 0.10;
-    } else if (aspect >= 0.85) {// square / small desktop / tablet
-      fov = 34; vPad = 0.12;
-    } else if (aspect >= 0.6) { // portrait tablet (iPad portrait)
-      fov = 42; vPad = 0.14;
-    } else if (aspect >= 0.45) {// iPhone portrait — marquee OUT of
-      // frame, CRT panel + joystick deck are the hero. We accept
-      // some horizontal bleed past the viewport edges so the camera
-      // doesn't retreat to fit the full cabinet width.
-      // TUNING: lower `fov` = zoom in more. `vPad` adds breathing
-      // room above/below — bump it up to pull the camera back.
-      fov = 50; vPad = 1.2;
-    } else {                    // ultra-narrow / foldable portrait
-      // Even narrower aspect — widen FOV a bit more so the screen
-      // + controls fit vertically without the camera shooting back.
-      // TUNING: lower `fov` = zoom in more. `vPad` adds breathing
-      // room above/below.
-      fov = 54; vPad = 1.0;
-    }
+    // ---- SMOOTH ASPECT-DRIVEN FRAMING ----
+    // Previously this branch used discrete aspect tiers (>=1.6, >=1.2,
+    // >=0.85, <0.85) with a hard `phonePortrait = aspect < 0.6` flag.
+    // Each boundary was a step discontinuity in FOV, vPad, visibleSpan,
+    // and yLook — so as the user resized through ~0.85 and ~0.60 the
+    // camera would jump (zoom out at one boundary, snap back in at the
+    // next). We replace every step with a SMOOTHSTEP blend so the
+    // camera continuously interpolates between two endpoint poses
+    // across the full aspect range:
+    //
+    //   WIDE pose  (aspect ≥ 1.6, desktop):  fov 28°, vPad 0.08,
+    //                                         frame marquee → controls,
+    //                                         yLook at cabinet midpoint
+    //   NARROW pose (aspect ≤ 0.45, phone):  fov 42°, vPad 0.50,
+    //                                         frame screenTop → phone
+    //                                         controls (marquee bleeds
+    //                                         off top), yLook re-aimed
+    //
+    // Anything in between blends smoothly via smoothstep, so resizing
+    // the window slides through one continuous camera motion with no
+    // visible step at any threshold.
+    const smoothstep = (edge0, edge1, x) => {
+      const t = Math.min(1, Math.max(0, (x - edge0) / (edge1 - edge0)));
+      return t * t * (3 - 2 * t);
+    };
+    // narrowT = 0 at wide desktop, → 1 at narrow phone. Smoothstep
+    // covers the full transition zone from 1.6 down to 0.45 so the
+    // change is gradual instead of step-tiered.
+    const narrowT = smoothstep(0.45, 1.6, aspect);
+    const wideT   = narrowT;          // (for readability — fov uses 1-t)
+
+    // Lerp every parameter across narrowT.
+    const lerp = (a, b, t) => a + (b - a) * t;
+
+    // FOV: 28° at wide → 42° at narrow.
+    const fov  = lerp(42, 28, wideT);
+    // vPad: 0.50 at narrow → 0.08 at wide.
+    const vPad = lerp(0.50, 0.08, wideT);
+
+    // Vertical span endpoints. At narrow we frame only screenTop →
+    // phoneControlsBottom (marquee out of frame, controls fully in).
+    // At wide we frame marqueeTop → controlsBottom (full cabinet).
+    // Both top and bottom edges lerp independently so the camera
+    // pans + reframes smoothly.
+    const topEdge    = lerp(screenTop,           marqueeTop,     wideT);
+    const bottomEdge = lerp(phoneControlsBottom, controlsBottom, wideT);
+    let visibleSpan  = topEdge - bottomEdge;
+    let widthSpan    = DIM.W;
 
     visibleSpan *= (1 + vPad);
-    widthSpan   *= (1 + (aspect < 0.85 ? 0.06 : 0.08));
+    widthSpan   *= (1 + lerp(0.06, 0.08, wideT));
 
     camera.fov = fov;
     fovBase.current = fov;
     const vFov = (fov * Math.PI) / 180;
 
-    // Distance needed so the visible vertical span fits the frame
     const distV = (visibleSpan / 2) / Math.tan(vFov / 2);
-    // Distance needed so the horizontal width fits at this aspect
     const hFov  = 2 * Math.atan(Math.tan(vFov / 2) * aspect);
     const distH = (widthSpan / 2) / Math.tan(hFov / 2);
 
-    // Pick whichever is greater so BOTH dimensions fit — EXCEPT on
-    // phone portrait, where we intentionally let horizontal bleed
-    // off-screen so the camera stays close. Using distV only keeps
-    // the cabinet filling the vertical space instead of shrinking
-    // to fit its full width.
-    const z = phonePortrait ? distV : Math.max(distV, distH);
+    // Camera distance: at WIDE aspects we want both dimensions to fit
+    // (Math.max), so the cabinet stays whole. At NARROW aspects the
+    // cabinet sides intentionally bleed off the viewport so the camera
+    // can stay close — using distV only. With the ultra-narrow easing
+    // (RETREAT_THRESH) added so that EXTREME narrow widths gradually
+    // pull the camera back instead of cropping the cabinet into a tiny
+    // center strip. We blend between the two strategies across narrowT.
+    const RETREAT_THRESH = 2.2;
+    let narrowZ;
+    if (distH <= distV * RETREAT_THRESH) {
+      narrowZ = distV;
+    } else {
+      const overshoot = (distH / distV - RETREAT_THRESH);
+      const blend = Math.min(1, overshoot);
+      narrowZ = distV + (distH - distV) * blend;
+    }
+    const wideZ = Math.max(distV, distH);
+    // Smoothly blend between the two distance strategies — no hard
+    // phonePortrait flip. At wideT=0 → wideZ, at wideT=1 → narrowZ.
+    const z = lerp(narrowZ, wideZ, wideT);
 
-    // Aim the camera at the MIDPOINT of the visible span so marquee
-    // and controls are equidistant from the frame edges. On phone we
-    // recompute that midpoint against the phone span (screenTop to
-    // phoneControlsBottom) — marquee is out of frame, so the screen
-    // sits in the upper-mid and joystick deck reads as foreground at
-    // the very bottom.
-    const yLook = phonePortrait
-      ? (screenTop + phoneControlsBottom) / 2
-      : (marqueeTop + controlsBottom) / 2;
+    // Look target: lerp midpoint between narrow (CRT + controls) and
+    // wide (marquee + controls) framings.
+    const narrowYLook = (screenTop  + phoneControlsBottom) / 2;
+    const wideYLook   = (marqueeTop + controlsBottom)      / 2;
+    const yLook = lerp(narrowYLook, wideYLook, wideT);
     target.current.set(0, yLook, 0);
 
     // Camera height matches the look target — keeps the view level
