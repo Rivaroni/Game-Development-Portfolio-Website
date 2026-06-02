@@ -4379,6 +4379,9 @@ body.cabinet-fullscreen .crt-overlay { display: none; }
   width: 100vw !important;
   height: 100vh !important;
   border-radius: 0 !important;
+  /* Cancel the rounded clip-path from the base rule — fullscreen wants
+     a flat, edge-to-edge picture with no corner rounding. */
+  clip-path: none !important;
   box-shadow:
     inset 0 0 120px rgba(0, 0, 0, 0.45),
     inset 0 0 10px rgba(255, 255, 255, 0.04) !important;
@@ -4391,6 +4394,7 @@ body.cabinet-fullscreen .crt-overlay { display: none; }
   width: 100% !important;
   height: 100% !important;
   border-radius: 0 !important;
+  clip-path: none !important;
 }
 
 /* CLEAN FULLSCREEN — the curved-glass dome is an in-cabinet "arcade"
@@ -5202,7 +5206,12 @@ body:not(.cabinet-fullscreen) canvas {
      a tall narrow phone. Tighten the radius proportionally + clip the
      decorative inner border to the same shape so nothing pokes past
      the rounded glass. */
-  .cabinet-screen-host { border-radius: 36px / 36px; }
+  /* Override the desktop clip-path too — it must match border-radius
+     or the corners will be cut at the wrong radius on phones. */
+  .cabinet-screen-host {
+    border-radius: 36px / 36px;
+    clip-path: inset(0 round 36px / 36px);
+  }
   .title-scene::before {
     inset: 4px;
     border-radius: 32px / 32px;
@@ -5569,8 +5578,12 @@ body:not(.cabinet-fullscreen) canvas {
      fixed override here. */
 
   /* Even tighter corner radius on small phones — the CRT host's
-     90/70 desktop ellipse looks comically large at this width. */
-  .cabinet-screen-host { border-radius: 28px / 28px; }
+     90/70 desktop ellipse looks comically large at this width.
+     clip-path must match border-radius (see iOS Safari fix note above). */
+  .cabinet-screen-host {
+    border-radius: 28px / 28px;
+    clip-path: inset(0 round 28px / 28px);
+  }
   .title-scene::before {
     inset: 3px;
     border-radius: 25px / 25px;
@@ -5600,10 +5613,24 @@ html, body, #root {
   position: relative;
   width: 1280px;
   height: 800px;
-  overflow: hidden;
   background: var(--bg-0);
-  /* Heavy, chunky CRT-tube corner rounding — the "clunky" pillow face. */
+  /* Heavy, chunky CRT-tube corner rounding — the "clunky" pillow face.
+     IMPORTANT: clip-path is used in addition to border-radius. iOS Safari
+     has a WebKit bug where an element with `border-radius` + `overflow:
+     hidden` AND a 3D-rotated ancestor (here: drei's <Html transform>
+     wrapper, plus the parent group's `screenTilt` rotateX of ~-0.18 rad)
+     rasterizes its subtree at a stable vertical offset (~50px on iPhone
+     12 Pro Max) while hit-testing stays at the logical, un-offset position.
+     Result: the CRT picture appears shifted DOWN from its bezel, but taps
+     still register at the original (correctly-aligned) coordinates — so
+     users tap where they SEE a button and nothing happens.
+     `clip-path: inset(... round ...)` goes through a different compositor
+     path that respects the 3D transform on iOS, so it clips correctly
+     without triggering the offset bug. We keep `border-radius` for the
+     box-shadow rounding and drop `overflow: hidden` (clip-path now handles
+     all clipping). */
   border-radius: 108px / 86px;
+  clip-path: inset(0 round 108px / 86px);
   box-shadow:
     inset 0 0 180px rgba(0, 0, 0, 0.9),
     inset 0 0 60px rgba(130, 166, 214, 0.18),
