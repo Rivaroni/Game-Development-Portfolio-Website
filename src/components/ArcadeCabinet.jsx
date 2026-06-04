@@ -3582,7 +3582,33 @@ function Cabinet({ onButton, onScreenHostMount, fullscreen = false }) {
      A resize listener keeps it accurate as the user resizes the window.
    ---------------------------------------------------------------------- */
 function CameraRig({ fullscreen = false }) {
-  const { camera, size } = useThree();
+  const { camera, size, gl, setSize } = useThree();
+
+  // Belt-and-braces resize sync for iOS Safari. R3F resizes via a
+  // ResizeObserver on the canvas's parent, which reliably fires when the
+  // canvas's content-box height changes (it does, since height is bound
+  // to --app-vh). But the URL-bar collapse on iOS can change the visual
+  // viewport WITHOUT a layout reflow of the fixed canvas in some Safari
+  // versions, so we also listen to visualViewport directly and force R3F
+  // to re-measure to the real visible box. This keeps useThree().size —
+  // and therefore the camera framing and the pointer raycaster — locked
+  // to exactly what the user sees, eliminating the portrait "screen
+  // shoved down / controls clipped" mismatch.
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.visualViewport) return;
+    const vv = window.visualViewport;
+    const sync = () => {
+      const w = Math.round(vv.width);
+      const h = Math.round(vv.height);
+      if (w > 0 && h > 0) setSize(w, h);
+    };
+    vv.addEventListener('resize', sync);
+    window.addEventListener('orientationchange', sync);
+    return () => {
+      vv.removeEventListener('resize', sync);
+      window.removeEventListener('orientationchange', sync);
+    };
+  }, [setSize, gl]);
 
   // Refs declared up-front so the responsive useEffect can reset the
   // mouse-parallax baseline whenever the viewport size changes.
@@ -3867,7 +3893,31 @@ export default function ArcadeCabinet({ onScreenHostMount, fullscreen = false })
         dpr={[1, 2]}
         camera={{ position: [0, 1.05, 4.85], fov: 38 }}
         gl={{ antialias: true, alpha: true }}
-        style={{ position: 'fixed', inset: 0, background: 'transparent' }}
+        // NOTE: do NOT use `inset: 0` here. A position:fixed element with
+        // inset:0 resolves against the iOS *layout* (large) viewport, so
+        // on iPhone the canvas stays full-tall even while Safari's URL bar
+        // is showing — the visible slice is shorter, so the camera frames
+        // for a taller window than you see and the control deck gets
+        // pushed below the URL bar (the "screen shoved down, controls
+        // clipped" portrait bug). Instead we pin top/left and bind the
+        // height to the REAL visible viewport: native dvh where supported,
+        // falling back to the --app-vh custom property (set + kept current
+        // by the visualViewport script in index.html). When the bar
+        // shows/hides, this height changes, R3F's ResizeObserver fires,
+        // useThree().size updates, and CameraRig re-frames to match.
+        // height is driven by --app-vh (always set by index.html's script,
+        // updated on visualViewport resize) so it works on every iOS
+        // version. We deliberately use the JS value rather than an inline
+        // `100dvh` because inline styles can't @supports-guard the dvh unit
+        // — an unsupported value would leave a fixed div at height:0.
+        style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          width: '100%',
+          height: 'var(--app-vh, 100vh)',
+          background: 'transparent',
+        }}
       >
         {/* Camera sits at standing height, pulled back. Aimed at the
             screen so:
