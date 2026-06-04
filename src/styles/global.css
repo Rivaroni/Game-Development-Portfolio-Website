@@ -92,12 +92,20 @@
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
 html, body, #root {
-  /* Track the REAL visible viewport height. --app-vh is set by the inline
-     script in index.html (visualViewport-based) and kept current as iOS
-     Safari's URL bar shows/hides; the @supports block below prefers the
-     native dvh unit where available. Using 100% here would inherit the
-     iOS *large* viewport height, pushing the 3D cabinet down behind the
-     URL bar and misaligning its tap targets. */
+  /* Lock to a STABLE viewport height so the layout never reflows after
+     first paint. --app-vh is set by the inline script in index.html and
+     is seeded from the SMALL (URL-bar-visible) viewport; the @supports
+     block below prefers the native svh unit. We deliberately use the
+     SMALL viewport (not dvh / large), because on iOS the URL bar only
+     collapses when the page is scrollable. By pinning the app as a
+     fixed, non-scrolling overlay (see position:fixed below) at the
+     small height, the URL bar never collapses, the visible viewport
+     never changes after load, and the 3D camera + the projected HTML
+     CRT screen are computed once against one stable size — so they stay
+     perfectly coincident. (Previously we tracked the *changing* visible
+     height with dvh, and that mid-session resize is exactly what
+     desynced the flat HTML screen layer from the angled 3D cabinet,
+     making the screen appear "pushed down" on first open on mobile.) */
   height: var(--app-vh, 100vh);
   width: 100%;
   background: var(--bg-0);
@@ -111,18 +119,27 @@ html, body, #root {
      page sideways. Belt + braces with overscroll-behavior to also kill
      rubber-band horizontal pull on iOS Safari. */
   overflow-x: hidden;
-  overscroll-behavior-x: none;
-  /* Allow only vertical touch scrolling so swipes can't pan sideways. */
-  touch-action: pan-y;
+  overscroll-behavior: none;
+  /* No page scrolling at all — kills the iOS URL-bar collapse (and the
+     rubber-band overscroll that triggers it). This is what keeps the
+     viewport height constant after load. Inner scrollable regions opt
+     back in locally with their own touch-action / overflow. */
+  touch-action: none;
   letter-spacing: 0.5px;
 }
 
-/* Native dynamic-viewport unit: on browsers that support dvh, let the
-   engine track the visible height directly (smoother than the JS prop
-   during URL-bar collapse animations). Falls back to the --app-vh
-   custom property above on older iOS. */
-@supports (height: 100dvh) {
-  html, body, #root { height: 100dvh; }
+/* Pin the app as a fixed overlay so there is no document scroll. With no
+   scroll, iOS Safari never collapses its URL bar, so the visible viewport
+   stays a constant size for the whole session — the prerequisite for the
+   3D cabinet and the projected HTML CRT screen staying aligned. */
+html, body { position: fixed; inset: 0; }
+
+/* Native small-viewport unit: svh is the height with the URL bar
+   VISIBLE — a constant for the session. We pin to it (not dvh) so the
+   layout never reflows mid-session. Falls back to the --app-vh custom
+   property above on older iOS. */
+@supports (height: 100svh) {
+  html, body, #root { height: 100svh; }
 }
 
 img, .pixelated {

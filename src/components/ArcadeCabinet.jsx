@@ -3584,28 +3584,31 @@ function Cabinet({ onButton, onScreenHostMount, fullscreen = false }) {
 function CameraRig({ fullscreen = false }) {
   const { camera, size, gl, setSize } = useThree();
 
-  // Belt-and-braces resize sync for iOS Safari. R3F resizes via a
-  // ResizeObserver on the canvas's parent, which reliably fires when the
-  // canvas's content-box height changes (it does, since height is bound
-  // to --app-vh). But the URL-bar collapse on iOS can change the visual
-  // viewport WITHOUT a layout reflow of the fixed canvas in some Safari
-  // versions, so we also listen to visualViewport directly and force R3F
-  // to re-measure to the real visible box. This keeps useThree().size —
-  // and therefore the camera framing and the pointer raycaster — locked
-  // to exactly what the user sees, eliminating the portrait "screen
-  // shoved down / controls clipped" mismatch.
+  // Resize sync for iOS Safari, ORIENTATION ONLY. The app is a fixed,
+  // non-scrolling overlay sized to the small (URL-bar-visible) viewport,
+  // so the URL bar never collapses and the visible viewport stays a
+  // constant size for the whole session. We must NOT re-measure on every
+  // visualViewport "resize" — doing so during the URL-bar handoff was the
+  // exact event that desynced the projected HTML CRT screen (a CSS
+  // matrix3d layer) from the 3D-rendered cabinet, making the screen look
+  // "pushed down" on first open on mobile. A true orientation change is
+  // the only case where a real reflow is expected and both the 3D scene
+  // and the HTML layer re-measure together — so we force one re-measure
+  // there (after a short delay for iOS to settle the new dimensions).
   useEffect(() => {
-    if (typeof window === 'undefined' || !window.visualViewport) return;
-    const vv = window.visualViewport;
+    if (typeof window === 'undefined') return;
+    let t;
     const sync = () => {
-      const w = Math.round(vv.width);
-      const h = Math.round(vv.height);
-      if (w > 0 && h > 0) setSize(w, h);
+      t = setTimeout(() => {
+        const vv = window.visualViewport;
+        const w = Math.round((vv && vv.width) || window.innerWidth);
+        const h = Math.round((vv && vv.height) || window.innerHeight);
+        if (w > 0 && h > 0) setSize(w, h);
+      }, 250);
     };
-    vv.addEventListener('resize', sync);
     window.addEventListener('orientationchange', sync);
     return () => {
-      vv.removeEventListener('resize', sync);
+      clearTimeout(t);
       window.removeEventListener('orientationchange', sync);
     };
   }, [setSize, gl]);

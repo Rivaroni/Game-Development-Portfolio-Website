@@ -72,10 +72,12 @@
          cabinet's hit-testing. We size everything to the real visible
          height instead, preferring the native dvh unit where supported. */
       :root { --app-vh: 100vh; }
-      html, body { margin: 0; padding: 0; background: #000; color: #fff; height: var(--app-vh); overflow: hidden; overscroll-behavior: none; }
+      html, body { margin: 0; padding: 0; background: #000; color: #fff; height: var(--app-vh); overflow: hidden; overscroll-behavior: none; position: fixed; inset: 0; }
       #root { height: var(--app-vh); }
-      @supports (height: 100dvh) {
-        html, body, #root { height: 100dvh; }
+      /* Pin to the SMALL viewport (URL bar visible) so the height never
+         changes mid-session — see global.css for the full rationale. */
+      @supports (height: 100svh) {
+        html, body, #root { height: 100svh; }
       }
     </style>
     <script>
@@ -84,16 +86,24 @@
          toolbars collapse during scroll). visualViewport is the most
          accurate source where available. */
       (function () {
+        // Seed --app-vh ONCE from the current visible height (the small,
+        // URL-bar-visible viewport at load). We deliberately do NOT keep
+        // this in sync with later resizes: the app is a fixed, non-
+        // scrolling overlay (see CSS), so on iOS the URL bar never
+        // collapses and the visible height stays constant. Keeping the
+        // value frozen guarantees the 3D camera and the projected HTML
+        // CRT screen are measured against one stable size and stay
+        // aligned. We only re-seed on a true orientation change, where a
+        // real reflow is expected and both layers re-measure together.
         function setVH() {
           var h = (window.visualViewport && window.visualViewport.height) || window.innerHeight;
           document.documentElement.style.setProperty('--app-vh', h + 'px');
         }
         setVH();
-        window.addEventListener('resize', setVH);
-        window.addEventListener('orientationchange', setVH);
-        if (window.visualViewport) {
-          window.visualViewport.addEventListener('resize', setVH);
-        }
+        window.addEventListener('orientationchange', function () {
+          // Defer until after the browser settles the new dimensions.
+          setTimeout(setVH, 200);
+        });
       })();
     </script>
   </head>
