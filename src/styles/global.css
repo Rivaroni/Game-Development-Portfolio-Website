@@ -5600,6 +5600,13 @@ body:not(.cabinet-fullscreen) canvas {
   .cabinet-screen-host {
     border-radius: 28px / 28px;
     clip-path: inset(0 round 28px / 28px);
+    /* Keep the flat-layer raster-offset defeat on phones too (see the
+       base .cabinet-screen-host rule for the full rationale). */
+    transform: translateZ(0);
+    transform-style: flat;
+    -webkit-transform-style: flat;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
   }
   .title-scene::before {
     inset: 3px;
@@ -5654,6 +5661,29 @@ html, body, #root {
     inset 0 0 6px rgba(255, 255, 255, 0.10);
   /* Each existing scene uses position:absolute + inset:0,
      anchored to this host. */
+
+  /* iOS Safari raster-offset defeat.
+     This host lives inside a 3D-rotated chain (drei's <Html transform>
+     wrapper + the parent group's screenTilt rotateX). On iOS WebKit, a
+     descendant that establishes a clip (border-radius / clip-path) gets
+     rasterized into a layer whose vertical position is miscomputed under
+     that 3D-rotated ancestor — so the CRT picture appears shifted DOWN
+     from its bezel while taps still register at the un-offset position.
+     The earlier clip-path-instead-of-overflow mitigation wasn't enough on
+     all devices. Pinning this element to its OWN flat compositing layer
+     forces WebKit to position the layer correctly relative to the
+     transformed parent:
+       - transform: translateZ(0)  → promote to its own layer
+       - transform-style: flat     → don't inherit the 3D context, so the
+                                      layer is placed in 2D screen space
+       - backface-visibility:hidden → stabilizes the layer transform
+     translateZ(0) is a no-op visually (0 depth) but changes the compositing
+     path to the one that respects the ancestor transform. */
+  transform: translateZ(0);
+  transform-style: flat;
+  -webkit-transform-style: flat;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
 }
 .cabinet-screen-host::before {
   /* Corner vignette — softened so the (now larger) picture stays
