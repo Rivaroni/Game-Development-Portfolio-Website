@@ -64,9 +64,38 @@
          immediately so there's no white flash before the JS bundle and
          CSS load. The CRT scene is dark, so a black body matches. -->
     <style>
-      html, body { margin: 0; padding: 0; background: #000; color: #fff; min-height: 100vh; overscroll-behavior: none; }
-      #root { min-height: 100vh; }
+      /* --app-vh is the height of the ACTUAL visible viewport (set by the
+         inline script below and kept in sync on resize). On iOS Safari,
+         100vh resolves to the *large* viewport — the height as if the
+         URL/toolbar were hidden — so a 100vh layout extends behind the
+         visible URL bar and gets pushed down, throwing off the 3D
+         cabinet's hit-testing. We size everything to the real visible
+         height instead, preferring the native dvh unit where supported. */
+      :root { --app-vh: 100vh; }
+      html, body { margin: 0; padding: 0; background: #000; color: #fff; height: var(--app-vh); overflow: hidden; overscroll-behavior: none; }
+      #root { height: var(--app-vh); }
+      @supports (height: 100dvh) {
+        html, body, #root { height: 100dvh; }
+      }
     </style>
+    <script>
+      /* Set the real viewport height before first paint, and keep it
+         current as the URL bar shows/hides (resize fires on iOS when the
+         toolbars collapse during scroll). visualViewport is the most
+         accurate source where available. */
+      (function () {
+        function setVH() {
+          var h = (window.visualViewport && window.visualViewport.height) || window.innerHeight;
+          document.documentElement.style.setProperty('--app-vh', h + 'px');
+        }
+        setVH();
+        window.addEventListener('resize', setVH);
+        window.addEventListener('orientationchange', setVH);
+        if (window.visualViewport) {
+          window.visualViewport.addEventListener('resize', setVH);
+        }
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

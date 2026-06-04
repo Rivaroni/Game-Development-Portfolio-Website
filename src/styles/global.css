@@ -92,7 +92,13 @@
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
 html, body, #root {
-  height: 100%;
+  /* Track the REAL visible viewport height. --app-vh is set by the inline
+     script in index.html (visualViewport-based) and kept current as iOS
+     Safari's URL bar shows/hides; the @supports block below prefers the
+     native dvh unit where available. Using 100% here would inherit the
+     iOS *large* viewport height, pushing the 3D cabinet down behind the
+     URL bar and misaligning its tap targets. */
+  height: var(--app-vh, 100vh);
   width: 100%;
   background: var(--bg-0);
   color: var(--text);
@@ -109,6 +115,14 @@ html, body, #root {
   /* Allow only vertical touch scrolling so swipes can't pan sideways. */
   touch-action: pan-y;
   letter-spacing: 0.5px;
+}
+
+/* Native dynamic-viewport unit: on browsers that support dvh, let the
+   engine track the visible height directly (smoother than the JS prop
+   during URL-bar collapse animations). Falls back to the --app-vh
+   custom property above on older iOS. */
+@supports (height: 100dvh) {
+  html, body, #root { height: 100dvh; }
 }
 
 img, .pixelated {
@@ -4377,7 +4391,10 @@ body.cabinet-fullscreen .crt-overlay { display: none; }
   position: absolute;
   inset: 0;
   width: 100vw !important;
-  height: 100vh !important;
+  /* Match the real visible height on iOS (see --app-vh rationale on the
+     root rule). The parent overlay is position:fixed inset:0, but pinning
+     the host's height explicitly keeps the 100% chain below it correct. */
+  height: var(--app-vh, 100vh) !important;
   border-radius: 0 !important;
   /* Cancel the rounded clip-path from the base rule — fullscreen wants
      a flat, edge-to-edge picture with no corner rounding. */
