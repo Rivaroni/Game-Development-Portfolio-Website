@@ -3750,6 +3750,21 @@ function CameraRig({ fullscreen = false }) {
       narrowZ = distV + (distH - distV) * blend;
     }
     const wideZ = Math.max(distV, distH);
+
+    // ---- NARROW (iPhone) ZOOM-OUT TEST ----
+    // Theory under test: at narrow phone aspect the camera sits too close,
+    // and the close perspective is what throws the flat HTML CRT screen
+    // out of register with the angled 3D cabinet (the "screen pushed down"
+    // bug). Pulling the camera back at narrow aspect flattens the
+    // perspective foreshortening, which should bring the two back into
+    // alignment. NARROW_ZOOM_OUT is the multiplier applied to the narrow
+    // camera distance; it ramps in with narrowT so desktop (wideT→0) is
+    // completely untouched and only phone portrait zooms out. 1.0 = no
+    // change; tune upward (1.15–1.4) to test.
+    const NARROW_ZOOM_OUT = 1.25;
+    const zoomOut = lerp(NARROW_ZOOM_OUT, 1.0, wideT);
+    narrowZ *= zoomOut;
+
     // Smoothly blend between the two distance strategies — no hard
     // phonePortrait flip. At wideT=0 → wideZ, at wideT=1 → narrowZ.
     const z = lerp(narrowZ, wideZ, wideT);
