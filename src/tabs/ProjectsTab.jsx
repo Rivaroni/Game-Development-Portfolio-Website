@@ -28,19 +28,61 @@ import { useEffect, useRef, useState } from 'react';
 
 const STAGES = [
   {
-    title: 'Animal Crossing: New Lead',
-    code:  'ACNL',
-    tagline: "Animal Crossing — but it's a first-person shooter.",
-    platforms: ['PC', 'MAC'],
-    tech: ['Unity', 'C#', 'Blender'],
+    title: 'Froggy Ascent',
+    code:  'FROG',
+    tagline: 'Rage platformer — swing up a mountain with a sticky frog tongue.',
+    platforms: ['iOS'],
+    tech: ['Unity', 'C#', 'Mobile'],
     year: 2025,
     blurb:
-      'Open-world FPS with 8 weapons and a boss fight against Isabelle.',
-    shot:  'https://img.itch.zone/aW1nLzI1MzU5OTEwLmpwZWc=/original/w9eL6V.jpeg',
+      'Solo capstone shipped to the App Store: vertical platformer with tongue-grapple physics.',
+    shot:  '/projects/froggy-ascent.jpg',
     links: [
-      { label: 'PLAY',   href: 'https://rivaroni.itch.io/animal-crossing-new-lead', primary: true },
-      { label: 'DEVLOG', href: 'https://www.youtube.com/watch?v=o6e8qT4cv9U' },
-      { label: 'GITHUB', href: 'https://github.com/Rivaroni' },
+      { label: 'PLAY',   href: 'https://apps.apple.com/us/app/froggy-ascent/id6741694100', primary: true },
+      { label: 'GITHUB', href: 'https://github.com/Rivaroni/Froggy-Ascent' },
+    ],
+  },
+  {
+    title: "Zuk's Delivery",
+    code:  'ZUKS',
+    tagline: 'Adventure game — co-developed.',
+    platforms: ['PC'],
+    tech: ['Unity', 'C#'],
+    year: 2023,
+    blurb:
+      'Collaborative Unity adventure — playable build on itch.io.',
+    shot:  '/projects/zuks-delivery.jpg',
+    links: [
+      { label: 'PLAY',   href: 'https://pomjellies.itch.io/zuks-delivery', primary: true },
+      { label: 'GITHUB', href: 'https://github.com/21ttran11/ZuksDelivery' },
+    ],
+  },
+  {
+    // My first App Store launch (Jun–Aug 2021). Since pulled from the
+    // store, so there's no PLAY link.
+    title: 'Meteor Rush',
+    code:  'MTOR',
+    tagline: "One-tap arcade — guide meteors into Earth's orbit. My first App Store launch.",
+    platforms: ['iOS'],
+    tech: ['100 Levels', 'Skin Shop', 'One-Tap'],
+    year: 2021,
+    blurb:
+      '100 levels, an in-game shop with unlockable skins, and precision collision-avoidance gameplay.',
+    shot:  '/projects/meteor-rush.png',
+    links: [],
+  },
+  {
+    title: 'Savor',
+    code:  'SAVR',
+    tagline: 'Cook through memories from a hidden family cookbook.',
+    platforms: ['WEB'],
+    tech: ['Unity', 'C#', 'Game Jam'],
+    year: 2025,
+    blurb:
+      'Narrative cooking game co-developed with MacDudeDude and pomjellies.',
+    shot:  '/projects/savor.jpg',
+    links: [
+      { label: 'PLAY', href: 'https://macdudedude.itch.io/savor', primary: true },
     ],
   },
   {
@@ -76,6 +118,22 @@ const STAGES = [
     ],
   },
   {
+    title: 'Animal Crossing: New Lead',
+    code:  'ACNL',
+    tagline: "Animal Crossing — but it's a first-person shooter.",
+    platforms: ['PC', 'MAC'],
+    tech: ['Unity', 'C#', 'Blender'],
+    year: 2025,
+    blurb:
+      'Open-world FPS with 8 weapons and a boss fight against Isabelle.',
+    shot:  'https://img.itch.zone/aW1nLzI1MzU5OTEwLmpwZWc=/original/w9eL6V.jpeg',
+    links: [
+      { label: 'PLAY',   href: 'https://rivaroni.itch.io/animal-crossing-new-lead', primary: true },
+      { label: 'DEVLOG', href: 'https://www.youtube.com/watch?v=o6e8qT4cv9U' },
+      { label: 'GITHUB', href: 'https://github.com/Rivaroni' },
+    ],
+  },
+  {
     title: 'Brawl Stars FPS',
     code:  'BRWL',
     tagline: 'Brawl Stars characters and maps — in first person.',
@@ -92,73 +150,22 @@ const STAGES = [
     ],
   },
   {
-    title: 'LearnLoop',
-    code:  'LRNL',
-    tagline: 'Native iOS app — collaboration project.',
-    platforms: ['iOS'],
-    tech: ['Swift', 'Xcode', 'UIKit'],
+    title: 'Cuphead VR',
+    code:  'CPVR',
+    tagline: 'My Cuphead fan game rebuilt for VR, with a new boss made for 360° combat.',
+    platforms: ['QUEST'],
+    tech: ['Unity', 'C#', 'VR'],
     year: 2024,
     blurb:
-      'Published iOS app — built with classmates in Swift/UIKit.',
-    shot:  'https://avatars.githubusercontent.com/u/73720643?v=4',
+      'VR port of Cuphead FPS: hand tracking, motion aiming, comfort locomotion, and a VR-only boss fight.',
+    shot:  '/projects/cuphead-vr.jpg',
     links: [
-      { label: 'GITHUB', href: 'https://github.com/kla-rizza01/LearnLoop', primary: true },
+      { label: 'PLAY', href: 'https://sidequestvr.com/app/29041/cuphead-vr', primary: true },
     ],
   },
-  {
-    title: "Zuk's Delivery",
-    code:  'ZUKS',
-    tagline: 'Adventure game — co-developed.',
-    platforms: ['PC'],
-    tech: ['Unity', 'C#'],
-    year: 2023,
-    blurb:
-      'Collaborative Unity adventure — playable build on itch.io.',
-    shot:  'https://avatars.githubusercontent.com/u/73720643?v=4',
-    links: [
-      { label: 'PLAY',   href: 'https://pomjellies.itch.io/zuks-delivery', primary: true },
-      { label: 'GITHUB', href: 'https://github.com/21ttran11/ZuksDelivery' },
-    ],
-  },
-  /* ── Three "COMING SOON" placeholders to fill out the 3×3 roster.
-     Marked with `comingSoon: true` so the JSX can render them as
-     locked silhouettes (no working modal links). */
-  {
-    title: 'Coming Soon',
-    code:  '???',
-    tagline: 'New stage in development.',
-    platforms: ['TBA'],
-    tech: ['TBA'],
-    year: 2026,
-    blurb: 'A new project is being unlocked. Check back soon.',
-    shot:  '',
-    comingSoon: true,
-    links: [],
-  },
-  {
-    title: 'Coming Soon',
-    code:  '???',
-    tagline: 'New stage in development.',
-    platforms: ['TBA'],
-    tech: ['TBA'],
-    year: 2026,
-    blurb: 'A new project is being unlocked. Check back soon.',
-    shot:  '',
-    comingSoon: true,
-    links: [],
-  },
-  {
-    title: 'Coming Soon',
-    code:  '???',
-    tagline: 'New stage in development.',
-    platforms: ['TBA'],
-    tech: ['TBA'],
-    year: 2026,
-    blurb: 'A new project is being unlocked. Check back soon.',
-    shot:  '',
-    comingSoon: true,
-    links: [],
-  },
+  /* To add a locked "COMING SOON" tile later, push an entry with
+     `comingSoon: true` (code '???', empty shot/links) — the JSX
+     renders it as a silhouette with no modal. */
 ];
 
 /* The portrait grid is 3 columns wide × 2 rows tall — exactly fits
