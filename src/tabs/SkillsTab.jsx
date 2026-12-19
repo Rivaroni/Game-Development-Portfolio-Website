@@ -5,7 +5,7 @@
  *   ┌──────────────────────┬───────────────────────────┐
  *   │  LEFT COLUMN         │  RIGHT COLUMN             │
  *   │   • LARGE PFP        │   • SEGMENTED STAT BARS   │
- *   │   • LV.25 badge      │     (rectangles fill L→R) │
+ *   │   • LV.26 badge      │     (rectangles fill L→R) │
  *   │   • Name / class     │                           │
  *   │   • PERKS (3 chips)  │                           │
  *   │   • [ RESUME ]       │                           │
@@ -167,7 +167,7 @@ export default function SkillsTab() {
               alt="Michael Rivera"
               className="player-avatar player-avatar--xl"
             />
-            <span className="lv-badge lv-badge--corner" aria-hidden="true">LV.25</span>
+            <span className="lv-badge lv-badge--corner" aria-hidden="true">LV.26</span>
           </div>
 
           <div className="player-meta player-meta--stacked">
@@ -196,7 +196,7 @@ export default function SkillsTab() {
             <a
               className="retro-action retro-action--primary pop-in"
               style={{ animationDelay: '720ms' }}
-              href="/Rivera, Michael - Resume.pdf"
+              href="/Michael_Rivera_Resume.pdf"
               target="_blank"
               rel="noopener noreferrer"
             >
